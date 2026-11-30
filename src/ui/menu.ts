@@ -151,6 +151,11 @@ export interface PvpView {
   code: string;
   busy: boolean;
   error: string;
+  queue?: { started: number; seconds: number; rival?: string };
+}
+
+export function queueTime(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 const ratingNumber = new Intl.NumberFormat();
@@ -241,6 +246,12 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
         </div>
         <section class="match-actions" aria-labelledby="lobby-title">
           <h3 id="lobby-title">${mode.royale ? 'Invite your friends' : 'Find an opponent'}</h3>
+          ${v.queue ? `<section class="matchmaking ${v.queue.rival ? 'found' : ''}" aria-label="Matchmaking">
+            <div class="matchmaking-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="matchmaking-message" role="status"><strong>${v.queue.rival ? 'Match found' : 'Matching up'}</strong>
+              ${v.queue.rival ? `<span>${esc(v.playerName)} <b>vs</b> ${esc(v.queue.rival)}</span>` : ''}</div>
+            ${v.queue.rival ? '' : `<time data-queue-time aria-label="Time in queue">${queueTime(v.queue.seconds)}</time><button data-m="cancel">Cancel</button>`}
+          </section>` : ''}
           <label class="player-name" for="playername">Display name
             <input id="playername" maxlength="${MAX_DISPLAY_NAME_LENGTH}" value="${esc(v.playerName)}" placeholder="Your name" autocomplete="nickname" ${v.busy ? 'disabled' : ''} required>
           </label>
@@ -251,7 +262,7 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
             <div class="join"><input id="joincode" maxlength="5" placeholder="5 characters" value="${esc(joinCode)}" autocomplete="off" autocapitalize="characters" spellcheck="false" ${v.busy ? 'disabled' : ''}><button data-m="join" ${v.busy ? 'disabled' : ''}>Join</button></div>
           </div>
           ${v.code ? `<div class="lobby-code">Your lobby code<b>${esc(v.code)}</b><button data-m="copycode">Copy</button></div>` : ''}
-          ${v.status ? `<div class="pvp-status"><span role="status">${v.busy ? '<i class="spin" aria-hidden="true"></i>' : ''}${esc(v.status)}</span>${v.busy ? '<button data-m="cancel">Cancel</button>' : ''}</div>` : ''}
+          ${!v.queue && v.status ? `<div class="pvp-status"><span role="status">${v.busy ? '<i class="spin" aria-hidden="true"></i>' : ''}${esc(v.status)}</span>${v.busy ? '<button data-m="cancel">Cancel</button>' : ''}</div>` : ''}
           ${v.error ? `<div class="pvp-error" role="alert">${esc(v.error)}</div>` : ''}
           <p class="lobby-note">Lobby codes use the host’s match format. ${roomHosted ? 'Rooms can reconnect after a brief disconnect.' : 'Both players need to keep this page open.'}</p>
         </section>

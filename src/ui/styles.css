@@ -83,6 +83,9 @@ body.portrait #stage { --u: 1.7778cqw; --ph: 1920; width: min(100vw, calc(100vh 
   border-color: #ffd166; background: #563217; color: #fff0c3;
   outline: 2px solid #ffd16655; animation: draft-approaching 1s ease-in-out infinite alternate;
 }
+#next-draft.reroll-soon {
+  border-color: #ffe095; background: #633919; color: #fff2c6; font-weight: 900;
+}
 #draft-alert { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes draft-approaching { to { outline-color: #ffd166aa; } }
 @media (prefers-reduced-motion: reduce) { #next-draft.approaching { animation: none; } }

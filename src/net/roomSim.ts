@@ -36,7 +36,7 @@ export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: st
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards) : {};
   const manual = rules.manual ? jobs.flatMap((team, side) => team.length ? [side as BattleSide] : []) : undefined;
-  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined });
+  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined, arenaSize: rules.manual ? 600 : undefined });
 }
 
 const inputCursors = new WeakMap<Sim, number>();

@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { arenaArt, propTex, type ArenaArt } from './art';
 import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
-import { ARENA_H, ARENA_W, TAG_SCALE } from '../sim/constants';
+import { ARENA_W, TAG_SCALE } from '../sim/constants';
 import type { Sim } from '../sim/sim';
 import type { BattleSide, Fighter } from '../sim/types';
 import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS } from './fighterView';
@@ -44,8 +44,9 @@ export class Scene {
   views: FighterView[] = [];
   layout: Layout = 'landscape';
   portraitH = 1920;
+  private arenaSize = ARENA_W;
   private camX = ARENA_W / 2;
-  private camY = ARENA_H / 2;
+  private camY = ARENA_W / 2;
   private zoom = 1;
   focus: { x: number; y: number; zoomMul: number } | null = null;
 
@@ -128,13 +129,13 @@ export class Scene {
   private fit() {
     const L = layoutDims(this.layout, this.portraitH);
     const art = this.arena;
-    let worldW = ARENA_W + 90;
-    let worldH = ARENA_H + WALL_H + 70;
-    let cx = ARENA_W / 2;
-    let cy = (-WALL_H - 10 + ARENA_H + 50) / 2;
+    let worldW = this.arenaSize + 90;
+    let worldH = this.arenaSize + WALL_H + 70;
+    let cx = this.arenaSize / 2;
+    let cy = (-WALL_H - 10 + this.arenaSize + 50) / 2;
     if (art) {
       // frame most of the painting (its walls and props), centred on the image
-      const W = ARENA_W / art.floor.w, H = ARENA_H / art.floor.h;
+      const W = this.arenaSize / art.floor.w, H = this.arenaSize / art.floor.h;
       worldW = W * 0.94;
       worldH = H * 0.94;
       cx = -art.floor.x * W + W / 2;
@@ -159,61 +160,65 @@ export class Scene {
     DEPTH.k = art ? Math.max(0.55, Math.min(1, art.floor.h / art.floor.w)) : 1;
     if (art) {
       const pad = 1400;
-      const bg = new Graphics().rect(-pad, -pad, ARENA_W + pad * 2, ARENA_H + pad * 2).fill(0x2c3a2a);
+      const bg = new Graphics().rect(-pad, -pad, this.arenaSize + pad * 2, this.arenaSize + pad * 2).fill(0x2c3a2a);
       // stretch the image so its floor rect (fractions of the image) lands exactly on the sim arena
       const sp = new Sprite(art.texture);
-      sp.width = ARENA_W / art.floor.w;
-      sp.height = ARENA_H / art.floor.h;
+      sp.width = this.arenaSize / art.floor.w;
+      sp.height = this.arenaSize / art.floor.h;
       sp.position.set(-art.floor.x * sp.width, -art.floor.y * sp.height);
       this.floor.addChild(bg, sp);
       return;
     }
     const g = new Graphics();
     const pad = 1400;
-    g.rect(-pad, -pad, ARENA_W + pad * 2, ARENA_H + pad * 2).fill(0x2c3a2a);
+    g.rect(-pad, -pad, this.arenaSize + pad * 2, this.arenaSize + pad * 2).fill(0x2c3a2a);
     // grass speckles outside the box
     for (let i = 0; i < 900; i++) {
-      const x = -pad + ((i * 7919) % (ARENA_W + pad * 2));
-      const y = -pad + ((i * 104729) % (ARENA_H + pad * 2));
-      if (x > -50 && x < ARENA_W + 50 && y > -WALL_H - 20 && y < ARENA_H + 50) continue;
+      const x = -pad + ((i * 7919) % (this.arenaSize + pad * 2));
+      const y = -pad + ((i * 104729) % (this.arenaSize + pad * 2));
+      if (x > -50 && x < this.arenaSize + 50 && y > -WALL_H - 20 && y < this.arenaSize + 50) continue;
       g.circle(x, y, 3 + (i % 5)).fill({ color: i % 2 ? 0x3d5236 : 0x24301f, alpha: 0.8 });
     }
     // back wall face (3/4 view depth)
-    g.rect(-30, -WALL_H, ARENA_W + 60, WALL_H).fill(0x6b5a4a);
-    for (let x = -30; x < ARENA_W + 30; x += 52) {
+    g.rect(-30, -WALL_H, this.arenaSize + 60, WALL_H).fill(0x6b5a4a);
+    for (let x = -30; x < this.arenaSize + 30; x += 52) {
       for (let row = 0; row < 3; row++) {
         const off = row % 2 ? 26 : 0;
         g.rect(Math.max(-30, x + off - 24), -WALL_H + 6 + row * 34, 48, 30).fill({ color: (Math.round(x / 52) + row) % 2 ? 0x7d6a57 : 0x74624f });
       }
     }
-    g.rect(-36, -WALL_H - 8, ARENA_W + 72, 12).fill(0x4d3f33);
+    g.rect(-36, -WALL_H - 8, this.arenaSize + 72, 12).fill(0x4d3f33);
     // floor: cobblestone tiles
-    g.rect(0, 0, ARENA_W, ARENA_H).fill(0xc9b28d);
+    g.rect(0, 0, this.arenaSize, this.arenaSize).fill(0xc9b28d);
     const ts = 52;
-    for (let y = 0; y < ARENA_H; y += ts) {
-      for (let x = 0; x < ARENA_W; x += ts) {
+    for (let y = 0; y < this.arenaSize; y += ts) {
+      for (let x = 0; x < this.arenaSize; x += ts) {
         const h = ((x * 31 + y * 17) % 7) / 7;
-        g.roundRect(x + 3, y + 3, Math.min(ts, ARENA_W - x) - 6, Math.min(ts, ARENA_H - y) - 6, 9).fill(h > 0.5 ? 0xd2bc98 : 0xc2a983);
+        g.roundRect(x + 3, y + 3, Math.min(ts, this.arenaSize - x) - 6, Math.min(ts, this.arenaSize - y) - 6, 9).fill(h > 0.5 ? 0xd2bc98 : 0xc2a983);
       }
     }
     // centre emblem
-    g.circle(ARENA_W / 2, ARENA_H / 2, 120).stroke({ width: 7, color: 0xa88f6a, alpha: 0.6 });
-    g.circle(ARENA_W / 2, ARENA_H / 2, 88).stroke({ width: 3, color: 0xa88f6a, alpha: 0.5 });
+    g.circle(this.arenaSize / 2, this.arenaSize / 2, 120).stroke({ width: 7, color: 0xa88f6a, alpha: 0.6 });
+    g.circle(this.arenaSize / 2, this.arenaSize / 2, 88).stroke({ width: 3, color: 0xa88f6a, alpha: 0.5 });
     // side walls and front lip (the box)
-    g.rect(-30, ARENA_H, ARENA_W + 60, 34).fill(0x5a4a3c);
-    g.rect(-30, -4, 30, ARENA_H + 38).fill(0x5a4a3c);
-    g.rect(ARENA_W, -4, 30, ARENA_H + 38).fill(0x5a4a3c);
-    g.rect(-30, ARENA_H + 26, ARENA_W + 60, 8).fill({ color: 0x000000, alpha: 0.25 });
+    g.rect(-30, this.arenaSize, this.arenaSize + 60, 34).fill(0x5a4a3c);
+    g.rect(-30, -4, 30, this.arenaSize + 38).fill(0x5a4a3c);
+    g.rect(this.arenaSize, -4, 30, this.arenaSize + 38).fill(0x5a4a3c);
+    g.rect(-30, this.arenaSize + 26, this.arenaSize + 60, 8).fill({ color: 0x000000, alpha: 0.25 });
     // props outside the box
     const crate = (x: number, y: number) =>
       g.roundRect(x, y, 56, 50, 6).fill(0x9a6b3f).stroke({ width: 4, color: 0x2a1d14 }).moveTo(x + 4, y + 4).lineTo(x + 52, y + 46).stroke({ width: 3, color: 0x6e4a2a });
     const barrel = (x: number, y: number) => g.ellipse(x, y, 24, 30).fill(0x7c5330).stroke({ width: 4, color: 0x2a1d14 }).rect(x - 24, y - 8, 48, 6).fill(0x4a4a50);
-    crate(-120, 30); crate(-112, 96); barrel(-70, ARENA_H - 60);
-    crate(ARENA_W + 64, ARENA_H - 90); barrel(ARENA_W + 84, 80); barrel(ARENA_W + 134, 130);
+    crate(-120, 30); crate(-112, 96); barrel(-70, this.arenaSize - 60);
+    crate(this.arenaSize + 64, this.arenaSize - 90); barrel(this.arenaSize + 84, 80); barrel(this.arenaSize + 134, 130);
     this.floor.addChild(g);
   }
 
   setFighters(sim: Sim) {
+    if (this.arenaSize !== sim.arenaSize) {
+      this.arenaSize = sim.arenaSize;
+      this.drawArena();
+    }
     for (const v of this.views) v.root.destroy({ children: true });
     for (const cue of this.reachRings) {
       cue.opacity = 0;

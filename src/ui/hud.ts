@@ -214,9 +214,12 @@ export class Hud {
     const soon = draftIn !== null && draftIn <= 5;
     this.nextDraft.hidden = !draftLabel;
     this.nextDraft.classList.toggle('approaching', soon);
-    const alert = soon ? 'Card draft approaching' : '';
+    const rerollSoon = draftIn !== null && draftIn <= 3;
+    this.nextDraft.classList.toggle('reroll-soon', rerollSoon);
+    const alert = rerollSoon ? 'Rerolls refresh in three seconds' : soon ? 'Card draft approaching' : '';
     if (this.draftAlert.textContent !== alert) this.draftAlert.textContent = alert;
-    if (this.nextDraft.textContent !== draftLabel) this.nextDraft.textContent = draftLabel;
+    const label = rerollSoon ? `Rerolls refresh in ${Math.max(1, Math.ceil(draftIn))}s` : draftLabel;
+    if (this.nextDraft.textContent !== label) this.nextDraft.textContent = label;
     for (const entry of this.eliminations) entry.remaining -= dt;
     while (this.eliminations[0]?.remaining <= 0) this.eliminations.shift()!.item.remove();
     for (const b of this.banners) b.update(dt);

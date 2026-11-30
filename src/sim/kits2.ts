@@ -1,4 +1,4 @@
-import { ARENA_H, ARENA_W, DT } from './constants';
+import { DT } from './constants';
 import type { Kit } from './kits';
 import type { Sim } from './sim';
 import type { Fighter, Hazard, StatusKind } from './types';
@@ -16,7 +16,7 @@ const near = (a: { x: number; y: number }, b: { x: number; y: number }, r: numbe
 const inReach = (sim: Sim, f: Fighter, foe: Fighter | undefined, k = 1) => !!foe && gap(sim, f, foe) <= f.def.range * k;
 const within = (sim: Sim, f: Fighter, foe: Fighter | undefined, d: number) => !!foe && sim.dist(f, foe) <= d;
 const mine = (sim: Sim, f: Fighter, kind: Hazard['kind']) => sim.hazards.filter((h) => h.owner === f.idx && h.kind === kind);
-const clampArena = (x: number, y: number, m = 40) => ({ x: Math.max(m, Math.min(ARENA_W - m, x)), y: Math.max(m, Math.min(ARENA_H - m, y)) });
+const clampArena = (sim: Sim, x: number, y: number, m = 40) => ({ x: Math.max(m, Math.min(sim.arenaSize - m, x)), y: Math.max(m, Math.min(sim.arenaSize - m, y)) });
 /** run `fn` n times, `gapS` apart, as long as both fighters are alive */
 const volley = (sim: Sim, f: Fighter, n: number, gapS: number, fn: (t: Fighter, i: number) => void, delay = 0) => {
   for (let i = 0; i < n; i++)
@@ -92,7 +92,7 @@ const builder: Kit = {
     canCast: (sim, f, foe) => within(sim, f, foe, 360) && mine(sim, f, 'wall').length < 2,
     cast(sim, f, foe) {
       if (!foe) return;
-      const p = clampArena((f.x + foe.x) / 2, (f.y + foe.y) / 2, 50);
+      const p = clampArena(sim, (f.x + foe.x) / 2, (f.y + foe.y) / 2, 50);
       sim.spawnHazard({ kind: 'wall', owner: f.idx, x: p.x, y: p.y, vx: 0, vy: 0, r: 34, life: 6, solid: true, data: { hp: pct(f, 0.3) } });
     },
   },
@@ -125,7 +125,7 @@ const miner: Kit = {
   noSwing: (_sim, f) => f.state === 'cast',
   onLanded(sim, a) {
     if (sim.rng.chance(0.2)) {
-      const p = clampArena(a.x + sim.rng.range(-80, 80), a.y + sim.rng.range(-80, 80));
+      const p = clampArena(sim, a.x + sim.rng.range(-80, 80), a.y + sim.rng.range(-80, 80));
       sim.spawnHazard({ kind: 'gem', owner: a.idx, x: p.x, y: p.y, vx: 0, vy: 0, r: 18, life: 10 });
     }
   },
@@ -151,7 +151,7 @@ const miner: Kit = {
   castTick(sim, f, foe) {
     if (f.casting !== 'active' || f.kit.popped || f.stateT < 1.0 || !foe) return;
     f.kit.popped = 1;
-    const p = clampArena(foe.x, foe.y + foe.def.radius + f.def.radius);
+    const p = clampArena(sim, foe.x, foe.y + foe.def.radius + f.def.radius);
     f.x = p.x;
     f.y = p.y;
     f.px = f.x;
@@ -388,7 +388,7 @@ const pilot: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      const dir = foe.x > ARENA_W / 2 ? -1 : 1;
+      const dir = foe.x > sim.arenaSize / 2 ? -1 : 1;
       sim.fx('truck', f.idx, foe.idx, foe.x, foe.y - 220, dir > 0 ? 0 : Math.PI, 1.2, 0x7b4a2a);
       volley(sim, f, 5, 0.22, (t) => {
         sim.fx('explosion', f.idx, t.idx, t.x + sim.rng.range(-25, 25), t.y, 0, 0.4, 0xff8a2a, 'fire');
@@ -476,8 +476,8 @@ const waiter: Kit = {
   },
   hazardTick(sim, h) {
     if (h.kind !== 'tray') return;
-    if (h.x < h.r || h.x > ARENA_W - h.r) { h.vx = -h.vx; h.x = Math.max(h.r, Math.min(ARENA_W - h.r, h.x)); h.data.bounces--; }
-    if (h.y < h.r || h.y > ARENA_H - h.r) { h.vy = -h.vy; h.y = Math.max(h.r, Math.min(ARENA_H - h.r, h.y)); h.data.bounces--; }
+    if (h.x < h.r || h.x > sim.arenaSize - h.r) { h.vx = -h.vx; h.x = Math.max(h.r, Math.min(sim.arenaSize - h.r, h.x)); h.data.bounces--; }
+    if (h.y < h.r || h.y > sim.arenaSize - h.r) { h.vy = -h.vy; h.y = Math.max(h.r, Math.min(sim.arenaSize - h.r, h.y)); h.data.bounces--; }
     if (h.data.bounces < 0 || h.data.hits <= 0) { h.dead = true; return; }
     const o = sim.fighters[h.owner];
     if ((h.data.cool ?? 0) > h.age) return;
@@ -1057,8 +1057,8 @@ const athlete: Kit = {
   },
   hazardTick(sim, h) {
     if (h.kind !== 'ball') return;
-    if (h.x < h.r || h.x > ARENA_W - h.r) { h.vx = -h.vx; h.x = Math.max(h.r, Math.min(ARENA_W - h.r, h.x)); h.data.bounces--; }
-    if (h.y < h.r || h.y > ARENA_H - h.r) { h.vy = -h.vy; h.y = Math.max(h.r, Math.min(ARENA_H - h.r, h.y)); h.data.bounces--; }
+    if (h.x < h.r || h.x > sim.arenaSize - h.r) { h.vx = -h.vx; h.x = Math.max(h.r, Math.min(sim.arenaSize - h.r, h.x)); h.data.bounces--; }
+    if (h.y < h.r || h.y > sim.arenaSize - h.r) { h.vy = -h.vy; h.y = Math.max(h.r, Math.min(sim.arenaSize - h.r, h.y)); h.data.bounces--; }
     if (h.data.bounces < 0 || h.data.hits <= 0) { h.dead = true; return; }
     const o = sim.fighters[h.owner];
     if ((h.data.cool ?? 0) > h.age) return;

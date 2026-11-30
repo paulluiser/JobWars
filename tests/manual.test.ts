@@ -218,3 +218,17 @@ it('keeps sparse seat numbers and synchronized input across Manual Royale Gacha 
   expect(left.fighters.every((fighter) => fighter.cards.length === 2)).toBe(true);
   expect(roomCheckpoint(left)).toBe(roomCheckpoint(right));
 });
+
+it('gives Manual PvP a larger playable boundary while regular modes use the standard arena', () => {
+  const manual = roomSimulation(duel());
+  const classic = roomSimulation(duel('classic1'));
+  expect(manual.arenaSize).toBeGreaterThan(classic.arenaSize);
+  const fighter = manual.fighters[0];
+  fighter.x = classic.arenaSize + 5;
+  fighter.y = 100;
+  manual.step();
+  expect(fighter.x).toBeGreaterThan(classic.arenaSize);
+  fighter.x = manual.arenaSize + 5;
+  manual.step();
+  expect(fighter.x).toBe(manual.arenaSize - fighter.def.radius);
+});

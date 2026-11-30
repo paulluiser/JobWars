@@ -3,13 +3,13 @@ import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
 import { DEFAULT_ARENA, isArenaId, resolveArena, storyArena, type ArenaChoice } from './data/arenas';
-import { ARENA_H, ARENA_W, DT } from './sim/constants';
+import { DT } from './sim/constants';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
 import { CARD_BY_ID, GACHA, type Card } from './data/cards';
 import { cpuPick, gachaOpts, offersFor, type Pick } from './modes/gacha';
 import { DraftOverlay, buffPanelHtml } from './ui/cards';
-import { renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
+import { queueTime, renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
 import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
 import { roomCheckpoint, roomSimulation, stepRoom, SURGE_TICKS, targetTick } from './net/roomSim';
@@ -550,6 +550,22 @@ export class Game {
         };
         V.error = '';
         V.busy = true;
+        V.queue = a === 'quick' ? { started: performance.now(), seconds: 0 } : undefined;
+        const queueTimer = V.queue ? window.setInterval(() => {
+          const queue = V.queue;
+          if (!active() || !queue || queue.rival) return;
+          queue.seconds = Math.floor((performance.now() - queue.started) / 1000);
+          const timer = this.panel.querySelector('[data-queue-time]');
+          if (timer) timer.textContent = queueTime(queue.seconds);
+        }, 1000) : undefined;
+        const reveal = async (rival: string) => {
+          window.clearInterval(queueTimer);
+          if (!V.queue || !active()) return;
+          V.queue.rival = rival;
+          draw();
+          await new Promise<void>((resolve) => setTimeout(resolve, 1200));
+          if (active()) V.queue = undefined;
+        };
         const mmr = loadProfile().mmr;
         const mode = V.mode;
         try {
@@ -562,6 +578,7 @@ export class Game {
             if (!destination) throw new Error('No previous lobby to resume.');
             status(a === 'resume' ? 'Reconnecting to your lobby…' : 'Connecting…');
             const room = await RoomClient.open(destination, attempt.signal, status);
+            if (a === 'quick' && active()) await reveal(room.view.playerNames[1 - room.view.team] || 'Opponent');
             if (!active()) return room.close();
             P.abort = null;
             V.status = '';
@@ -608,6 +625,7 @@ export class Game {
             status(`Joining ${code}…`);
             session = await PvpSession.joinLobby(code, mode, mmr, attempt.signal, displayName ?? undefined);
           }
+          if (a === 'quick' && active()) await reveal(session.oppName);
           if (!active()) return session.close();
           P.abort = null;
           this.pvpConnected(session);
@@ -617,9 +635,12 @@ export class Game {
           V.busy = false;
           V.status = '';
           V.code = '';
+          V.queue = undefined;
           const message = (error as Error)?.message;
           V.error = message && !/^(timeout|unavailable)$/.test(message) ? message : "Couldn't connect. Check your internet connection and try again.";
           draw();
+        } finally {
+          window.clearInterval(queueTimer);
         }
         return;
       }
@@ -1136,6 +1157,7 @@ export class Game {
     P.view.busy = false;
     P.view.status = '';
     P.view.code = '';
+    P.view.queue = undefined;
     P.pickListen?.abort();
     P.pickListen = undefined;
     const s = P.session;
@@ -1904,7 +1926,7 @@ export class Game {
         }
         case 'overtime': {
           this.hud.callout('OVERTIME!', '#ff5a46');
-          if (on) fx.propPop('fx-overtime', ARENA_W / 2, ARENA_H / 2 - 40, 220, 1.4, { rise: 40 });
+          if (on) fx.propPop('fx-overtime', this.sim.arenaSize / 2, this.sim.arenaSize / 2 - 40, 220, 1.4, { rise: 40 });
           this.sfx.firstBlood();
           j.addTrauma(0.3);
           break;
@@ -2001,17 +2023,17 @@ export class Game {
         j.addTrauma(0.3);
         break;
       case 'blackout':
-        fx.darkness(-400, -500, ARENA_W + 800, ARENA_H + 900, e.dur);
+        fx.darkness(-400, -500, this.sim.arenaSize + 800, this.sim.arenaSize + 900, e.dur);
         break;
       case 'truck':
         if (e.color !== undefined) {
           // the Pilot's airstrike reuses the cue with a colour: draw a plane instead of a truck
           this.sfx.dash();
-          fx.plane(ARENA_W, e.y, Math.cos(e.angle) >= 0 ? 1 : -1, e.dur, e.color);
+          fx.plane(this.sim.arenaSize, e.y, Math.cos(e.angle) >= 0 ? 1 : -1, e.dur, e.color);
           break;
         }
         this.sfx.horn();
-        fx.truck(ARENA_W, e.y, Math.cos(e.angle) >= 0 ? 1 : -1, e.dur);
+        fx.truck(this.sim.arenaSize, e.y, Math.cos(e.angle) >= 0 ? 1 : -1, e.dur);
         j.addTrauma(0.25);
         break;
       case 'shot': {

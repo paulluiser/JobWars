@@ -1,4 +1,4 @@
-import { ARENA_H, ARENA_W, COMBAT, DT, RAGE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
+import { ARENA_W, COMBAT, DT, RAGE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
 import { augOf, CARD_BY_ID } from '../data/cards';
 import { Rng } from './rng';
 import { kitOf } from './kits';
@@ -66,6 +66,7 @@ export interface SimOpts {
   royale?: boolean;
   manual?: readonly BattleSide[];
   manualSpeed?: number;
+  arenaSize?: number;
   /** cards each team starts with */
   cards?: readonly (readonly string[])[];
   /** max HP multiplier for everyone (Gacha fights run longer) */
@@ -133,6 +134,7 @@ export class Sim {
   private timers: { at: number; seq: number; fn: () => void }[] = [];
   private seq = 0;
   private hazardId = 0;
+  readonly arenaSize: number;
   readonly timeLimit: number;
   readonly surgeEvery: number;
   private nextSurge: number;
@@ -169,6 +171,7 @@ export class Sim {
 
   constructor(teams: FighterDef[][], readonly seed: number, readonly opts: SimOpts = {}) {
     this.rng = new Rng(seed);
+    this.arenaSize = opts.arenaSize ?? ARENA_W;
     this.timeLimit = opts.timeLimit ?? TIME_LIMIT;
     this.surgeEvery = opts.surgeEvery ?? 0;
     this.nextSurge = this.surgeEvery || Infinity;
@@ -182,11 +185,11 @@ export class Sim {
       const spawnAngle = rotation + (Math.PI * 2 * spawnIndex++) / participants;
       defs.forEach((def, i) => {
         const x = opts.royale
-          ? ARENA_W * (0.5 + 0.3 * dcos(spawnAngle))
-          : ARENA_W * (team === 0 ? 0.22 : 0.78) + this.rng.range(-30, 30);
+          ? this.arenaSize * (0.5 + 0.3 * dcos(spawnAngle))
+          : this.arenaSize * (team === 0 ? 0.22 : 0.78) + this.rng.range(-30, 30);
         const y = opts.royale
-          ? ARENA_H * (0.5 + 0.3 * dsin(spawnAngle))
-          : ARENA_H * (defs.length === 1 ? 0.5 : 0.3 + i * 0.4) + this.rng.range(-60, 60);
+          ? this.arenaSize * (0.5 + 0.3 * dsin(spawnAngle))
+          : this.arenaSize * (defs.length === 1 ? 0.5 : 0.3 + i * 0.4) + this.rng.range(-60, 60);
         const f = this.makeFighter(def, team as BattleSide, x, y);
         if (opts.royale) f.face = spawnAngle - Math.PI;
         const a = this.rng.range(0, Math.PI * 2);
@@ -744,9 +747,9 @@ export class Sim {
     let nx = 0;
     let ny = 0;
     if (f.x < r) { f.x = r; nx = 1; }
-    if (f.x > ARENA_W - r) { f.x = ARENA_W - r; nx = -1; }
+    if (f.x > this.arenaSize - r) { f.x = this.arenaSize - r; nx = -1; }
     if (f.y < r) { f.y = r; ny = 1; }
-    if (f.y > ARENA_H - r) { f.y = ARENA_H - r; ny = -1; }
+    if (f.y > this.arenaSize - r) { f.y = this.arenaSize - r; ny = -1; }
     if (nx || ny) {
       const impact = Math.abs(nx * f.vx + ny * f.vy);
       if (nx && f.vx * nx < 0) f.vx = -f.vx;
@@ -813,8 +816,8 @@ export class Sim {
         b.y += ny * push * (ma / (ma + mb));
         for (const f of [a, b]) {
           const r = f.def.radius;
-          f.x = Math.max(r, Math.min(ARENA_W - r, f.x));
-          f.y = Math.max(r, Math.min(ARENA_H - r, f.y));
+          f.x = Math.max(r, Math.min(this.arenaSize - r, f.x));
+          f.y = Math.max(r, Math.min(this.arenaSize - r, f.y));
         }
         const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
         if (rel >= 0) continue; // already separating

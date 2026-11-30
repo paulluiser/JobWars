@@ -230,6 +230,30 @@ body.portrait { background: var(--bg); }
   font-size: 1.35em;
 }
 
+.matchmaking {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 6px 8px; padding: 10px; border: 1px solid #866648; border-radius: 8px;
+  background: #35271d; color: #fff5de;
+}
+.matchmaking-progress { display: flex; gap: 3px; }
+.matchmaking-progress i {
+  width: 6px; aspect-ratio: 1; border-radius: 50%; background: #ffca66;
+  animation: matchmaking-dot 1.2s ease-in-out infinite alternate;
+}
+.matchmaking-progress i:nth-child(2) { animation-delay: .15s; }
+.matchmaking-progress i:nth-child(3) { animation-delay: .3s; }
+.matchmaking-message { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.matchmaking-message strong { font-family: var(--display); font-weight: 400; }
+.matchmaking-message b { color: #ffca66; }
+.matchmaking time { font-variant-numeric: tabular-nums; }
+.matchmaking button[data-m='cancel'] { grid-column: 2 / -1; justify-self: end; min-height: 30px; }
+.matchmaking.found { border-color: #c6a65f; animation: matchmaking-reveal .22s ease-out both; }
+.matchmaking.found i { animation: none; background: #9dd0a8; }
+@keyframes matchmaking-dot { from { opacity: .42; translate: 0 2px; } to { opacity: 1; translate: 0 -2px; } }
+@keyframes matchmaking-reveal { from { opacity: .4; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .matchmaking.found, .matchmaking-progress i { animation: none; }
+}
 .match-actions .pvp-status,
 .match-actions .pvp-error {
   color: var(--ink);
