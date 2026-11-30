@@ -156,13 +156,24 @@ body.portrait { background: var(--bg); }
 .match-desk { display: grid; grid-template-columns: 1.1fr .9fr; }
 .match-setup, .match-actions { min-width: 0; padding: var(--desk-gap); }
 .match-actions { display: grid; gap: 8px; align-content: start; border-left: 1px solid var(--desk-line); background: #eee4d2; }
-.match-modes { display: grid; gap: 7px; margin-top: 10px; }
-.match-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.desk-sheet .match-mode {
-  padding: 6px; white-space: normal; border: 1px solid #9b8166; border-radius: 6px;
-  box-shadow: none; background: #fffaf0;
+.match-modes { display: grid; margin-top: 8px; }
+.match-row {
+  display: grid; grid-template-columns: minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
+  align-items: center; gap: clamp(4px, .6cqw, 9px); padding-block: 4px;
+  border-bottom: 1px solid var(--desk-line);
 }
-.match-mode[aria-pressed='true'] { background: #fff3c3; border-color: #926615; box-shadow: inset 0 0 0 1px #926615; }
+.match-label { display: grid; gap: 2px; line-height: 1.1; }
+.match-label b { font-family: var(--display); font-size: clamp(13px, 1.2cqw, 18px); font-weight: 400; }
+.match-label small { color: var(--desk-text); font: 750 clamp(10px, .85cqw, 13px)/1.15 var(--ui); }
+.desk-sheet .match-mode {
+  min-height: 36px; padding: 4px; white-space: nowrap;
+  border: 1px solid #9b8166; border-radius: 6px; box-shadow: none;
+  background: #fffaf0; font: 850 clamp(12px, 1.1cqw, 16px)/1 var(--ui);
+}
+.desk-sheet .match-mode[aria-pressed='true'] {
+  background: #ffdf7a; border-color: #815a15; box-shadow: inset 0 0 0 1px #815a15;
+}
+.desk-sheet .match-mode:focus-visible { outline: 2px solid #815a15; outline-offset: 2px; }
 .match-mode:disabled { color: var(--desk-text); }
 .match-description, .lobby-note { margin: 9px 0 0; color: var(--desk-text); font: 800 .89em/1.4 var(--ui); }
 
@@ -872,7 +883,7 @@ body.royale #seed, body.royale #controls [data-act="share"] { display: none; }
 .dr-owned:not(.rival):last-child { grid-column: 1 / -1; }
 body.royale .card-wide { width: min(95%, 760px); overflow: auto; max-height: 94%; }
 
-body.portrait .royale-desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; }
+body.portrait .royale-desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; align-content: start; }
 body.portrait .royale-seats ol { display: flex; gap: 4px; flex-wrap: wrap; }
 body.portrait .royale-seats li { flex: 1 1 54px; flex-direction: column; gap: 2px; text-align: center; font-size: 11px; padding: 2px; }
 body.portrait #royale-hud { inset: 6px 3% auto; flex-wrap: wrap; }
@@ -999,9 +1010,44 @@ body.portrait.royale .clock { top: 115px; }
 .pick-status [role='status'] { margin-left: auto; overflow-wrap: anywhere; }
 .pick-status .spin { display: inline-block; vertical-align: middle; margin-right: 4px; }
 body.portrait .pvp-pick .pick-status [role='status'] { margin-left: 0; }
-body.portrait .hero-picker { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(145px, 1fr) auto; }
+body.portrait .hero-picker { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; align-content: start; }
 body.portrait .hero-picker .mini-grid { grid-template-columns: repeat(auto-fill, minmax(57px, 1fr)); }
-body.portrait .royale-picks.hero-picker { grid-template-rows: auto auto; }
+@media (max-width: 700px), (max-height: 560px) {
+  #panel.wide:has(> :is(.level, .pvp-pick, .royale-lobby, .hero-index)) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: 8px;
+  }
+  .level.desk-screen { height: 100%; min-height: 0; }
+  .level .level-desk { flex: 1; align-content: start; }
+  .hero-picker .roster-scroll {
+    flex: none;
+    max-height: clamp(132px, 31dvh, 265px);
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+    padding: 3px;
+  }
+  body.portrait .hero-picker .roster-scroll { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+  .hero-picker .badge-role { display: none; }
+  :is(.level, .pvp-pick, .royale-lobby) .brief-footer {
+    padding: 5px 7px;
+    background: #2a1e16;
+    border: 1px solid #755a42;
+    border-radius: 8px;
+  }
+  .brief-footer .royale-actions > button, .level .brief-footer button { min-height: 41px; }
+  .hero-picker .badge .brole { overflow-wrap: anywhere; }
+  .hero-picker .roster-pane, .hero-picker .fighter-profile { align-self: start; }
+}
+@media (max-width: 500px) {
+  .royale-seats, .level-brief, .level-crew { padding: 8px; }
+  body.portrait .royale-seats ol { margin-top: 6px; }
+  .royale-lobby .brief-footer .royale-actions, .pvp-pick .brief-footer .royale-actions { flex: 1 1 100%; }
+  .brief-footer .royale-actions > button { flex: 1 1 auto; }
+  .level-crew { grid-row: 1; border-top: 0; }
+  .level-brief { border-top: 1px solid var(--desk-line); }
+  .desk-sheet .level-crew .mini-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .level-crew .badge .brole { overflow-wrap: anywhere; }
+}
+
 .banner .player-label {
   display: block; max-width: 100%; margin: 1px 0 0; overflow: hidden; text-overflow: ellipsis;
   font: 800 clamp(10px, 1.05cqw, 14px)/1.15 var(--ui); white-space: nowrap;
@@ -1161,7 +1207,4 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
   .manual-battle #controls { padding-inline: 5px; gap: 4px; }
   .manual-battle #controls button { padding-inline: 5px; }
   body.portrait.manual-battle .clock { top: max(93px, calc(16 * var(--u))); }
-}
-@container (max-width: 600px) {
-  .match-row:has([data-v='manual1']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

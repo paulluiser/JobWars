@@ -232,16 +232,23 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
     }
 
     if (id === 'cards') {
-      // one 10 × 9 sheet → 82 card icons + 8 card effects (art/PROMPTS_CARDS.md)
-      const sheet = readdirSync(dir).find((f) => f.endsWith('.png'));
-      if (sheet) {
-        const { sliceGrid } = await import('./props');
-        const { CARD_ART_NAMES } = await import('./cardnames');
-        manifest.cards = await sliceGrid(join(dir, sheet), outDir, CARD_ART_NAMES, 10, 9, 'cards', 192, {
-          defringe: (cell) => (CARD_ART_NAMES[cell]?.startsWith('fx-') ? 'glow' : 'icon'),
+      const { sliceGrid } = await import('./props');
+      const { CARD_ART_NAMES, EXPANSION_ART_SHEETS } = await import('./cardnames');
+      const baseSheet = existsSync(join(dir, 'sheet.png')) ? 'sheet.png' : readdirSync(dir).find((file) =>
+        file.endsWith('.png') && !EXPANSION_ART_SHEETS.some((sheet) => sheet.file === file));
+      const sheets = [
+        ...(baseSheet ? [{ file: baseSheet, names: CARD_ART_NAMES, cols: 10, rows: 9 }] : []),
+        ...EXPANSION_ART_SHEETS,
+      ];
+      for (const { file, names, cols, rows } of sheets) {
+        const src = join(dir, file);
+        if (!existsSync(src)) continue;
+        const images = await sliceGrid(src, outDir, names, cols, rows, 'cards', 192, {
+          defringe: (cell) => (names[cell]?.startsWith('fx-') ? 'glow' : 'icon'),
         });
-        const n = Object.keys(manifest.cards).length;
-        report.files.push({ src: join(dir, sheet), out: `${outDir}/ (${n} card images)`, bgRemoved: 0, size: [192, 192], warnings: n < CARD_ART_NAMES.length ? [`only ${n} of ${CARD_ART_NAMES.length} card images found`] : [] });
+        Object.assign(manifest.cards ??= {}, images);
+        const n = Object.keys(images).length;
+        report.files.push({ src, out: `${outDir}/ (${n} card images)`, bgRemoved: 0, size: [192, 192], warnings: n < names.length ? [`only ${n} of ${names.length} card images found`] : [] });
       }
       continue;
     }

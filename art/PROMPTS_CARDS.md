@@ -1,9 +1,10 @@
-# Card art prompt: every gacha card icon and card effect in one image
+# Gacha card art sheets
 
-One message, one image (90 pictures: 82 card icons + 8 effects).
+## Base cards
+
+One image with 82 card icons and 8 effects.
 **Attach the Chef master** (`art/raw/chef/master.png`) so the style matches, then paste the prompt below. Save the
-result (any file name) in a folder called **Cards** inside your assets folder and tell Claude. The pipeline cuts the
-sheet into 90 pieces by grid position; until then the game shows each card's emoji.
+result as `art/raw/cards/sheet.png`. Run `npm run art` to cut the sheet into 90 sprites by grid position.
 
 If a cell comes out wrong, reply in the same chat naming its number, e.g. "redo #33, the parachute should be gold".
 If ChatGPT crowds the sheet, ask it to "make the image larger, keep the 10 × 9 grid and the numbering order".
@@ -220,3 +221,8 @@ Row 9:
 | 90 | fx-overtime | effect |
 
 Rarity frames are drawn by the game (common #8fbf7a, rare #4c8dff, epic #a35cff), so the icons have no frames.
+
+
+## Expansion cards
+
+The five `expansion-01.png` through `expansion-05.png` files in `art/raw/cards/` use a 5 × 2 grid, read left to right and top to bottom. Use the fixed card IDs in `tools/art/cardnames.ts` to place or replace sprites. Use the base icons as the reference for warm outlines, painted shading and silhouettes. Leave transparent space around each icon so the sprites stay distinct when sliced.

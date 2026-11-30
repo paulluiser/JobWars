@@ -161,21 +161,23 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       <h2>${manual ? 'Manual vs CPU' : 'CPU Battle'}</h2>
       ${manual ? manualGuide() : `<nav class="modes" role="tablist" aria-label="Battle mode">${tabs}</nav>`}
     </header>
-    <div data-roster-setup></div>
-    <div class="sel-body">
-      <div class="pick-col">
-        <div class="filters" role="group" aria-label="Filter by role">${filters}</div>
-        <div class="grid" aria-label="Fighters">
-        ${ROSTER.map((d) => `<button class="badge${d.premium ? ' premium-fighter' : ''}" data-pick="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
-          aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}">
-          <span class="strap"></span>
-          <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span>
-          <span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}</span>
-          <span class="marks" aria-hidden="true"></span>
-        </button>`).join('')}
+    <div class="select-content">
+      <div data-roster-setup></div>
+      <div class="sel-body">
+        <div class="pick-col">
+          <div class="filters" role="group" aria-label="Filter by role">${filters}</div>
+          <div class="grid" role="region" aria-label="Fighters" tabindex="0">
+          ${ROSTER.map((d) => `<button class="badge${d.premium ? ' premium-fighter' : ''}" data-pick="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
+            aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}">
+            <span class="strap"></span>
+            <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span>
+            <span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}</span>
+            <span class="marks" aria-hidden="true"></span>
+          </button>`).join('')}
+          </div>
         </div>
+        <aside class="detail fighter-profile" aria-label="Fighter profile"></aside>
       </div>
-      <aside class="detail fighter-profile" aria-label="Fighter profile"></aside>
     </div>
     <footer class="roster-footer">
       <div class="sel-foot" data-roster-actions></div>

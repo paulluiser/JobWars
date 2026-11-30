@@ -3,6 +3,7 @@
 .select-top h2 { margin: 0; color: #ffd23f; font: 400 clamp(21px, 3vw, 38px)/1 var(--display); }
 .select-top .modes { margin-left: auto; }
 .select-top .modes button, .select-top .back { font-size: clamp(13px, 1.3vw, 19px); padding: 6px 12px; }
+.select-content { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: var(--roster-gap); }
 .select .sel-body { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); gap: var(--roster-gap); }
 .select .sel-head { gap: var(--roster-gap); }
 .select .sel-head .slot { min-width: 0; column-gap: 7px; }
@@ -68,15 +69,46 @@ body:not(.portrait) .select .team-entrants:has(.entrant-team:nth-child(5)) { gri
 body.portrait .select .select-top { flex-wrap: wrap; }
 body.portrait .select .modes { width: 100%; margin-left: 0; }
 body.portrait .select .modes button { flex: 1; padding-inline: 5px; }
-body.portrait .select .sel-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(135px, 1fr) auto; min-height: min-content; }
+body.portrait .select .sel-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
 body.portrait .select .grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; }
 body.portrait .select .team-entrants { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 500px; }
 body.portrait .select .setup-start { flex: 1 1 100%; justify-content: space-between; }
 body.portrait .select .setup-start .hint { order: 0; flex-basis: auto; text-align: left; }
 body.portrait .select .t-setup .ent, body.portrait .select .t-setup .ent.empty { min-height: 22px; }
 body.portrait .select .t-setup .ent img, body.portrait .select .t-setup .ent svg { max-width: 22px; }
-body.portrait #panel.wide:has(> .select) { overflow-y: auto; }
-body.portrait .select { height: auto; min-height: 100%; }
+
+@media (max-width: 700px), (max-height: 560px) {
+  #panel.wide:has(> .select) { padding: 8px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .select .select-top, .select .roster-footer { flex: none; }
+  .select .select-content {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #af8967 #302218;
+    scrollbar-width: thin;
+    padding: 3px;
+  }
+  .select .sel-body { flex: none; align-items: start; }
+  .select .grid { max-height: clamp(132px, 31dvh, 265px); }
+  .select :is(.select-top, .sel-foot) button, .select .arena-pick select { min-height: 38px; }
+  .select .filters button, .fighter-profile .profile-toolbar button { min-height: 32px; }
+  .select .setup-tools, .select .setup-start { min-width: 0; }
+  .select .setup-tools { flex: 1 1 auto; }
+  .select .arena-pick { min-width: 0; }
+  .select .arena-pick select { width: min(39vw, 190px); }
+}
+@media (max-width: 500px) {
+  .select .setup-tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; width: 100%; }
+  .select .setup-tools button { grid-column: span 2; white-space: nowrap; }
+  .select .setup-tools:not(:has(.gacha-toggle)) button { grid-column: span 3; }
+  .select .arena-pick { grid-column: 1 / -1; gap: 7px; }
+  .select .arena-pick select { flex: 1; width: 0; }
+  .select .setup-start .big { min-width: 105px; }
+  .select .filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .select .filters button { padding-inline: 2px; }
+  .select :is(.slot-name, .slot-role, .badge .bname, .badge .brole) { overflow-wrap: anywhere; }
+  .select .sel-head .slot { padding: 4px; gap: 3px 5px; }
+}
+
 
 #draft.show { animation: none; background: rgba(21, 16, 15, .86); overflow-y: auto; align-items: safe center; }
 .dr-box { width: min(740px, calc(100% - 24px)); gap: clamp(8px, 1vw, 14px); margin: 12px 0; }

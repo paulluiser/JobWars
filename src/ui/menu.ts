@@ -34,7 +34,7 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
   const previous = focused instanceof HTMLButtonElement && panel.contains(focused) ? focused.dataset : null;
   const surface = panel.firstElementChild?.classList[0];
   const rosterScroll = panel.querySelector<HTMLElement>('.roster-scroll')?.scrollTop ?? 0;
-  const lobbyScroll = panel.querySelector<HTMLElement>('.royale-desk')?.scrollTop ?? 0;
+  const sheetScroll = panel.querySelector<HTMLElement>('.desk-sheet')?.scrollTop ?? 0;
   const guideOpen = panel.querySelector<HTMLDetailsElement>('.control-guide')?.open;
   panel.innerHTML = html;
   panel.onclick = (e) => {
@@ -47,8 +47,8 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
   if (roster) roster.scrollTop = rosterScroll;
   const guide = panel.querySelector<HTMLDetailsElement>('.control-guide');
   if (guide && guideOpen) guide.open = true;
-  const lobby = panel.querySelector<HTMLElement>('.royale-desk');
-  if (lobby) lobby.scrollTop = lobbyScroll;
+  const sheet = panel.querySelector<HTMLElement>('.desk-sheet');
+  if (sheet) sheet.scrollTop = sheetScroll;
   if (previous) {
     [...panel.querySelectorAll<HTMLButtonElement>('button[data-m]:enabled')].find((button) =>
       button.dataset.m === previous.m && button.dataset.v === previous.v)?.focus({ preventScroll: true });
@@ -209,11 +209,11 @@ function pvpHistory(profile: Profile) {
 }
 
 const matchFormats = [
-  { name: 'Manual Duel', modes: ['manual1', 'manualGacha'] },
-  { name: 'Manual Battle Royale', modes: ['manualRoyale', 'manualRoyaleGacha'] },
-  { name: 'Duel', modes: ['classic1', 'gacha1'] },
-  { name: 'Tag Team', modes: ['classic2', 'gacha2'] },
-  { name: 'Battle Royale', modes: ['royaleClassic', 'royaleGacha'] },
+  { name: 'Duel', size: '1v1', modes: ['classic1', 'gacha1'] },
+  { name: 'Tag Team', size: '2v2', modes: ['classic2', 'gacha2'] },
+  { name: 'Battle Royale', size: '3–5 players', modes: ['royaleClassic', 'royaleGacha'] },
+  { name: 'Manual Duel', size: '1v1', modes: ['manual1', 'manualGacha'] },
+  { name: 'Manual Battle Royale', size: '3–5 players', modes: ['manualRoyale', 'manualRoyaleGacha'] },
 ] as const;
 
 export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value?: string) => void, roomHosted = false) {
@@ -224,12 +224,21 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   const editingName = panel.querySelector('#playername') === document.activeElement;
   const mode = PVP_MODES[v.mode];
   const formats = matchFormats.filter(({ modes }) => roomHosted || (!PVP_MODES[modes[0]].manual && !PVP_MODES[modes[0]].royale));
-  const selected = formats.find(({ modes }) => modes[0] === v.mode || modes[1] === v.mode) ?? formats[0];
   const disabled = v.busy ? 'disabled' : '';
-  const formatButtons = formats.map(({ name, modes }) =>
-    `<button class="match-mode" data-m="format" data-v="${modes[0]}" aria-pressed="${selected.modes === modes}" ${disabled}>${name}</button>`).join('');
-  const ruleButtons = ['Classic', 'Gacha'].map((name, index) =>
-    `<button class="match-mode" data-m="rules" data-v="${index}" aria-pressed="${Number(mode.gacha) === index}" ${disabled}>${name}</button>`).join('');
+  const formatRows = formats.map(({ name, size, modes }) => `
+    <div class="match-row" role="group" aria-label="${name}">
+      <span class="match-label"><b>${name}</b><small>${size}</small></span>
+      ${modes.map((id, index) => {
+        const rule = index === 0 ? 'Classic' : 'Gacha';
+        return `<button class="match-mode" data-m="mode" data-v="${id}"
+          aria-label="${name} ${rule}" aria-pressed="${v.mode === id}" ${disabled}>${rule}</button>`;
+      }).join('')}
+    </div>`).join('');
+  const matchDetails = [
+    mode.manual ? 'Manual controls' : 'Auto combat',
+    mode.manual || mode.royale ? 'Unranked' : 'Ranked',
+    ...(mode.gacha ? [`Draft every ${GACHA.surgeEvery}s`] : []),
+  ].join(' · ');
   show(panel, `
     <section class="pvp desk-screen" data-view="${showingHistory ? 'history' : 'play'}">
       <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>Player vs Player</h2></header>
@@ -242,13 +251,8 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
         <div class="match-setup">
           <section aria-labelledby="format-title">
             <h3 id="format-title">Match format</h3>
-            <div class="match-modes">
-              <div class="match-row" role="group" aria-label="Match format">${formatButtons}</div>
-              <div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>
-            </div>
-            <p class="match-description">${mode.royale ? 'Invite 3–5 players. Last fighter standing wins.' : mode.tag ? 'Two players choose two fighters each.' : 'Two players choose one fighter each.'}
-              ${mode.manual ? 'Steer and attack with touch or keyboard controls. Unranked.' : mode.royale ? 'Fighters attack automatically. Unranked.' : 'Fighters attack automatically.'}
-              ${mode.gacha ? `Draft cards every ${GACHA.surgeEvery} seconds.` : ''}</p>
+            <div class="match-modes">${formatRows}</div>
+            <p class="match-description" role="status">${matchDetails}</p>
           </section>
         </div>
         <section class="match-actions" aria-labelledby="lobby-title">
@@ -283,15 +287,6 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
       panel.querySelector<HTMLElement>('#pvp-history')!.hidden = !history;
       panel.querySelector('[data-m="play"]')!.setAttribute('aria-pressed', String(!history));
       panel.querySelector('[data-m="history"]')!.setAttribute('aria-pressed', String(history));
-      return;
-    }
-    if (t.dataset.m === 'format') {
-      const format = formats.find(({ modes }) => modes[0] === t.dataset.v);
-      if (format) act('mode', format.modes[mode.gacha ? 1 : 0]);
-      return;
-    }
-    if (t.dataset.m === 'rules') {
-      act('mode', selected.modes[t.dataset.v === '1' ? 1 : 0]);
       return;
     }
     if (t.dataset.m === 'join') act('join', (panel.querySelector('#joincode') as HTMLInputElement).value);
@@ -340,7 +335,7 @@ function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: H
   return `<section class="roster-pane" aria-label="Fighter roster">
     <div class="roster-series" role="group" aria-label="Filter roster">${groups.map(([key, label]) =>
       `<button type="button" data-series="${key}" aria-pressed="${series === key}">${label}</button>`).join('')}</div>
-    <div class="grid mini-grid roster-scroll" aria-label="Fighters">${ROSTER.map((fighter) => crewButton(
+    <div class="grid mini-grid roster-scroll" role="region" aria-label="Fighters" tabindex="0">${ROSTER.map((fighter) => crewButton(
       fighter, selected.includes(fighter), locked, series !== 'all' && !!fighter.premium !== (series === 'premium'),
     )).join('')}</div>
   </section>`;
@@ -452,7 +447,7 @@ function crewButton(d: FighterDef, picked: boolean, locked = false, hidden = fal
   return `<button class="badge mini${picked ? ' focus' : ''}${d.premium ? ' premium-fighter' : ''}" data-m="pick" data-v="${d.id}"
     data-roster-series="${d.premium ? 'premium' : 'standard'}" aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}"
     aria-pressed="${picked}" ${locked ? 'disabled' : ''} ${hidden ? 'hidden' : ''}>
-    <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span><span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)} · ${esc(d.role)}</span></button>`;
+    <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span><span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}<span class="badge-role"> · ${esc(d.role)}</span></span></button>`;
 }
 
 function fighterSlot(d: FighterDef, kind = '') {
