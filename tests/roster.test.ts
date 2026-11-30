@@ -15,3 +15,15 @@ it('gives every special a distinct positive charge time', () => {
   expect(Math.min(...times)).toBeGreaterThan(0);
   expect(new Set(times).size).toBe(ROSTER.length);
 });
+
+it('adds 20 premium jobs with 60 skill names distinct from the original roster', () => {
+  const premium = ROSTER.filter((fighter) => fighter.premium);
+  const standard = ROSTER.filter((fighter) => !fighter.premium);
+  const names = (fighters: typeof ROSTER) => fighters.flatMap((fighter) =>
+    [fighter.passive.name, fighter.active.name, fighter.special.name].map((name) => name.toLowerCase()));
+  expect(premium).toHaveLength(20);
+  expect(standard).toHaveLength(30);
+  expect(new Set(names(premium)).size).toBe(60);
+  const standardNames = new Set(names(standard));
+  expect(names(premium).filter((name) => standardNames.has(name))).toEqual([]);
+});

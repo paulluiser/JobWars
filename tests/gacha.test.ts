@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, CARD_BY_ID, CARDS, CLASS_CARDS, JOB_CARDS, augOf } from '../src/data/cards';
-import { ROSTER, byId } from '../src/data/roster';
+import { describe, expect, it, vi } from 'vitest';
+import { ALL_CARDS, BASE_CARDS, CARD_BY_ID, CARDS, CLASS_CARDS, EXPANSION_CARDS, JOB_CARDS, augOf } from '../src/data/cards';
+import { COMMON_ROSTER, ROSTER, byId } from '../src/data/roster';
 import { offersFor, poolFor, replayGacha, runGacha } from '../src/modes/gacha';
 import { LEVELS, STARTERS, judge } from '../src/modes/story';
 import { delta, expected, rankOf } from '../src/modes/mmr';
@@ -15,8 +15,44 @@ describe('cards', () => {
     expect(CARDS.length).toBe(45);
     for (const r of ['common', 'rare', 'epic']) expect(CARDS.filter((c) => c.rarity === r).length).toBe(15);
     expect(new Set(CLASS_CARDS.map((c) => c.role))).toEqual(new Set(ROSTER.map((d) => d.role)));
-    expect(new Set(JOB_CARDS.map((c) => c.job))).toEqual(new Set(ROSTER.map((d) => d.id)));
+    expect(new Set(JOB_CARDS.map((c) => c.job))).toEqual(new Set(COMMON_ROSTER.map((d) => d.id)));
     expect(new Set(ALL_CARDS.map((c) => c.id)).size).toBe(ALL_CARDS.length);
+  });
+
+  it('adds fifty unique themed cards and filters offers by mode', () => {
+    expect(EXPANSION_CARDS).toHaveLength(50);
+    expect(new Set(ALL_CARDS.map((card) => card.name.toLowerCase())).size).toBe(ALL_CARDS.length);
+    expect(EXPANSION_CARDS.every((card) => Boolean(card.theme))).toBe(true);
+    const jobs = [def('chef')];
+    const ids = (format: Parameters<typeof poolFor>[1]) => poolFor(jobs, format).map((card) => card.id);
+    expect(ids('manual-duel')).toContain('fresh-treads');
+    expect(ids('duel')).not.toContain('fresh-treads');
+    expect(ids('manual-royale')).toContain('flash-crowd');
+    expect(ids('manual-duel')).not.toContain('flash-crowd');
+    expect(ids('tag')).toContain('mutual-aid');
+    expect(ids('royale')).not.toContain('mutual-aid');
+    expect(ids('duel')).toContain('pinball-route');
+    expect(ids('manual-duel')).not.toContain('pinball-route');
+  });
+
+  it('caps high-sustain and multi-target stacking while preserving unformatted replay rules', () => {
+    const cards = ['running-shoes', 'fresh-treads', 'last-bus', 'flow-state', 'head-start',
+      'night-shift', 'benefit-renewal', 'brawlers-blood', 'chain-reaction', 'flash-crowd'];
+    const old = augOf(cards);
+    const manual = augOf(cards, 'manual-royale');
+    expect(manual.speed + manual.flow).toBeLessThanOrEqual(.28);
+    expect(old.speed + old.flow).toBeGreaterThan(.28);
+    expect(manual.chain).toBe(.22);
+    expect(old.chain).toBe(.32);
+    expect(augOf(cards, 'tag').lifesteal).toBeLessThan(old.lifesteal);
+  });
+
+  it('attributes an expansion effect to the selected card', () => {
+    const sim = new Sim([[def('chef')], [def('builder')]], 1, { cards: [['recovery-plan'], []] });
+    const [chef, builder] = sim.fighters;
+    const emit = vi.spyOn(sim, 'emit');
+    sim.damage(chef, .8 * chef.maxHp, builder.idx);
+    expect(emit).toHaveBeenCalledWith({ type: 'proc', a: chef.idx, card: 'second-wind', source: 'recovery-plan' });
   });
 
   it('every card changes something, and stacking caps hold', () => {
@@ -63,8 +99,8 @@ describe('cards', () => {
     expect([...seen].sort()).toEqual(['common', 'epic', 'rare']);
   });
 
-  it('the art sheet covers every card plus the effects', () => {
-    expect(CARD_ART_NAMES.slice(0, ALL_CARDS.length)).toEqual(ALL_CARDS.map((c) => c.id));
+  it('keeps the original card art atlas and effect positions stable', () => {
+    expect(CARD_ART_NAMES.slice(0, BASE_CARDS.length)).toEqual(BASE_CARDS.map((c) => c.id));
     expect(CARD_ART_NAMES.length).toBeLessThanOrEqual(90);
   });
 });
@@ -119,7 +155,7 @@ describe('story', () => {
   it('recruits every non-starter job exactly once, and its card references exist', () => {
     const unlocks = LEVELS.flatMap((l) => l.unlocks);
     expect(new Set(unlocks).size).toBe(unlocks.length);
-    expect(new Set([...STARTERS, ...unlocks])).toEqual(new Set(ROSTER.map((d) => d.id)));
+    expect(new Set([...STARTERS, ...unlocks])).toEqual(new Set(COMMON_ROSTER.map((d) => d.id)));
     expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
     for (const l of LEVELS) for (const id of [...(l.opts?.enemyCards ?? []), ...(l.opts?.myCards ?? [])]) expect(ALL_CARDS.some((c) => c.id === id), `${l.id}: ${id}`).toBe(true);
     for (const l of LEVELS) for (const id of [...l.enemies, ...l.intro.map((x) => x.who), ...l.win.map((x) => x.who)]) if (id !== 'you') expect(byId(id), `${l.id}: ${id}`).toBeDefined();

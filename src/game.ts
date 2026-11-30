@@ -1,13 +1,14 @@
+import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
 import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
 import { DEFAULT_ARENA, isArenaId, resolveArena, storyArena, type ArenaChoice } from './data/arenas';
-import { DT } from './sim/constants';
+import { COMBAT_PACE, DT } from './sim/constants';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
 import { CARD_BY_ID, GACHA, type Card } from './data/cards';
-import { cpuPick, gachaOpts, offersFor, type Pick } from './modes/gacha';
+import { cpuPick, gachaFormat, gachaOpts, offersFor, type Pick } from './modes/gacha';
 import { DraftOverlay, buffPanelHtml } from './ui/cards';
 import { queueTime, renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
 import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
@@ -17,7 +18,9 @@ import { normalizeDisplayName, type RoomView } from './net/roomWire';
 import { loadProfile, recordResult, tierOf } from './modes/mmr';
 import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
-import { loadArt, posterUrl } from './render/art';
+import { attackStyle } from './data/attackStyles';
+import { castEffectFor, skillArtKey } from './render/skillSheet';
+import { combatArtKey, loadArt, posterUrl, propTex } from './render/art';
 import { DEPTH } from './render/depth';
 import { Juice } from './render/juice';
 import { Scene, type Layout } from './render/scene';
@@ -49,7 +52,7 @@ export interface MatchSpec {
   /** cards a side starts with on top of its draft (Story) */
   startCards?: [string[], string[]];
   /** the draft and pacing recorded in a share link */
-  sharedDraft?: { log: Pick[]; legacy: boolean };
+  sharedDraft?: { log: Pick[]; legacy: boolean; contextual?: boolean };
   /** how many of the picks fight for Blue (default: half). Story handicaps are 1 vs 2. */
   blue?: number;
   /** the other player's picks (online PvP) */
@@ -181,7 +184,7 @@ export class Game {
     const g = q.get('g');
     if (g) {
       const log = g.split(',').map((x) => x.split('.')).filter((x) => x.length === 3 && CARD_BY_ID.has(x[2])).map(([t, p, id]) => ({ team: Number(t) as Team, pick: Number(p), id }));
-      this.spec = { kind: 'cpu', gacha: true, control: ['cpu', 'cpu'], sharedDraft: { log, legacy: q.get('gv') !== '2' } };
+      this.spec = { kind: 'cpu', gacha: true, control: ['cpu', 'cpu'], sharedDraft: { log, legacy: !['2', '3'].includes(q.get('gv') ?? ''), contextual: q.get('gv') === '3' } };
     }
     const arena = q.get('arena');
     if (arena !== null && isArenaId(arena)) this.spec = { ...this.spec, arena };
@@ -279,7 +282,7 @@ export class Game {
     if (this.scene.arenaId !== DEFAULT_ARENA) u.searchParams.set('arena', this.scene.arenaId);
     if (this.spec.gacha && this.draftLog.length) {
       u.searchParams.set('g', this.draftLog.map((p) => `${p.team}.${p.pick}.${p.id}`).join(','));
-      if (!this.spec.sharedDraft?.legacy) u.searchParams.set('gv', '2');
+      if (!this.spec.sharedDraft?.legacy) u.searchParams.set('gv', this.spec.sharedDraft && !this.spec.sharedDraft.contextual ? '2' : '3');
     }
     return u.toString();
   }
@@ -823,7 +826,7 @@ export class Game {
     const fighters = view.lineups![team].map((id) => byId(id)!);
     const owned = (side: BattleSide) => view.log.filter((p) => p.team === side).map((p) => p.id);
     let reroll = view.rerolls;
-    const offers = () => offersFor(view.seed, team, view.pick, reroll, fighters, owned(team));
+    const offers = () => offersFor(view.seed, team, view.pick, reroll, fighters, owned(team), gachaFormat(PVP_MODES[view.mode]));
     void this.draft.pick({
       title: view.pick === 0 ? 'Choose your first card' : `Card pick ${view.pick + 1}`,
       subtitle: PVP_MODES[view.mode].royale ? 'The fight resumes when all survivors are ready.' : 'Both players resume together after the draft.',
@@ -1373,7 +1376,8 @@ export class Game {
   /** Sim options for the current match (Gacha settings, Story twists, starting cards). */
   private simOpts(): SimOpts {
     const pre = (t: Team) => [...(this.spec.startCards?.[t] ?? []), ...this.draftLog.filter((p) => p.team === t && p.pick === 0).map((p) => p.id)];
-    const base: SimOpts = this.spec.gacha ? gachaOpts([pre(0), pre(1)]) : { cards: [pre(0), pre(1)] };
+    const format = this.spec.sharedDraft && !this.spec.sharedDraft.contextual ? undefined : gachaFormat({ tag: this.picks.length === 4, manual: !!this.spec.extra?.manual });
+    const base: SimOpts = this.spec.gacha ? gachaOpts([pre(0), pre(1)], format) : { cards: [pre(0), pre(1)] };
     if (this.spec.sharedDraft?.legacy) Object.assign(base, { hpMul: 4.2, timeLimit: 180, surgeEvery: 20, overtimeAt: 100 });
     return { ...base, ...this.spec.extra };
   }
@@ -1396,12 +1400,13 @@ export class Game {
   private async draftRound(pick: number): Promise<boolean> {
     const spec = this.spec;
     const teams = this.teams();
+    const format = gachaFormat({ tag: teams.every((team) => team.length === 2), manual: !!spec.extra?.manual });
     const owned = (t: Team) => [...(spec.startCards?.[t] ?? []), ...this.draftLog.filter((p) => p.team === t).map((p) => p.id)];
     const choose = async (t: Team): Promise<string> => {
       let reroll = 0;
       const preset = spec.sharedDraft?.log.find((p) => p.team === t && p.pick === pick);
       if (preset) return preset.id;
-      const offers = (attempt = reroll) => offersFor(this.seed, t, pick, attempt, teams[t], owned(t));
+      const offers = (attempt = reroll) => offersFor(this.seed, t, pick, attempt, teams[t], owned(t), format);
       const side = spec.control[t];
       if (side === 'cpu') return cpuPick(this.seed, t, pick, offers())?.id ?? '';
       if (side === 'remote') return spec.remote ? spec.remote.pick(t, pick, offers) : '';
@@ -1504,7 +1509,7 @@ export class Game {
         if (this.juice.hitstop > 0) {
           this.juice.hitstop -= dt;
         } else if (!this.sim.over) {
-          this.acc += dt * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale;
+          this.acc += dt * COMBAT_PACE * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale;
           while (this.acc >= DT && !this.sim.over) {
             this.acc -= DT;
             simDt += DT;
@@ -1554,6 +1559,8 @@ export class Game {
       }
     }
     this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0));
+    this.hud.trackFighters(!!battle && this.introT <= 0 && !this.replaying, this.scene.app.screen,
+      idx => this.scene.views[idx]?.overheadAnchor());
     const audible = battle && !this.paused && this.introT <= 0;
     for (const f of this.sim.fighters)
       this.sfx.charge(f.idx, audible && !frozen && f.state === 'charge' ? Math.min(1, f.stateT / f.stateDur) : null);
@@ -1622,6 +1629,7 @@ export class Game {
     const showDamage = (target: number, amount: number, critical = false) =>
       fx.damage(target, () => view(target).point('chest'), amount, critical);
 
+    const localAction = (i: number) => this.manualBattle && F[i].team === (this.spec.localSide ?? 0);
     for (let k = 0; k < events.length; k++) {
       const e = events[k];
       switch (e.type) {
@@ -1629,13 +1637,60 @@ export class Game {
           // Keep the actual wind-up and swing pose readable on misses.
           const a = F[e.a];
           const sh = view(e.a).point('shoulder');
+          const { style, prop } = attackStyle(a.def.id);
+          if (localAction(e.a) && !e.inReach) this.manualControls.outcome(e.path?.cover ? 'Blocked by cover' : 'Out of reach', 'miss');
+          if (e.path) {
+            const flip = e.path.x >= a.x ? 1 : -1;
+            const origin = view(e.a).point('attack');
+            const x = e.path.x;
+            const y = e.path.y + (origin.y - a.y);
+            const art = skillArtKey(a.def.id, e.heavy ? 'heavy-effect' : 'basic-effect');
+            const skillArt = skillArtKey(a.def.id, 'active-effect');
+            const projectile = (propTex(art) ? art : prop ?? (propTex(skillArt) ? skillArt : undefined));
+            if (style === 'shoot') {
+              this.sfx.fire();
+              fx.propPop(propTex(art) && !e.heavy ? art : undefined, origin.x, origin.y, 40, .1, { flip });
+              fx.tracer(origin.x, origin.y, x, y, e.heavy ? 0xffbc69 : 0xffefc5, .075,
+                e.heavy && propTex(art) ? art : undefined, true);
+            } else {
+              this.sfx.whoosh(e.heavy, e.inReach ? .75 : .42, a.def.id);
+              fx.tracer(origin.x, origin.y, x, y, e.heavy ? 0xffd16e : a.def.accent,
+                style === 'toss' || style === 'kick' ? .15 : .10, projectile, style === 'cast');
+            }
+            if (e.path.cover) fx.sparks(x, y, flip, 0, e.heavy ? 7 : 4, 0xffe4a3);
+            break;
+          }
           this.sfx.whoosh(e.heavy, e.inReach ? 1 : 0.45, a.def.id);
-          if (on && e.heavy && e.inReach) fx.slash(sh.x, sh.y, a.face, a.def.range * 0.68, 0xffc04a, true, royale ? 0.6 : 0.9);
+          if ((style === 'thrust' || style === 'bash') && (e.inReach || localAction(e.a))) {
+            const endpoint = view(e.a).point('attack');
+            const art = skillArtKey(a.def.id, e.heavy ? 'heavy-effect' : 'basic-effect');
+            if (fx.propPop(art, endpoint.x, endpoint.y, e.heavy ? 110 : 69, .16, {
+              flip: Math.cos(a.face) < 0 ? -1 : 1,
+            })) break;
+            const start = { x: a.x, y: endpoint.y };
+            const heading = a.face;
+            fx.tracer(start.x, start.y, start.x + Math.cos(heading) * a.def.range * .65,
+              start.y + Math.sin(heading) * a.def.range * .65, a.def.accent, .1);
+            break;
+          }
+          const trail = combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
+          if (on && (localAction(e.a) || (e.inReach && (e.heavy || (!royale && propTex(trail)))))) {
+            const tip = view(e.a).point('tip');
+            const flip = Math.cos(a.face) >= 0 ? 1 : -1;
+            const angle = Math.atan2(Math.sin(a.face) * DEPTH.k * flip, Math.abs(Math.cos(a.face)));
+            const painted = fx.propPop(trail, (sh.x + tip.x) / 2, (sh.y + tip.y) / 2, a.def.range * (e.heavy ? .76 : .52), e.heavy ? .24 : .16, {
+              angle, flip, alpha: e.inReach ? .88 : .4, layer: 'under',
+            });
+            if (painted) break;
+            const tint = !e.inReach ? 0xa4adb4 : e.heavy ? 0xffc04a : TEAM_COLORS[a.team];
+            fx.slash(sh.x, sh.y, a.face, a.def.range * 0.68, tint, e.heavy, e.inReach ? .82 : .42);
+          }
           break;
         }
         case 'miss': {
           this.sfx.miss();
-          if (!royale) fx.text(e.x, e.y - HEIGHT * sc(e.b) - 50, 'MISS', { color: 0xb8b0a4, size: on ? 30 : 22, toss: false, dur: 0.7 });
+          if (localAction(e.a)) this.manualControls.outcome('Miss', 'miss');
+          if (!royale && !this.manualBattle) fx.text(e.x, e.y - HEIGHT * sc(e.b) - 50, 'MISS', { color: 0xb8b0a4, size: on ? 30 : 22, toss: false, dur: 0.7 });
           break;
         }
         case 'bounce': {
@@ -1658,6 +1713,7 @@ export class Game {
           const heavy = e.heavy;
           this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill);
           this.lastHitBy[e.b] = e.a;
+          if (localAction(e.a)) this.manualControls.outcome(e.crit ? 'Critical hit' : e.heavy ? 'Heavy hit' : 'Hit', 'hit', e.dmg);
           if (!this.firstBlood && !this.replaying) {
             this.firstBlood = true;
             this.sfx.firstBlood();
@@ -1669,7 +1725,12 @@ export class Game {
           j.addTrauma(heavy ? 0.23 : e.crit ? 0.25 : e.skill ? 0.10 : 0.04);
           if (!royale && (e.crit || heavy)) j.addPunch(heavy ? 0.04 : 0.03);
           if (on) {
-            fx.sparks(e.x, y, e.dx, e.dy, heavy ? 12 : e.crit ? 9 : e.skill ? 4 : 2, e.crit ? 0xffe066 : 0xfff1c8);
+            const mech = F[e.a];
+            const mechSpark = mech.def.id === 'mechanic' && (mech.kit.mechUntil ?? 0) > this.sim.t &&
+              fx.propPop(skillArtKey(mech.def.id, 'mech-impact'), e.x, y, 73, .18);
+            const painted = mechSpark || (!e.skill && (!royale || heavy) &&
+              fx.propPop(combatArtKey(F[e.a].def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 }));
+            if (!painted) fx.sparks(e.x, y, e.dx, e.dy, heavy ? 12 : e.crit ? 9 : e.skill ? 4 : 2, e.crit ? 0xffe066 : 0xfff1c8);
             if (heavy || e.crit) fx.ring(e.x, y, e.crit ? 0xffe066 : 0xffffff, heavy ? 140 : 90, 0.3, heavy ? 10 : 6);
             if (heavy) fx.dust(b.x, b.y, 8, e.dx, e.dy);
           }
@@ -1681,6 +1742,7 @@ export class Game {
           const y = e.y - HEIGHT * sc(e.b);
           view(e.b).shieldPop(false);
           this.sfx.block();
+          if (localAction(e.a)) this.manualControls.outcome('Blocked', 'guard', e.dmg);
           view(e.b).squash(4, -2);
           j.addHitstop(0.04);
           j.addTrauma(0.08);
@@ -1692,6 +1754,7 @@ export class Game {
           const y = e.y - HEIGHT * sc(e.b);
           view(e.b).shieldPop(true);
           this.sfx.parry();
+          if (localAction(e.a)) this.manualControls.outcome('Parried', 'guard');
           view(e.a).hitFlash();
           j.addHitstop(0.12);
           j.addTrauma(0.2);
@@ -1728,8 +1791,9 @@ export class Game {
           const b = F[e.b];
           view(e.b).dodged();
           this.sfx.dash();
+          if (localAction(e.a)) this.manualControls.outcome('Dodged', 'miss');
           if (on) fx.dust(b.x, b.y, 4, -e.dx, -e.dy);
-          if (!royale) fx.text(b.x, b.y - 140 * sc(e.b), 'DODGE', { color: 0xbfe8ff, size: on ? 32 : 22, toss: false });
+          if (!royale && !this.manualBattle) fx.text(b.x, b.y - 140 * sc(e.b), 'DODGE', { color: 0xbfe8ff, size: on ? 32 : 22, toss: false });
           break;
         }
         case 'chargeStart': {
@@ -1765,26 +1829,10 @@ export class Game {
           showDamage(e.b, e.dmg);
           break;
         }
-        case 'status': {
-          const b = F[e.b];
-          const LABEL: Record<string, [string, number]> = {
-            stun: ['STUN', 0xffe066], poison: [`POISON ×${e.stacks}`, 0x8be04a], burn: ['BURN', 0xff8a3a], slow: ['SLOW', 0x8fd3ff],
-            wet: ['WET', 0x6fc3ff], blind: ['BLIND', 0xa08cff], spicy: ['SPICY! +ATK', 0xff6a3a], hearty: ['HEARTY! +DEF', 0xffd23f],
-            light: ['LIGHT! +SPEED', 0xbfe8ff], lifeSupport: ['LIFE SUPPORT', 0x6dff9a],
-            bleed: [`BLEED ×${e.stacks}`, 0xff4a5a], root: ['ROOTED', 0x9ad07a], silence: ['SILENCED', 0xc0b8d8], disarm: ['DISARMED', 0xc0c7d0],
-            weaken: ['WEAKENED', 0xb08cff], armorBreak: ['ARMOR BREAK', 0xff9a6a], sleep: ['ZZZ…', 0xbfd8ff], confuse: ['CONFUSED', 0xffd23f],
-            charm: ['CHARMED', 0xff7ab8], glitch: ['GLITCH', 0x4cc9f0], mark: ['MARKED', 0x3a86ff], shield: ['SHIELD', 0x9fd8ff],
-            haste: ['HASTE', 0xbfe8ff], empower: ['POWER UP', 0xffd23f], fortify: ['FORTIFIED', 0xc9d4de], superArmor: ['UNSTOPPABLE', 0xffd23f],
-            invuln: ['INVULNERABLE', 0xffffff], airborne: ['AIRBORNE', 0xbfe8ff],
-          };
-          const [label, col] = LABEL[e.kind] ?? [e.kind.toUpperCase(), 0xffffff];
+        case 'status':
           if (e.kind === 'stun') this.sfx.stun();
           else this.sfx.status(e.kind);
-          if (!royale || ['stun', 'sleep', 'silence', 'disarm', 'root', 'charm'].includes(e.kind)) {
-            fx.text(b.x + 40, b.y - 175 * sc(e.b), label, { color: col, size: royale ? 18 : on ? 28 : 20, toss: false, dur: royale ? 0.55 : 0.9 });
-          }
           break;
-        }
         case 'dot': {
           this.sfx.dot(e.kind);
           showDamage(e.b, e.dmg);
@@ -1839,7 +1887,7 @@ export class Game {
           }
           if (!special) this.sfx.skill(a.def.id);
           this.hud.skillFired(e.a, e.kind);
-          this.castCues(e.a, e.name, special, castColor(a.def));
+          this.castCues(e.a, special, castColor(a.def));
           if (royale && special) this.hud.announce(`${a.def.displayName}: ${e.name}`, '#ffd23f', 1);
           break;
         }
@@ -1849,6 +1897,13 @@ export class Game {
           if (e.action === 'expire' && e.kind === 'hook') fx.text(e.x, e.y - 60, 'MISSED', { color: 0xb8b0a4, size: 24, toss: false, dur: 0.6 });
           break;
         }
+        case 'skillLane':
+          fx.skillLane(e.from, e.to, e.width, e.duration, TEAM_COLORS[F[e.a].team],
+            e.impact ? skillArtKey(F[e.a].def.id, 'special-effect') : undefined);
+          break;
+        case 'areaWarning':
+          fx.areaWarning(e.x, e.y, e.radius, e.duration, TEAM_COLORS[F[e.a].team]);
+          break;
         case 'fx':
           this.playFx(e);
           break;
@@ -1901,7 +1956,7 @@ export class Game {
         }
         case 'proc': {
           // a card effect went off (Golden Parachute, Phoenix, Chain Reaction, …)
-          const c = CARD_BY_ID.get(e.card);
+          const c = CARD_BY_ID.get(e.source ?? e.card);
           const a = F[e.a];
           if (!c) break;
           const big = ['golden-parachute', 'phoenix', 'second-wind', 'second-opinion'].includes(e.card);
@@ -1911,6 +1966,7 @@ export class Game {
             'chain-reaction': ['fx-chain', 170, 0.5], 'lightning-rod': ['fx-rod', 190, 0.5], aegis: ['fx-shield', 150, 0.8],
           };
           const sp = sprite[e.card];
+          if (on && e.source && e.source !== e.card) fx.skillMotif(a.x, a.y, 0xc89bff, 'diamond', 68, 3, .55);
           if (sp && on && (!royale || big)) {
             const at = e.b !== undefined && (e.card === 'chain-reaction' || e.card === 'lightning-rod') ? F[e.b] : a;
             fx.propPop(sp[0], at.x, at.y - 70 * sc(at.idx), sp[1], sp[2], { rise: sp[0] === 'fx-parachute' ? -60 : 30, additive: sp[0] !== 'fx-parachute' });
@@ -1959,28 +2015,37 @@ export class Game {
     }
   }
 
-  /**
-   * Every cast reads at a glance: a burst behind the caster, its skill name on a plate over its
-   * head, and (when it's aimed) a telegraph line and a lock-on reticle that follow the target.
-   */
-  private castCues(i: number, name: string, special: boolean, col: number) {
+  /** Paint the cast and its aiming cues in the arena. */
+  private castCues(i: number, special: boolean, col: number) {
     const fx = this.scene.fx;
     const F = this.sim.fighters;
     const v = this.scene.views[i];
     if (!v) return;
     const a = F[i];
     const tint = special ? 0xffd23f : col;
-    const royale = !!this.sim.opts.royale;
-    fx.castPlate(() => v.point('head'), name, special ? tint : TEAM_COLORS[a.team], special, a.def.displayName.toUpperCase(), this.juice.enabled, i, royale);
     if (!this.juice.enabled) return;
     const c = v.point('chest');
-    if (special) fx.castBurst(c.x, c.y, tint, true);
-    fx.ring(a.x, a.y, tint, special ? 176 : 76, special ? 0.65 : 0.3, special ? 11 : 4);
+    const key = combatArtKey(a.def.id, special ? 'special' : 'active');
+    // The painted cast cue starts at the caster. The kit still controls travel,
+    // hit effects, and telegraphs at the actual skill destination.
+    const ext = propTex(skillArtKey(a.def.id, special ? 'special-effect' : 'active-effect'));
+    const hasSequence = ext || (special
+      ? !!propTex(skillArtKey(a.def.id, 'mech-impact'))
+      : ['scythe-spin', 'hose-jet', 'hook-lure'].some((part) => propTex(skillArtKey(a.def.id, part))));
+    const painted = hasSequence || (!a.def.premium && !!propTex(key) && fx.propPop(key, c.x, c.y, special ? 128 : 83, special ? .38 : .27, {
+      flip: Math.cos(a.face) < 0 ? -1 : 1, layer: 'under', alpha: .76,
+    }));
+    if (!painted) {
+      if (special && !propTex(key)) fx.castBurst(c.x, c.y, tint, true);
+      const motif = COMMON_MOTIFS[a.def.id];
+      if (motif) fx.skillMotif(a.x, a.y, col, motif[0], motif[1] * (special ? 1.45 : 1), motif[2], special ? .65 : .36, a.face);
+      else if (!a.def.premium) fx.ring(a.x, a.y, tint, special ? 176 : 76, special ? .65 : .3, special ? 11 : 4);
+    }
     const t = F[a.targetIdx];
     const tv = t && this.scene.views[t.idx];
     if (t && tv && t.state !== 'ko' && t.team !== a.team) {
-      if (special) fx.telegraph(() => v.point('feet'), () => tv.point('feet'), tint, 0.65);
-      fx.reticle(() => tv.point('feet'), tint, special ? 0.95 : 0.4);
+      if (special && !ext) fx.telegraph(() => v.point('feet'), () => tv.point('feet'), tint, 0.65);
+      if (!ext && (special || !propTex(combatArtKey(a.def.id, 'active')))) fx.reticle(() => tv.point('feet'), tint, special ? 0.95 : 0.4);
     }
   }
 
@@ -1992,18 +2057,93 @@ export class Game {
     const a = F[e.a];
     const h = (i: number) => HEIGHT * this.scene.views[i].visualSize / DEPTH.k;
     const at = (i: number, part: 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') => this.scene.views[i].point(part);
+    const effect = castEffectFor(a.def.id, e);
+    const artKey = effect && skillArtKey(a.def.id, effect);
+    const art = artKey && propTex(artKey) ? artKey : undefined;
+    const flip = Math.cos(e.angle) < 0 ? -1 : 1;
+    const paint = (x: number, y: number, size: number, duration: number, layer: 'under' | 'over' = 'over') =>
+      fx.propPop(art, x, y, size, duration, { layer, alpha: .92, flip });
     switch (e.fx) {
+      case 'premium-active':
+      case 'premium': {
+        if (a.def.id === 'stage-magician' && e.fx === 'premium') {
+          const portal = skillArtKey(a.def.id, 'curtain-portal');
+          if (fx.propPop(portal, e.x, e.y - h(e.a) * .65, 140, .33, { layer: 'under' })) {
+            if (e.prop === 'curtain-entry') {
+              fx.propPop(skillArtKey(a.def.id, 'curtain-fold'), e.x, e.y - h(e.a) * .72, 148, .19, {
+                flip: Math.cos(a.face) < 0 ? -1 : 1,
+              });
+            }
+            fx.propPop(skillArtKey(a.def.id, 'curtain-impact'), e.x, e.y - h(e.a) * .4, 118, .27, { delay: .13 });
+            break;
+          }
+          if (e.prop === 'curtain-entry') break;
+        }
+        const active = e.fx === 'premium-active';
+        const key = art ?? combatArtKey(a.def.id, active ? 'active' : 'special');
+        const size = active ? 104 : a.def.id === 'blacksmith' ? 232 : 198;
+        const delay = e.dur > .34 ? e.dur : 0;
+        const painted = (art || this.juice.enabled) && fx.propPop(key, e.x, e.y - (active ? 35 : 20), size, active ? .3 : .36, {
+          delay, layer: 'under', alpha: .9,
+        });
+        const motif = PREMIUM_MOTIFS[e.prop ?? ''];
+        if (motif && (!painted || delay)) {
+          fx.skillMotif(e.x, e.y, e.color ?? a.def.accent, motif[0], motif[1], motif[2], e.dur || .38, e.angle);
+        }
+        if (painted && !active && this.juice.enabled) {
+          fx.propPop(combatArtKey(a.def.id, 'aftermath'), e.x, e.y - 28, size * .53, .42, {
+            delay: delay + .21, layer: 'under', rise: 24, alpha: .64,
+          });
+        }
+        break;
+      }
+      case 'premium-lane':
+        fx.trainLane(e.y, this.sim.arenaSize, e.dur, e.color ?? a.def.accent, art ?? combatArtKey(a.def.id, 'special'));
+        fx.propPop(combatArtKey(a.def.id, 'aftermath'), this.sim.arenaSize * .5, e.y, 210, .38, {
+          delay: e.dur + .18, layer: 'under', rise: 20, alpha: .58,
+        });
+        break;
+      case 'steam-vent': {
+        this.sfx.water();
+        if (paint(e.x + Math.cos(e.angle) * 112, e.y + Math.sin(e.angle) * 112 - 32, 208, .5)) break;
+        fx.skillMotif(e.x, e.y, 0xc6dbb7, 'rail', 125, 5, .55, e.angle);
+        fx.burstRing(e.x, e.y - 25, 14, 0xe3e6d2, 245, 20);
+        break;
+      }
       case 'cone': {
         this.sfx.fire();
         const t = at(e.a, 'tip');
-        fx.cone(t.x, t.y, e.angle);
+        if (!paint(t.x + Math.cos(e.angle) * 55, t.y + Math.sin(e.angle) * 55, 128, .32)) fx.cone(t.x, t.y, e.angle);
         j.addTrauma(0.15);
         break;
       }
       case 'stream': {
+        if (a.def.id === 'firefighter') {
+          this.sfx.water();
+          const origin = () => at(e.a, 'tip');
+          const endpoint = () => {
+            const tip = origin(), chest = at(e.b, 'chest');
+            const target = F[e.b];
+            const reach = e.prop === 'short' ? Math.min(.86, 380 / Math.max(1, Math.hypot(target.x - a.x, target.y - a.y))) : 1;
+            return { x: tip.x + (chest.x - tip.x) * reach, y: tip.y + (chest.y - tip.y) * reach };
+          };
+          const jet = skillArtKey(a.def.id, 'hose-jet');
+          if (propTex(jet)) {
+            fx.paintedStream(jet, origin, endpoint, e.dur, () => a.state === 'cast' && a.casting === 'active');
+            if (e.prop === 'contact') {
+              const point = endpoint();
+              fx.propPop(skillArtKey(a.def.id, 'hose-splash'), point.x, point.y, 66, .22);
+            }
+            break;
+          }
+        }
         this.sfx.water();
         const o = at(e.a, 'hand'), c = at(e.b, 'chest');
-        fx.stream(o.x, o.y, c.x, c.y);
+        if (art && a.def.id === 'cleaner') {
+          const distance = Math.min(260, Math.hypot(e.x - F[e.b].x, e.y - F[e.b].y));
+          const end = { x: o.x + Math.cos(e.angle) * distance, y: o.y + Math.sin(e.angle) * distance };
+          paint((o.x + end.x) / 2, (o.y + end.y) / 2, 125, e.dur);
+        } else if (!paint(c.x, c.y, 86, .22)) fx.stream(o.x, o.y, c.x, c.y);
         break;
       }
       case 'zap': {
@@ -2012,13 +2152,13 @@ export class Game {
         const fromTrap = Math.hypot(a.x - e.x, a.y - e.y) > a.def.range * 1.6;
         const o = fromTrap ? { x: e.x, y: e.y } : at(e.a, 'tip');
         const c = at(e.b, 'chest');
-        fx.zap(o.x, o.y, c.x, c.y);
+        if (!paint(c.x, c.y, 89, .26)) fx.zap(o.x, o.y, c.x, c.y);
         j.addTrauma(0.12);
         break;
       }
       case 'bolt':
         this.sfx.thunder();
-        fx.bolt(e.x, e.y - h(e.b));
+        if (!paint(e.x, e.y - h(e.b) - 64, 184, .27)) fx.bolt(e.x, e.y - h(e.b));
         this.hud.flash(0.35, 90);
         j.addTrauma(0.3);
         break;
@@ -2033,36 +2173,45 @@ export class Game {
           break;
         }
         this.sfx.horn();
-        fx.truck(this.sim.arenaSize, e.y, Math.cos(e.angle) >= 0 ? 1 : -1, e.dur);
+        fx.truck(this.sim.arenaSize, e.y, flip, e.dur, art);
         j.addTrauma(0.25);
         break;
       case 'shot': {
         const o = at(e.a, 'tip'), c = at(e.b, 'chest');
         this.sfx.whoosh(false, 0.5);
-        fx.tracer(o.x, o.y, c.x, c.y, e.color ?? 0xffffff, e.dur || 0.15, e.prop);
+        fx.tracer(o.x, o.y, c.x, c.y, e.color ?? 0xffffff, e.dur || 0.15, art ?? e.prop);
         break;
       }
       case 'drop':
-        fx.dropObj(e.x, e.y, e.color ?? 0x8a7560, e.dur, e.prop);
+        fx.dropObj(e.x, e.y, e.color ?? 0x8a7560, e.dur, art ?? e.prop, art ? (a.def.id === 'builder' ? 140 : 82) : undefined);
         if (e.dur > 0.05) this.sfx.whoosh(true, 0.6);
         else { this.sfx.wallSlam(); j.addTrauma(0.3); }
         break;
-      case 'shockwave':
+      case 'shockwave': {
         this.sfx.bump(600);
-        fx.shockwave(at(e.a, 'chest').x, at(e.a, 'feet').y, e.color ?? 0xffffff);
+        const feet = at(e.a, 'feet');
+        if (!paint(feet.x, feet.y, effect === 'special-effect' ? 225 : 142, .32, 'under')) {
+          fx.shockwave(feet.x, feet.y, e.color ?? 0xffffff);
+        }
         j.addTrauma(0.2);
         break;
+      }
       case 'burst': {
-        const c = e.a === e.b ? at(e.a, 'chest') : { x: e.x, y: e.y - h(e.b) };
+        const c = e.prop === 'burrow-emerge' ? { x: e.x, y: e.y - 23 } : e.a === e.b ? at(e.a, 'chest') : { x: e.x, y: e.y - h(e.b) };
         this.sfx.status();
-        fx.burstAt(c.x, c.y, e.color ?? 0xffffff);
-        fx.propPop(e.prop, c.x, c.y - 20, 80, 0.7, { rise: 40 });
+        if (!paint(c.x, c.y, effect === 'special-effect' ? 152 : 102, .35)) {
+          fx.burstAt(c.x, c.y, e.color ?? 0xffffff);
+          fx.propPop(e.prop, c.x, c.y - 20, 80, 0.7, { rise: 40 });
+        }
         break;
       }
       case 'slashx': {
         const c = at(e.b, 'chest');
         this.sfx.whoosh(false, 0.8);
-        fx.crossSlash(c.x, c.y, e.angle, e.color ?? 0xffffff);
+        if (e.prop === 'scythe-spin' && fx.propPop(skillArtKey(a.def.id, e.prop), c.x, c.y, a.def.range * 1.65, e.dur, {
+          alpha: .82, visibleWhile: () => a.state === 'cast' && a.casting === 'active',
+        })) break;
+        if (!paint(c.x, c.y, effect === 'special-effect' ? 129 : 86, .22)) fx.crossSlash(c.x, c.y, e.angle, e.color ?? 0xffffff);
         break;
       }
       case 'rewind': {
@@ -2071,9 +2220,17 @@ export class Game {
         fx.rewind(c.x, c.y, e.color ?? 0x4cc9f0);
         break;
       }
-      case 'clone':
-        if (this.juice.enabled && this.scene.views[e.a]) fx.afterimage(this.scene.views[e.a].silhouette, a.x + 30, a.y, e.color ?? 0xe63946, Math.cos(a.face) >= 0 ? 1 : -1);
+      case 'clone': {
+        if (a.def.id === 'stage-magician' && fx.propPop(skillArtKey(a.def.id, 'decoy'), e.x, e.y - h(e.a) * .64, 128, e.dur, {
+          layer: 'under', alpha: .72, flip: Math.cos(a.face) < 0 ? -1 : 1,
+          visibleWhile: () => (a.kit.cloneUntil ?? 0) > this.sim.t && a.state !== 'ko',
+        })) break;
+        const painted = fx.propPop(art ?? combatArtKey(a.def.id, 'active'), e.x, e.y - h(e.a) * .7, 132, e.dur, {
+          layer: 'under', alpha: .68, flip: Math.cos(a.face) >= 0 ? 1 : -1,
+        });
+        if (!painted && this.juice.enabled && this.scene.views[e.a]) fx.afterimage(this.scene.views[e.a].silhouette, a.x + 30, a.y, e.color ?? 0xe63946, Math.cos(a.face) >= 0 ? 1 : -1);
         break;
+      }
       case 'bomb':
         this.sfx.explosion();
         fx.propPop('parcelBomb', e.x, e.y - h(e.b) - 30, 70, 0.4);
@@ -2089,30 +2246,44 @@ export class Game {
         j.addTrauma(0.45);
         this.hud.flash(0.3, 120);
         break;
+      case 'ground-impact': {
+        const color = e.color ?? 0xff8a2a;
+        if (!paint(e.x, e.y, 160, .32, 'under')) fx.ring(e.x, e.y, color, 86, .24, 4, 1);
+        fx.dust(e.x, e.y, 6);
+        this.sfx.bump(330);
+        break;
+      }
       case 'explosion':
         this.sfx.explosion();
-        fx.explosion(e.x, e.y - h(e.b), e.color ?? 0xff8a2a);
+        if (!paint(e.x, e.y - h(e.b), 148, .38)) fx.explosion(e.x, e.y - h(e.b), e.color ?? 0xff8a2a);
         if (e.prop && e.prop !== 'fire') fx.propPop(e.prop, e.x, e.y - h(e.b), 90, 0.5);
         j.addTrauma(0.55);
         this.hud.flash(0.4, 140);
         break;
       case 'ram':
         this.sfx.dash();
+        if (a.def.id === 'police' && paint(e.x, e.y - 28, 104, .27)) break;
+        if (a.def.id === 'courier') paint(e.x, e.y - 27, 128, .25);
         fx.streaks(at(e.a, 'chest').x, at(e.a, 'chest').y, e.angle, 0xffc04a);
         fx.dust(a.x, a.y, 6, -Math.cos(e.angle), -Math.sin(e.angle));
         break;
       case 'pull':
+        if (a.def.id === 'fisher') {
+          fx.paintedStream('fishing-tether', () => at(e.a, 'tip'), () => at(e.b, 'chest'), e.dur, () => (a.kit.reelUntil ?? 0) > this.sim.t);
+          const end = at(e.b, 'chest');
+          fx.propPop(skillArtKey(a.def.id, 'hook-wake'), end.x, end.y, 72, .25);
+        }
         fx.streaks(at(e.b, 'chest').x, at(e.b, 'chest').y, e.angle, 0xffffff);
         break;
       case 'feast': {
         const hd = at(e.a, 'head');
-        fx.feast(hd.x, hd.y, e.dur > 0);
+        if (!paint(hd.x, at(e.a, 'feet').y, 165, .7, 'under')) fx.feast(hd.x, hd.y, e.dur > 0);
         break;
       }
       case 'heartbeat': {
         this.sfx.heartbeat();
-        const c = at(e.a, 'chest');
-        fx.heartbeat(c.x, c.y);
+        const c = at(e.b, 'chest');
+        if (!paint(c.x, c.y + 40, 155, Math.min(1.1, e.dur), 'under')) fx.heartbeat(c.x, c.y);
         break;
       }
     }

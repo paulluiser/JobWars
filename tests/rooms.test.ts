@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Room, type RoomState } from '../src/net/roomState';
+import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
 import { roomCheckpoint, roomSimulation, stepRoom, targetTick } from '../src/net/roomSim';
 import { byId } from '../src/data/roster';
 import { offersFor } from '../src/modes/gacha';
@@ -111,7 +112,7 @@ describe('authoritative room', () => {
     const view = room.view(0);
     const sim = roomSimulation(view);
     stepRoom(sim, [], 7000);
-    const t = view.at + sim.tick * 1000 / 60 + 100;
+    const t = view.at + sim.tick * 1000 / COMBAT_TICKS_PER_SECOND + 100;
     room.act(0, { t: 'report', tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1, match: 1 }, t);
     room.act(1, { t: 'report', tick: sim.tick, hash: 'wrong', winner: sim.winner ?? -1, match: 1 }, t);
     expect(room.view(0).result).toEqual({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner });
@@ -141,7 +142,7 @@ describe('authoritative room', () => {
     const view = room.view(0);
     const sim = roomSimulation(view);
     stepRoom(sim, [], view.boundary);
-    const time = view.at + Math.ceil(sim.tick * 1000 / 60);
+    const time = view.at + Math.ceil(sim.tick * 1000 / COMBAT_TICKS_PER_SECOND);
     room.act(0, { t: 'report', tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1, match: 1 }, time);
     room.elapse(room.alarmAt);
     expect(room.phase).toBe('result');
@@ -150,7 +151,7 @@ describe('authoritative room', () => {
 
   it('detects a Gacha knockout at an unreported surge boundary', () => {
     const room = locked('gacha1', 'builder');
-    room.seed = 29;
+    room.seed = 18;
     for (let phase = 0; phase < 18 && room.phase !== 'result'; phase++) {
       room.elapse(room.alarmAt);
     }
@@ -229,7 +230,7 @@ describe('invite-only battle royale rooms', () => {
     const sim = roomSimulation(view);
     stepRoom(sim, [], view.boundary);
     const wrongWinner = sim.winner === 4 ? 3 : 4;
-    const time = view.at + Math.ceil(sim.tick * 1000 / 60);
+    const time = view.at + Math.ceil(sim.tick * 1000 / COMBAT_TICKS_PER_SECOND);
     room.act(4, { t: 'leave', match: 1 }, time);
     expect(room.phase).toBe('fight');
     expect(room.seats[4]?.token).toBe('token-4');
@@ -282,7 +283,7 @@ describe('invite-only battle royale rooms', () => {
     expect(room.act(0, start, now, [true, false, true, true, true])).toBe(true);
     room.seed = 2;
     expect(room.view(0).eligible).toEqual([...seats]);
-    const offers = seats.map((team) => offersFor(room.seed, team, 0, 0, [byId(royaleJobs[team])!], []));
+    const offers = seats.map((team) => offersFor(room.seed, team, 0, 0, [byId(royaleJobs[team])!], [], 'royale'));
     expect(new Set(offers.map((cards) => cards[0].rarity)).size).toBe(1);
     room.elapse(room.alarmAt);
     expect(room.log.map(({ team }) => team)).toEqual([...seats]);

@@ -1,3 +1,4 @@
+import type { MotifShape } from './skillMotifs';
 import { Container, Graphics, Sprite, Text, Texture, type Renderer } from 'pixi.js';
 import { DEPTH } from './depth';
 import { propTex } from './art';
@@ -23,6 +24,7 @@ interface Timed {
   obj: Container;
   life: number;
   max: number;
+  simulationTimed?: boolean;
   update: (p: number, obj: any, dt: number) => void;
 }
 
@@ -34,10 +36,9 @@ export class Fx {
   private pool: Sprite[] = [];
   private timed: Timed[] = [];
   private damageLabels = new Map<number, DamageLabel>();
-  private castPlates = new Map<number, Timed>();
   private circle: Texture;
   private square: Texture;
-  constructor(renderer: Renderer, readonly under: Container, readonly over: Container, private castLabels = over, private arenaTop = () => -Infinity) {
+  constructor(renderer: Renderer, readonly under: Container, readonly over: Container) {
     this.circle = renderer.generateTexture(new Graphics().circle(16, 16, 16).fill(0xffffff));
     this.square = renderer.generateTexture(new Graphics().rect(0, 0, 16, 16).fill(0xffffff));
   }
@@ -125,6 +126,104 @@ export class Fx {
         o.clear().ellipse(0, 0, radius * (0.2 + 0.8 * e), radius * flat * (0.2 + 0.8 * e)).stroke({ width: width * (1 - p) + 1, color, alpha: 1 - p });
       },
     });
+  }
+
+  areaWarning(x: number, y: number, radius: number, duration: number, color: number) {
+    this.timedGfx(duration, this.under, (p, g) => {
+      g.clear().circle(x, y, radius)
+        .fill({ color, alpha: .07 + .1 * p })
+        .stroke({ color: 0x231913, alpha: .55, width: 5 })
+        .stroke({ color, alpha: .85, width: 2.5 });
+      g.circle(x, y, radius * p).fill({ color, alpha: .13 });
+    }, false, true);
+  }
+
+  skillLane(from: { x: number; y: number }, to: { x: number; y: number }, width: number, duration: number, color: number, art?: string) {
+    this.timedGfx(duration, this.under, (p, g) => {
+      g.clear().moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({
+        color, alpha: art ? .3 * (1 - p) : .13 + .16 * p, width: width * 2, cap: 'round',
+      });
+      if (!art) g.moveTo(from.x, from.y).lineTo(to.x, to.y).stroke({ color, alpha: .6, width: 2, cap: 'round' });
+    }, false, true);
+    const texture = art && propTex(art);
+    if (!texture) return;
+    const sprite = new Sprite(texture);
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const scale = (width * 2.1) / Math.max(texture.width, texture.height);
+    sprite.anchor.set(.5);
+    sprite.scale.set(scale, scale / DEPTH.k);
+    sprite.rotation = angle;
+    this.over.addChild(sprite);
+    this.timed.push({ obj: sprite, life: duration, max: duration, simulationTimed: true, update: (p) => {
+      sprite.position.set(from.x + (to.x - from.x) * p, from.y + (to.y - from.y) * p - 16);
+      sprite.alpha = Math.min(1, (1 - p) * 5);
+    } });
+  }
+
+  trainLane(y: number, width: number, duration: number, color: number, paintedTrain?: string) {
+    const texture = propTex(paintedTrain);
+    const vehicle = texture && new Sprite(texture);
+    const size = texture ? 168 / texture.width : 0;
+    if (vehicle) {
+      vehicle.anchor.set(0.5, 0.8);
+      vehicle.scale.set(size, size / DEPTH.k);
+      vehicle.visible = false;
+    }
+    const graphic = new Graphics();
+    graphic.position.set(0, y);
+    if (vehicle) graphic.addChild(vehicle);
+    this.under.addChild(graphic);
+    this.timed.push({ obj: graphic, life: duration + .22, max: duration + .22, update: (p) => {
+      const elapsed = p * (duration + .22);
+      const warning = elapsed < duration;
+      graphic.clear().rect(0, -38, width, 76).fill({ color, alpha: warning ? .15 + p * .16 : .28 * (1 - p) });
+      for (const rail of [-33, 33]) graphic.moveTo(0, rail).lineTo(width, rail).stroke({ width: 4, color, alpha: .78 * (1 - p) });
+      if (!warning) {
+        const travel = (elapsed - duration) / .22;
+        if (vehicle) {
+          vehicle.visible = true;
+          vehicle.x = travel * (width + 168) - 84;
+          vehicle.alpha = Math.min(1, travel * 10, (1 - travel) * 10);
+          return;
+        }
+        const x = travel * (width + 96) - 96;
+        graphic.roundRect(x, -31, Math.min(96, width - x), 62, 8).fill({ color: 0x392b27, alpha: .85 })
+          .stroke({ width: 4, color, alpha: .86 });
+      }
+    } });
+  }
+
+  skillMotif(x: number, y: number, color: number, shape: MotifShape, size: number, count: number, duration: number, heading = 0) {
+    const graphic = new Graphics();
+    graphic.position.set(x, y);
+    this.under.addChild(graphic);
+    this.timed.push({ obj: graphic, life: duration, max: duration, update: (p) => {
+      const radius = size * (0.68 + p * 0.32);
+      const style = { width: 3.2, color, alpha: Math.min(.8, (1 - p) * 1.4) };
+      graphic.clear();
+      if (shape === 'ripple') {
+        for (let i = 1; i <= count; i++) graphic.circle(0, 0, radius * i / count).stroke(style);
+      } else if (shape === 'grid' || shape === 'diamond') {
+        for (let i = 1; i <= count; i++) {
+          const r = radius * i / count;
+          if (shape === 'diamond') graphic.poly([0, -r, r, 0, 0, r, -r, 0]).stroke(style);
+          else graphic.rect(-r, -r, r * 2, r * 2).stroke(style);
+        }
+      } else {
+        for (let i = 0; i < count; i++) {
+          const angle = heading + (shape === 'fan' ? (i / (count - 1) - .5) * 1.2 : i * Math.PI * 2 / count);
+          const c = Math.cos(angle), sn = Math.sin(angle);
+          if (shape === 'arc' || shape === 'spiral') {
+            const start = angle + p * (shape === 'spiral' ? 1.7 : .45);
+            graphic.arc(0, 0, radius * (shape === 'spiral' ? .6 + i / (count * 2) : .88), start, start + .63).stroke(style);
+          } else if (shape === 'rail') {
+            const offset = (i - (count - 1) / 2) * 12;
+            graphic.moveTo(-radius * Math.cos(heading) - offset * Math.sin(heading), -radius * Math.sin(heading) + offset * Math.cos(heading))
+              .lineTo(radius * Math.cos(heading) - offset * Math.sin(heading), radius * Math.sin(heading) + offset * Math.cos(heading)).stroke(style);
+          } else graphic.moveTo(c * radius * .42, sn * radius * .42).lineTo(c * radius, sn * radius).stroke(style);
+        }
+      }
+    } });
   }
 
   /** Weapon slash arc in front of the attacker. */
@@ -233,11 +332,11 @@ export class Fx {
 
   // ---------------- skill visuals ----------------
 
-  private timedGfx(dur: number, layer: Container, update: (p: number, g: Graphics, dt: number) => void, add = false) {
+  private timedGfx(dur: number, layer: Container, update: (p: number, g: Graphics, dt: number) => void, add = false, simulationTimed = false) {
     const g = new Graphics();
     if (add) g.blendMode = 'add';
     layer.addChild(g);
-    this.timed.push({ obj: g, life: dur, max: dur, update });
+    this.timed.push({ obj: g, life: dur, max: dur, update, simulationTimed });
     return g;
   }
 
@@ -249,6 +348,26 @@ export class Fx {
       const sp = 380 + Math.random() * 420;
       this.spawn({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 40, life: 0.35 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xff7a1a : 0xffd25a, size: 16 + Math.random() * 12, endSize: 4, drag: 3, add: true });
     }
+  }
+
+  paintedStream(name: string, origin: () => { x: number; y: number }, end: () => { x: number; y: number }, duration: number, live: () => boolean) {
+    const texture = propTex(name);
+    const beam = texture ? new Sprite(texture) : new Graphics();
+    if (beam instanceof Sprite) beam.anchor.set(0, .5);
+    this.over.addChild(beam);
+    this.timed.push({ obj: beam, life: duration, max: duration, update: (p) => {
+      beam.visible = live();
+      if (!beam.visible) return;
+      const a = origin(), b = end();
+      beam.position.set(a.x, a.y);
+      beam.rotation = Math.atan2(b.y - a.y, b.x - a.x);
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      if (beam instanceof Sprite) {
+        beam.width = length;
+        beam.height = (13 + 4 * Math.sin(p * Math.PI)) / DEPTH.k;
+        beam.alpha = .9;
+      } else beam.clear().moveTo(0, 0).lineTo(length, 0).stroke({ width: 3, color: 0xf6e5a0, alpha: .8 });
+    } });
   }
 
   /** Hose: a jet of droplets from a to b. */
@@ -301,9 +420,9 @@ export class Fx {
   }
 
   /** Delivery truck sweeping across the arena at height y. */
-  truck(arenaW: number, y: number, dir: number, dur: number) {
+  truck(arenaW: number, y: number, dir: number, dur: number, art = 'truck') {
     const c = new Container();
-    const tex = propTex('truck');
+    const tex = propTex(art);
     if (tex) {
       const sp = new Sprite(tex);
       sp.anchor.set(0.5, 0.9);
@@ -437,22 +556,29 @@ export class Fx {
   // ---------------- painted props (from the props sheet) ----------------
 
   /** A painted prop that pops in, holds and fades. Returns false when there's no art (caller draws a fallback). */
-  propPop(name: string | undefined, x: number, y: number, size: number, dur: number, opts: { rise?: number; spin?: number; flip?: number; layer?: 'over' | 'under'; additive?: boolean } = {}) {
+  propPop(name: string | undefined, x: number, y: number, size: number, dur: number, opts: { rise?: number; spin?: number; flip?: number; angle?: number; alpha?: number; delay?: number; visibleWhile?: () => boolean; layer?: 'over' | 'under'; additive?: boolean } = {}) {
     const tex = propTex(name);
     if (!tex) return false;
     const sp = new Sprite(tex);
     sp.anchor.set(0.5);
     const k = size / Math.max(tex.width, tex.height);
     if (opts.additive) sp.blendMode = 'add';
+    const delay = opts.delay ?? 0;
+    sp.visible = false;
     (opts.layer === 'under' ? this.under : this.over).addChild(sp);
     this.timed.push({
-      obj: sp, life: dur, max: dur,
-      update: (p, o: Sprite) => {
+      obj: sp, life: dur + delay, max: dur + delay,
+      update: (progress, o: Sprite) => {
+        const elapsed = progress * (dur + delay) - delay;
+        if (elapsed < 0) return;
+        o.visible = opts.visibleWhile?.() ?? true;
+        if (!o.visible) return;
+        const p = elapsed / dur;
         const pop = p < 0.15 ? 0.6 + (p / 0.15) * 0.55 : p < 0.25 ? 1.15 - ((p - 0.15) / 0.1) * 0.15 : 1;
         o.scale.set(k * pop * (opts.flip ?? 1), (k * pop) / DEPTH.k);
         o.position.set(x, y - (opts.rise ?? 0) * p);
-        o.rotation = (opts.spin ?? 0) * p;
-        o.alpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+        o.rotation = (opts.angle ?? 0) + (opts.spin ?? 0) * p;
+        o.alpha = (opts.alpha ?? 1) * (p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1);
       },
     });
     return true;
@@ -461,7 +587,7 @@ export class Fx {
   // ---------------- M4 generic cues ----------------
 
   /** Projectile tracer from (x0,y0) to (x1,y1): a bright streak that travels, then a pop. */
-  tracer(x0: number, y0: number, x1: number, y1: number, color: number, dur = 0.15, prop?: string) {
+  tracer(x0: number, y0: number, x1: number, y1: number, color: number, dur = 0.15, prop?: string, straight = false) {
     const tex = propTex(prop);
     if (tex) {
       // the painted object itself flies along the path, spinning, with a short trail
@@ -471,9 +597,9 @@ export class Fx {
       this.over.addChild(sp);
       const fly = Math.max(0.12, dur * 1.3);
       this.timed.push({ obj: sp, life: fly, max: fly, update: (p, o: Sprite) => {
-        o.position.set(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * 18);
+        o.position.set(x0 + (x1 - x0) * p, y0 + (y1 - y0) * p - (straight ? 0 : Math.sin(p * Math.PI) * 18));
         o.scale.set(k, k / DEPTH.k);
-        o.rotation = p * 9;
+        o.rotation = straight ? Math.atan2(y1 - y0, x1 - x0) : p * 9;
       } });
       this.timedGfx(fly, this.over, (p, g) => {
         const t = p, tx = x0 + (x1 - x0) * Math.max(0, t - 0.25), ty = y0 + (y1 - y0) * Math.max(0, t - 0.25);
@@ -494,7 +620,7 @@ export class Fx {
   }
 
   /** Something falls from the sky onto (x,y): shadow grows, object drops, dust on landing. */
-  dropObj(x: number, y: number, color: number, dur: number, prop?: string) {
+  dropObj(x: number, y: number, color: number, dur: number, prop?: string, size?: number) {
     const fall = Math.max(0.05, dur);
     this.timedGfx(fall, this.under, (p, g) => {
       g.clear().ellipse(x, y, 16 + 30 * p, 6 + 12 * p).fill({ color: 0x000000, alpha: 0.2 + 0.3 * p });
@@ -503,7 +629,7 @@ export class Fx {
     if (tex) {
       const sp = new Sprite(tex);
       sp.anchor.set(0.5, 0.85);
-      const k = (prop === 'wreckingBall' || prop === 'boulder' ? 96 : 66) / Math.max(tex.width, tex.height);
+      const k = (size ?? (prop === 'wreckingBall' || prop === 'boulder' ? 96 : 66)) / Math.max(tex.width, tex.height);
       this.over.addChild(sp);
       this.timed.push({ obj: sp, life: fall + 0.25, max: fall + 0.25, update: (q, o: Sprite) => {
         const p = Math.min(1, (q * (fall + 0.25)) / fall);
@@ -604,54 +730,6 @@ export class Fx {
 
   // ---------------- cast indicators ----------------
 
-  /**
-   * Skill nameplate: a dark pill in the caster's colour that pops above its head and follows it,
-   * so you can always tell who cast what. Specials get a gold, bigger plate.
-   */
-  castPlate(at: () => { x: number; y: number }, name: string, color: number, special: boolean, caster: string, animate: boolean, fighter: number, compact = false) {
-    const prior = this.castPlates.get(fighter);
-    if (prior) {
-      prior.obj.destroy({ children: true });
-      this.timed = this.timed.filter((entry) => entry !== prior);
-    }
-    const c = new Container();
-    const label = new Text({
-      text: name.toUpperCase(),
-      style: { fontFamily: FONT, fontSize: compact ? special ? 29 : 24 : special ? 44 : 29, fill: 0xffffff, letterSpacing: 1 },
-      resolution: 2,
-    });
-    label.anchor.set(0.5);
-    const maxWidth = compact ? 142 : 265;
-    if (label.width > maxWidth) label.scale.set(maxWidth / label.width);
-    const kicker = new Text({
-      text: `${special ? 'SPECIAL' : 'ACTIVE'} · ${caster}`,
-      style: { fontFamily: FONT, fontSize: compact ? 12 : 16, fill: special ? 0x211604 : 0xffffff, letterSpacing: 1 },
-      resolution: 2,
-    });
-    kicker.anchor.set(0.5);
-    const w = Math.max(label.width + 38, kicker.width + 40), h = label.height + 16;
-    const bg = new Graphics()
-      .roundRect(-w / 2, -h / 2, w, h, 13).fill(0x151515).stroke({ width: 6, color })
-      .poly([-13, h / 2, 13, h / 2, 0, h / 2 + 15]).fill(color);
-    const tab = new Graphics().roundRect(-kicker.width / 2 - 11, -h / 2 - 22, kicker.width + 22, 24, 6)
-      .fill(special ? color : 0x151515).stroke({ width: 3, color });
-    kicker.position.set(0, -h / 2 - 10);
-    c.addChild(bg, label, tab, kicker);
-    if (special) this.castLabels.addChild(c);
-    else this.castLabels.addChildAt(c, 0);
-    const dur = special ? (compact ? 1.35 : 2.25) : 0.85;
-    const entry: Timed = { obj: c, life: dur, max: dur, update: (p, o: Container) => {
-      const a = at();
-      const pop = animate ? 1 + 0.14 * Math.max(0, 1 - p * 10) : 1;
-      const lift = (h / 2 + 23) * pop / DEPTH.k;
-      o.position.set(a.x, Math.max(a.y - lift, this.arenaTop() + lift + 6));
-      o.scale.set(pop, pop / DEPTH.k);
-      o.alpha = Math.min(1, (1 - p) * 6);
-    } };
-    this.castPlates.set(fighter, entry);
-    this.timed.push(entry);
-  }
-
   /** Lock-on reticle that follows the skill's target for a moment. */
   reticle(at: () => { x: number; y: number }, color: number, dur = 0.7) {
     this.timedGfx(dur, this.under, (p, g) => {
@@ -703,7 +781,7 @@ export class Fx {
     }, true);
   }
 
-  update(dt: number) {
+  update(dt: number, simDt = dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -732,14 +810,14 @@ export class Fx {
     }
     for (let i = this.timed.length - 1; i >= 0; i--) {
       const t = this.timed[i];
-      t.life -= dt;
+      const elapsed = t.simulationTimed ? simDt : dt;
+      t.life -= elapsed;
       if (t.life <= 0) {
-        for (const [fighter, plate] of this.castPlates) if (plate === t) this.castPlates.delete(fighter);
         t.obj.destroy({ children: true });
         this.timed.splice(i, 1);
         continue;
       }
-      t.update(1 - t.life / t.max, t.obj, dt);
+      t.update(1 - t.life / t.max, t.obj, elapsed);
     }
   }
 
@@ -749,6 +827,5 @@ export class Fx {
     for (const t of this.timed) t.obj.destroy({ children: true });
     this.timed = [];
     this.damageLabels.clear();
-    this.castPlates.clear();
   }
 }

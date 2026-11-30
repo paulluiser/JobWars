@@ -1,4 +1,5 @@
-import { CARD_BY_ID, RARITY_COLOR, type Card } from '../data/cards';
+import './cards.css';
+import { CARD_BY_ID, CARD_THEME_NAME, GACHA_FORMAT_NAME, RARITY_COLOR, type Card, type CardTheme } from '../data/cards';
 import { cardArtUrl } from '../render/art';
 import type { FighterDef } from '../sim/types';
 import { face } from './face';
@@ -11,11 +12,26 @@ export function cardIcon(c: Card, cls = 'cicon') {
   return `<span class="${cls} r-${c.rarity}" style="--rc:${RARITY_COLOR[c.rarity]}">${url ? `<img src="${url}" alt="">` : `<i>${c.glyph}</i>`}</span>`;
 }
 
-const tag = (c: Card) => (c.job ? `<span class="ctag job">${esc(c.job)} only</span>` : c.role ? `<span class="ctag role">${esc(c.role)} only</span>` : '');
+const tag = (c: Card) => {
+  if (c.job) return `<span class="ctag job">${esc(c.job)} only</span>`;
+  if (c.role) return `<span class="ctag role">${esc(c.role)} only</span>`;
+  const formats = c.formats;
+  const label = formats?.length === 1 ? GACHA_FORMAT_NAME[formats[0]]
+    : formats?.every((format) => format.startsWith('manual-')) ? 'Manual'
+    : formats?.every((format) => format.endsWith('royale')) ? 'Battle Royale'
+    : formats?.every((format) => format.endsWith('duel')) ? 'Duel'
+    : formats?.every((format) => !format.startsWith('manual-')) ? 'Auto combat'
+    : c.theme ? CARD_THEME_NAME[c.theme] : '';
+  return label ? `<span class="ctag card-theme">${esc(label)}</span>` : '';
+};
+
+const THEME_COLORS: Record<CardTheme, string> = {
+  power: '#a83c2a', guard: '#365873', mobility: '#00675f', support: '#286744', tempo: '#65457d',
+};
 
 /** A full card face (draft offers, buff panel). */
 export function cardFace(c: Card, detailed: boolean, extra = '') {
-  return `<div class="cardface r-${c.rarity}" style="--rc:${RARITY_COLOR[c.rarity]}">
+  return `<div class="cardface r-${c.rarity}${c.theme ? ' expanded-card' : ''}" style="--rc:${RARITY_COLOR[c.rarity]}${c.theme ? `;--card-theme:${THEME_COLORS[c.theme]}` : ''}">
     <div class="cf-rarity">${c.rarity.toUpperCase()}${tag(c)}</div>
     ${cardIcon(c, 'cf-icon')}
     <div class="cf-name">${esc(c.name)}</div>
@@ -55,6 +71,9 @@ export class DraftOverlay {
   constructor(stage: HTMLElement) {
     this.el = document.createElement('div');
     this.el.id = 'draft';
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-modal', 'true');
+    this.el.setAttribute('aria-labelledby', 'draft-title');
     stage.appendChild(this.el);
     this.el.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-card],[data-reroll],[data-detail]');
@@ -84,12 +103,16 @@ export class DraftOverlay {
     };
     this.draw();
     this.el.className = 'show';
+    this.el.querySelector<HTMLElement>('#draft-title')?.focus({ preventScroll: true });
     clearInterval(this.timer);
     if (v.timer > 0) {
       this.timer = window.setInterval(() => {
         v.timer--;
         const t = this.el.querySelector('.dr-timer');
-        if (t) t.textContent = `${v.timer}s`;
+        if (t) {
+          t.textContent = `${Math.max(0, v.timer)}s`;
+          t.classList.toggle('closing', v.timer <= 3);
+        }
         if (v.timer <= 0 && this.v) {
           if (this.v.serverDeadline) this.cancel();
           else this.finish(this.v.offers[Math.floor(Math.random() * this.v.offers.length)]);
@@ -121,8 +144,8 @@ export class DraftOverlay {
       <div class="dr-box">
         <div class="dr-head">
           <div class="dr-team">${v.team.map((d) => `<span class="dr-face">${face(d, 'icon')}</span>`).join('')}</div>
-          <div><div class="dr-title">${esc(v.title)}</div><div class="dr-sub">${esc(v.subtitle)}</div></div>
-          ${v.timer > 0 ? `<div class="dr-timer">${v.timer}s</div>` : ''}
+          <div><div id="draft-title" class="dr-title" tabindex="-1">${esc(v.title)}</div><div class="dr-sub">${esc(v.subtitle)}</div></div>
+          ${v.timer > 0 ? `<div class="dr-timer${v.timer <= 3 ? ' closing' : ''}">${v.timer}s</div>` : ''}
         </div>
         <div class="dr-offers">${v.offers.map((c, i) => `<button class="dr-card" data-card="${i}">${cardFace(c, v.detailed)}</button>`).join('')}</div>
         <div class="dr-foot">

@@ -1,4 +1,6 @@
-import { Assets, type Texture } from 'pixi.js';
+import { Assets, Rectangle, Texture } from 'pixi.js';
+import { skillArtKey, type SkillSheet } from './skillSheet';
+import { MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionPose, type MotionSheet } from './motionPose';
 import { DEFAULT_ARENA } from '../data/arenas';
 
 /**
@@ -11,6 +13,10 @@ export interface Rig {
   weaponLength: number;
   weaponAngle: number;
   weaponPose?: 'swing' | 'aim' | 'carry';
+  offhandShoulder?: { x: number; y: number };
+  offhandLength?: number;
+  offhandAngle?: number;
+  offhandPivot?: { x: number; y: number };
   /** where the shoulder is on the arm + tool image, as fractions (default: bottom centre 0.5, 1) */
   pivot?: { x: number; y: number };
 }
@@ -19,7 +25,13 @@ export interface ArmBase { color: number; width: number }
 export interface CharArt {
   body?: Texture;
   weapon?: Texture;
+  offhand?: Texture;
   armBase?: ArmBase;
+  skillPoses?: Record<string, Texture>;
+  knockout?: Texture;
+  knockoutUrl?: string;
+  skillTips?: SkillSheet['tips'];
+  motion?: Record<MotionPose, Texture>;
   bustUrl?: string;
   iconUrl?: string;
   rig: Rig;
@@ -30,7 +42,7 @@ export interface ArenaArt { name: string; texture: Texture; floor: Floor }
 interface Manifest {
   version: number;
   stamp?: number;
-  characters: Record<string, { body?: string; weapon?: string; bust?: string; icon?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: Floor }>;
   props?: Record<string, string>;
   /** gacha card icons and card effect sprites (art/PROMPTS_CARDS.md) */
@@ -45,6 +57,35 @@ const BASE = `${import.meta.env.BASE_URL}art/`;
 const chars = new Map<string, CharArt>();
 const arenas = new Map<string, ArenaArt>();
 const props = new Map<string, Texture>();
+const combatIcons = new Map<string, string>();
+type PendingAtlas = { url: string; atlas: NonNullable<SkillSheet['atlas']>; poses: Record<string, Texture> };
+const pendingSkillAtlases = new Map<string, PendingAtlas[]>();
+
+/** Load the supplemental atlas when the fighter first enters the arena. */
+export async function loadSkillArt(id: string) {
+  const art = chars.get(id);
+  const knockout = art?.knockoutUrl && !art.knockout
+    ? Assets.load<Texture>(art.knockoutUrl).then(texture => { art.knockout = texture; }).catch(() => undefined)
+    : undefined;
+  const entries = pendingSkillAtlases.get(id) ?? [];
+  pendingSkillAtlases.delete(id);
+  const supplemental = entries.map(async (entry) => {
+    const { url, atlas, poses } = entry;
+    try {
+      const sheet = await Assets.load<Texture>(url);
+      for (const [name, frame] of Object.entries(atlas.frames)) {
+        const texture = new Texture({ source: sheet.source, frame: new Rectangle(...frame) });
+        if (name.endsWith('-effect')) props.set(skillArtKey(id, name), texture);
+        else poses[name] = texture;
+      }
+    } catch {
+      pendingSkillAtlases.set(id, [...pendingSkillAtlases.get(id) ?? [], entry]);
+    }
+  });
+  await Promise.all([knockout, ...supplemental]);
+}
+export const combatArtKey = (id: string, part: string) => `combat/${id}/${part}`;
+export const combatIconUrl = (id: string, kind: string) => combatIcons.get(combatArtKey(id, `${kind}-icon`));
 const cardUrls = new Map<string, string>();
 const uiUrls = new Map<string, string>();
 let posters: { landscape?: string; portrait?: string } = {};
@@ -69,12 +110,24 @@ export async function loadArt(): Promise<void> {
   chars.clear();
   arenas.clear();
   props.clear();
+  combatIcons.clear();
+  pendingSkillAtlases.clear();
   cardUrls.clear();
   let m: Manifest;
   try {
-    const res = await fetch(`${BASE}manifest.json?t=${Date.now()}`);
+    const stamp = Date.now();
+    const [res, premium] = await Promise.all([
+      fetch(`${BASE}manifest.json?t=${stamp}`),
+      fetch(`${BASE}premium/manifest.json?t=${stamp}`).catch(() => undefined),
+    ]);
     if (!res.ok) return;
     m = await res.json();
+    if (premium?.ok) {
+      const catalog = await premium.json().catch(() => ({})) as Manifest['characters'];
+      for (const [id, entry] of Object.entries(catalog)) {
+        m.characters[id] = { ...entry, ...m.characters[id] };
+      }
+    }
   } catch {
     return;
   }
@@ -87,16 +140,75 @@ export async function loadArt(): Promise<void> {
   void Promise.all(warm.map(preload));
   await Promise.all(
     Object.entries(m.characters ?? {}).map(async ([id, c]) => {
-      const art: CharArt = { rig: c.rig, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v };
-      if (c.body && c.weapon) {
+      const art: CharArt = {
+        rig: c.rig, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v,
+        knockoutUrl: c.knockout && BASE + c.knockout + v,
+      };
+      if (c.motion) {
         try {
-          [art.body, art.weapon] = await Promise.all([track(Assets.load<Texture>(BASE + c.body + v)), track(Assets.load<Texture>(BASE + c.weapon + v))]);
+          const sheet = await track(Assets.load<Texture>(BASE + c.motion.src + v));
+          const cell = c.motion.cell;
+          art.motion = Object.fromEntries(MOTION_POSES.map((pose, i) => [pose, new Texture({
+            source: sheet.source,
+            frame: new Rectangle(i % MOTION_COLUMNS * cell, Math.floor(i / MOTION_COLUMNS) * cell, cell, cell),
+          })])) as Record<MotionPose, Texture>;
+        } catch (e) {
+          console.warn(`art: couldn't load ${id} motion, using the layered rig`, e);
+        }
+      }
+      if (!art.motion && c.body && c.weapon) {
+        try {
+          [art.body, art.weapon, art.offhand] = await Promise.all([
+            track(Assets.load<Texture>(BASE + c.body + v)),
+            track(Assets.load<Texture>(BASE + c.weapon + v)),
+            c.offhand ? track(Assets.load<Texture>(BASE + c.offhand + v)).catch(() => undefined) : undefined,
+          ]);
           art.armBase = sampleArmBase(art.weapon, c.rig.pivot ?? { x: 0.5, y: 1 });
         } catch (e) {
           console.warn(`art: couldn't load ${id} sprites, using the placeholder`, e);
         }
       }
+      for (const supplemental of [c.skill, c.attack]) {
+        if (!supplemental) continue;
+        const poses = art.skillPoses ?? {};
+        const load = async (entries: Record<string, string>, save: (name: string, texture: Texture) => void) => {
+          await Promise.all(Object.entries(entries).map(async ([name, src]) => {
+            try { save(name, await track(Assets.load<Texture>(BASE + src + v))); }
+            catch { /* Use the existing animation when a supplemental texture fails. */ }
+          }));
+        };
+        const atlas = supplemental.atlas;
+        if (atlas) {
+          pendingSkillAtlases.set(id, [...pendingSkillAtlases.get(id) ?? [], { atlas, poses, url: BASE + atlas.src + v }]);
+        } else await Promise.all([
+          load(supplemental.poses, (name, texture) => {
+            poses[name] = texture;
+            if (name === 'curtain-fold') props.set(skillArtKey(id, name), texture);
+          }),
+          load(supplemental.effects, (name, texture) => props.set(skillArtKey(id, name), texture)),
+        ]);
+        art.skillPoses = poses;
+        art.skillTips ??= supplemental.tips;
+      }
       chars.set(id, art);
+      if (c.combatSheet) {
+        try {
+          const sheet = await track(Assets.load<Texture>(BASE + c.combatSheet.src + v));
+          for (const [part, rect] of Object.entries(c.combatSheet.frames)) {
+            props.set(combatArtKey(id, part), new Texture({ source: sheet.source, frame: new Rectangle(...rect) }));
+          }
+        } catch { /* Use the existing kit cues if the art sheet fails to load. */ }
+      }
+      await Promise.all(Object.entries(c.combat ?? {}).map(async ([part, src]) => {
+        const key = combatArtKey(id, part);
+        const url = BASE + src + v;
+        if (part.endsWith('-icon')) combatIcons.set(key, url);
+        else {
+          try {
+            props.set(key, await track(Assets.load<Texture>(url)));
+          } catch { /* Keep the existing vector cue when painted art fails to load. */ }
+        }
+      }));
     }),
   );
   await Promise.all(
@@ -176,7 +288,7 @@ export const cardArtUrl = (id: string) => cardUrls.get(id);
 export const uiArtUrl = (id: string) => uiUrls.get(id);
 /** the key-art poster for a layout (falls back to the other shape) */
 export const posterUrl = (portrait: boolean) => (portrait ? posters.portrait ?? posters.landscape : posters.landscape ?? posters.portrait);
-export const hasSprites = (id: string) => !!(chars.get(id)?.body && chars.get(id)?.weapon);
+export const hasSprites = (id: string) => !!(chars.get(id)?.motion || (chars.get(id)?.body && chars.get(id)?.weapon));
 export const arenaArt = (id: string = DEFAULT_ARENA) => arenas.get(id);
 export const arenaIds = () => [...arenas.keys()].sort();
 /** a painted prop from the props sheet (wall, truck, fire, …), if the pipeline produced one */

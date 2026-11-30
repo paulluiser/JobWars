@@ -1,6 +1,9 @@
+import { motionPose } from './motionPose';
+import { attackStyle } from '../data/attackStyles';
+import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
-import { ColorMatrixFilter, Container, Graphics, Sprite } from 'pixi.js';
-import { charArt, hasSprites } from './art';
+import { ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { charArt, loadSkillArt, hasSprites, type CharArt } from './art';
 import { DEPTH } from './depth';
 import type { Fighter } from '../sim/types';
 import type { Fx } from './fx';
@@ -239,7 +242,14 @@ export class FighterView {
   private parts: { g: Graphics | Sprite; tint: number }[] = [];
   /** true when the job has real body + weapon art (sprite rig) instead of the shape puppet */
   readonly sprites: boolean;
+  private skillSprite?: Sprite;
+  private knockoutSprite?: Sprite;
+  private knockoutArt?: CharArt;
+  private skillFrames?: Record<string, Texture>;
+  private skillTips?: CharArt['skillTips'];
+  private skillTip?: readonly [number, number];
   private armRest = 0;
+  private motion?: { sprite: Sprite; frames: NonNullable<CharArt['motion']> };
   private weaponPose: WeaponPose = 'swing';
   /** distance from the shoulder pivot to the tool tip, in arm-local units */
   private tipLen = 60;
@@ -249,6 +259,8 @@ export class FighterView {
   private tipGlow = new Graphics();
   private whiteFilter: ColorMatrixFilter | null = null;
   private arm = new Container();
+  private offhand?: Container;
+  private offhandAngle?: number;
   /** shoulder cap under the arm joint (sprite rig) so the arm never looks detached */
   private cap = new Graphics();
   private armBehind = false;
@@ -282,8 +294,28 @@ export class FighterView {
     this.glow.blendMode = 'add';
 
     this.sprites = hasSprites(d.id);
-    if (this.sprites) this.buildSpriteRig();
+    const frames = charArt(d.id)?.motion;
+    if (frames) this.buildMotionRig(frames);
+    else if (this.sprites) this.buildSpriteRig();
     else this.buildShapePuppet();
+    this.knockoutArt = charArt(d.id);
+    if (this.knockoutArt?.knockoutUrl) {
+      this.knockoutSprite = new Sprite();
+      this.knockoutSprite.anchor.set(.5, 1);
+      this.knockoutSprite.visible = false;
+      this.root.addChildAt(this.knockoutSprite, this.root.getChildIndex(this.puppet) + 1);
+    }
+    this.skillFrames = this.knockoutArt?.skillPoses;
+    if (this.skillFrames || this.knockoutSprite) void loadSkillArt(d.id);
+    this.skillTips = charArt(d.id)?.skillTips;
+    if (this.skillFrames) {
+      this.skillSprite = new Sprite();
+      this.skillSprite.anchor.set(.5, 1);
+      this.skillSprite.scale.set(162 / 256);
+      this.skillSprite.visible = false;
+      this.puppet.addChildAt(this.skillSprite, this.puppet.getChildIndex(this.shield));
+    }
+    this.tipGlow.visible = !this.motion;
     this.tipGlow.blendMode = 'add';
     this.tipGlow.position.set(0, -this.tipLen);
     this.arm.addChild(this.tipGlow);
@@ -297,6 +329,20 @@ export class FighterView {
    * (shoulder at the bottom centre, pointing up) rotating around the shoulder. Sizes and the
    * shoulder position come from art/rig.json, tuned on /rig.html.
    */
+  private buildMotionRig(frames: NonNullable<CharArt['motion']>) {
+    const sprite = new Sprite(frames.idle);
+    sprite.anchor.set(.5, 1);
+    // The atlas frames share a canvas. All poses use its scale, including crouches.
+    sprite.scale.set(162 / frames.idle.height);
+    this.bodyH = 131;
+    this.tipLen = 43;
+    this.arm.position.set(18, -76);
+    this.parts.push({ g: sprite, tint: 0xffffff });
+    this.puppet.addChild(sprite, this.shield, this.arm);
+    this.motion = { sprite, frames };
+    this.initWhiteFlash();
+  }
+
   private buildSpriteRig() {
     const art = charArt(this.f.def.id)!;
     const rig = art.rig;
@@ -324,7 +370,25 @@ export class FighterView {
     this.cap.ellipse(0, 0, r, r * 0.95).fill(base?.color ?? 0xd8c8b0);
     this.cap.position.set(rig.shoulder.x, rig.shoulder.y);
     this.parts.push({ g: this.cap as unknown as Graphics, tint: 0xffffff });
+    if (art.offhand && rig.offhandShoulder) {
+      const glove = new Sprite(art.offhand);
+      const offhandPivot = rig.offhandPivot ?? pv;
+      const scale = (rig.offhandLength ?? rig.weaponLength) / art.offhand.height;
+      glove.anchor.set(offhandPivot.x, offhandPivot.y);
+      glove.scale.set(-scale, scale);
+      this.parts.push({ g: glove, tint: 0xffffff });
+      this.offhand = new Container();
+      this.offhand.position.set(rig.offhandShoulder.x, rig.offhandShoulder.y);
+      this.offhandAngle = rig.offhandAngle;
+      this.offhand.rotation = this.offhandAngle ?? -0.9;
+      this.offhand.addChild(glove);
+      this.puppet.addChild(this.offhand);
+    }
     this.puppet.addChild(body, this.shield, this.cap, this.arm);
+    this.initWhiteFlash();
+  }
+
+  private initWhiteFlash() {
     this.whiteFilter = new ColorMatrixFilter();
     this.whiteFilter.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
   }
@@ -371,19 +435,32 @@ export class FighterView {
    * Where a body part is right now, in world (arena) coordinates, following the live pose:
    * the swinging tool, the flip, squash and the arena's depth squash. Effects spawn from here.
    */
-  point(kind: 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') {
+  point(kind: 'attack' | 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') {
     const parent = this.root.parent;
     if (!parent) return { x: this.f.x, y: this.f.y };
     let g;
+    if (this.skillTip && kind === 'tip') {
+      const [x, y] = this.skillTip;
+      return parent.toLocal(this.puppet.toGlobal({ x, y }));
+    }
     switch (kind) {
       case 'tip': g = this.arm.toGlobal({ x: 0, y: -this.tipLen }); break;
       case 'hand': g = this.arm.toGlobal({ x: 0, y: -this.tipLen * (this.sprites ? 0.4 : 0.05) }); break;
       case 'shoulder': g = this.arm.toGlobal({ x: 0, y: 0 }); break;
       case 'head': g = this.puppet.toGlobal({ x: 0, y: -this.bodyH * 0.95 }); break;
+      case 'attack': {
+        const style = attackStyle(this.f.def.id).style;
+        g = this.puppet.toGlobal({ x: style === 'shoot' ? 52 : 33, y: style === 'kick' ? -24 : -72 });
+        break;
+      }
       case 'chest': g = this.puppet.toGlobal({ x: 0, y: -this.bodyH * 0.45 }); break;
       default: g = this.root.toGlobal({ x: 0, y: 0 });
     }
     return parent.toLocal(g);
+  }
+
+  overheadAnchor() {
+    return this.root.toGlobal({ x: 0, y: -(this.bodyH + 10) * this.visualSize });
   }
 
   /** Silhouette used for dodge afterimages. */
@@ -426,7 +503,7 @@ export class FighterView {
     this.dodgeT = 0.22;
   }
 
-  update(alpha: number, dt: number, simDt: number) {
+  update(alpha: number, dt: number, simDt: number, now = 0) {
     const f = this.f;
     const juice = this.juice;
     this.time += dt;
@@ -507,12 +584,42 @@ export class FighterView {
     const armK = st === 'recover' && f.stateT < 0.07 ? 1 : Math.min(1, dt * 22);
     this.armAngle += (arm - this.armAngle) * armK;
     this.arm.rotation = this.armAngle + this.armRest;
+    if (this.offhand) {
+      const follow = this.offhandAngle === undefined ? 0.65 : 0.24;
+      this.offhand.rotation = (this.offhandAngle ?? -0.9) - (this.armAngle - REST) * follow;
+    }
     // raised back over the head, the arm goes behind the body (like a real far-side wind-up)
-    const behind = this.sprites && armIsBehind(this.arm.rotation, this.weaponPose);
+    const behind = this.sprites && !this.motion && armIsBehind(this.arm.rotation, this.weaponPose);
     if (behind !== this.armBehind) {
       this.armBehind = behind;
       this.cap.visible = !behind;
-      this.puppet.setChildIndex(this.arm, behind ? 0 : this.puppet.getChildIndex(this.cap));
+      if (behind) this.puppet.setChildIndex(this.arm, 0);
+      else this.puppet.setChildIndex(this.arm, this.puppet.children.length - 1);
+    }
+
+    if (this.motion) {
+      const speed = Math.hypot(f.vx, f.vy);
+      const pose = motionPose(st, f.stateT, this.walkT, speed, f.casting);
+      const frame = this.motion.frames[pose];
+      if (this.motion.sprite.texture !== frame) this.motion.sprite.texture = frame;
+      if (st === 'move' && speed < 25) lift = 0;
+      lift *= 0.45;
+      lean *= 0.45;
+    }
+
+    if (this.skillSprite && this.skillFrames) {
+      const name = skillPose(f, now, this.walkT, Math.hypot(f.vx, f.vy), (pose) => !!this.skillFrames?.[pose]);
+      const frame = name ? this.skillFrames[name] : undefined;
+      this.skillSprite.visible = !!frame;
+      this.skillTip = frame && name ? this.skillTips?.[name] : undefined;
+      if (frame) {
+        this.skillSprite.texture = frame;
+        this.skillSprite.tint = this.parts[0]?.g.tint ?? 0xffffff;
+        if (st === 'cast') { lift = 0; lean *= .35; }
+      }
+      for (const part of this.parts) part.g.renderable = !frame;
+      this.arm.renderable = !frame;
+      if (this.offhand) this.offhand.renderable = !frame;
     }
 
     // ---- squash & stretch spring ----
@@ -531,9 +638,23 @@ export class FighterView {
     // ---- KO ----
     if (st === 'ko') {
       this.koT = Math.min(1, this.koT + dt * 3.5);
-      this.puppet.rotation = -1.45 * this.dir * ease(this.koT);
-      this.puppet.position.y = -8 * Math.sin(this.koT * Math.PI);
-      this.puppet.scale.set(s * this.dir, s);
+      const pose = this.knockoutArt?.knockout;
+      const sprite = this.knockoutSprite;
+      const onFloor = !!pose && !!sprite && this.koT >= .42;
+      this.puppet.visible = !onFloor;
+      if (pose && sprite && onFloor) {
+        if (sprite.texture !== pose) sprite.texture = pose;
+        const size = s * Math.min(148 / pose.width, 80 / pose.height);
+        sprite.scale.set(size * this.dir, size);
+        sprite.position.set(0, 6 - (1 - this.koT) * 5);
+        sprite.tint = 0xe6ddcf;
+        sprite.visible = true;
+      } else {
+        if (sprite) sprite.visible = false;
+        this.puppet.rotation = -1.45 * this.dir * ease(this.koT);
+        this.puppet.position.y = -8 * Math.sin(this.koT * Math.PI);
+        this.puppet.scale.set(s * this.dir, s);
+      }
       this.ring.alpha = this.guardArc.alpha = 0.25;
       this.stars.clear();
       this.glow.clear();
@@ -542,7 +663,13 @@ export class FighterView {
       this.puppet.alpha = 0.92;
       return;
     }
+    if (this.koT) {
+      this.puppet.alpha = 1;
+      this.ring.alpha = this.guardArc.alpha = 1;
+    }
     this.koT = 0;
+    this.puppet.visible = true;
+    if (this.knockoutSprite) this.knockoutSprite.visible = false;
     this.puppet.scale.set(s * this.sx * this.dir, s * this.sy);
     const knockLean = Math.max(-0.3, Math.min(0.3, f.vx * 0.0003));
     this.puppet.rotation = lean * this.dir + knockLean;

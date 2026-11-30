@@ -22,6 +22,8 @@ export class ManualControls {
   private attackKey = false;
   private attack: HTMLButtonElement;
   private chargeCue: HTMLElement;
+  private outcomeCue: HTMLElement;
+  private outcomeUntil = 0;
   private releasedUntil = 0;
   private job = '';
   private enabled = false;
@@ -33,6 +35,7 @@ export class ManualControls {
     this.root.hidden = true;
     this.root.innerHTML = `
       <span class="manual-spectator" role="status">Eliminated · Spectating</span>
+      <output class="manual-outcome" hidden></output>
       <div class="move-stick" aria-hidden="true"><i></i></div>
       <div class="manual-actions" role="group" aria-label="Combat actions">
         <div class="attack-charge" hidden></div>
@@ -47,6 +50,7 @@ export class ManualControls {
     this.special = this.root.querySelector(`[data-command="${SPECIAL}"]`)!;
     this.attack = this.root.querySelector(`[data-command="${ATTACK}"]`)!;
     this.chargeCue = this.root.querySelector('.attack-charge')!;
+    this.outcomeCue = this.root.querySelector('.manual-outcome')!;
     stage.append(this.root);
 
     stage.addEventListener('pointermove', (event) => {
@@ -182,10 +186,19 @@ export class ManualControls {
 
   consume() { this.buttons = 0; }
 
+  outcome(label: string, tone: 'hit' | 'miss' | 'guard', damage?: number) {
+    this.outcomeCue.textContent = damage ? `${label} · ${damage}` : label;
+    this.outcomeCue.dataset.tone = tone;
+    this.outcomeUntil = performance.now() + 760;
+    this.outcomeCue.hidden = false;
+  }
+
   chargeReleased() { this.releasedUntil = performance.now() + 350; }
 
   update(fighter: Fighter, inRange: boolean) {
-    const progress = this.hold.progress(performance.now());
+    const now = performance.now();
+    if (now >= this.outcomeUntil) this.outcomeCue.hidden = true;
+    const progress = this.hold.progress(now);
     const charging = fighter.state === 'charge';
     const seconds = charging ? Math.max(0, fighter.stateDur - fighter.stateT) : (1 - progress) * CHARGE_HOLD_MS / 1000;
     const ready = charging && seconds <= 0;
@@ -238,6 +251,8 @@ export class ManualControls {
     this.hold.cancel();
     this.attack.classList.remove('holding', 'charge-windup');
     this.chargeCue.hidden = true;
+    this.outcomeCue.hidden = true;
+    this.outcomeUntil = 0;
     this.releasedUntil = 0;
     this.releaseStick();
     this.consume();

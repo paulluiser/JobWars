@@ -1,3 +1,5 @@
+import { applySkillBalance } from './skillBalance';
+import { PREMIUM_FIGHTERS } from './premium';
 import type { FighterDef } from '../sim/types';
 import { ROSTER2 } from './roster2';
 import { BALANCE } from './balance';
@@ -40,7 +42,7 @@ const CHEF: FighterDef = {
     cooldown: 10.5,
     quote: 'Order up!',
     simple: 'Serves a full-course meal: big heal, clears bad effects, all three buffs.',
-    detailed: 'Heals 20% max HP, cleanses all debuffs, and gains Spicy + Hearty + Light for 8 s.',
+    detailed: 'Heals 15% max HP, cleanses debuffs, and gains Spicy, Hearty and Light for 6 s.',
   },
 };
 
@@ -75,7 +77,7 @@ const FIREFIGHTER: FighterDef = {
     cooldown: 13.5,
     quote: 'Stand back!',
     simple: 'Smashes a door open and a fireball blasts the enemy.',
-    detailed: 'Boils off Wet, then 300% ATK with huge knockback (wall slams likely) and Burn 4 s. Can’t be dodged.',
+    detailed: 'After a 0.4 s ground warning, deals 260% skill power within 95 units, knocks back and burns for 4 s. Wet rivals take 335% and lose Wet.',
   },
 };
 
@@ -97,7 +99,7 @@ const ELECTRICIAN: FighterDef = {
   passive: {
     name: 'Live Wire',
     simple: 'Every 4th hit zaps harder. Wet enemies get stunned.',
-    detailed: 'Every 4th swing that connects deals +60% and shocks: a 0.25 s stagger, or Stun 1 s if the target is Wet.',
+    detailed: 'Every fourth connecting swing can deal +60% damage and stagger for 0.25 s, or stun Wet targets for 1 s.',
   },
   active: {
     name: 'Short Circuit',
@@ -110,7 +112,7 @@ const ELECTRICIAN: FighterDef = {
     cooldown: 15,
     quote: 'Lights out.',
     simple: 'The lights go out and lightning strikes the enemy five times.',
-    detailed: 'Blinds the foe for 4 s (accuracy halved), then 5 lightning bolts, 90% ATK each, 0.6 s apart. Each bolt staggers, or Stuns 0.6 s if the foe is Wet. Can’t be dodged.',
+    detailed: 'Blinds the initial target for 4 s. Five bolts strike 0.6 s apart within 330 units for 61% skill power each, then 110% on the final bolt. Each staggers or stuns a Wet rival.',
   },
 };
 
@@ -132,7 +134,7 @@ const NURSE: FighterDef = {
   passive: {
     name: 'Triage',
     simple: 'Slowly heals over time.',
-    detailed: 'Heals 2% max HP every 6 s. In Tag Team, heals the lower-HP ally instead, for 3%.',
+    detailed: 'Heals 2% max HP each interval, or 3% to the ally with the lowest HP percentage in Tag Team.',
   },
   active: {
     name: 'Clear!',
@@ -145,7 +147,7 @@ const NURSE: FighterDef = {
     cooldown: 11,
     quote: 'Not on my watch.',
     simple: "Can't be knocked out for 5 seconds, then heals big.",
-    detailed: 'Life Support for 5 s: HP can’t drop below 1. When it ends, heals 20% max HP.',
+    detailed: 'Life Support for 5 s: HP can’t drop below 1. When it ends, heals 17% max HP.',
   },
 };
 
@@ -180,7 +182,7 @@ const COURIER: FighterDef = {
     cooldown: 15.5,
     quote: 'Sign here!',
     simple: 'A delivery truck runs the enemy over three times, then a parcel explodes.',
-    detailed: '3 truck passes 0.55 s apart, 150% ATK each with sideways knockback, then a parcel bomb: 60% ATK and Stun 1 s. Can’t be dodged.',
+    detailed: 'Three truck passes deal 95% skill power each with sideways knockback. The parcel bomb finishes with 125% skill power and a 0.85 s stun.',
   },
 };
 
@@ -215,7 +217,7 @@ const FISHER: FighterDef = {
     cooldown: 12.25,
     quote: "It's a monster!",
     simple: 'A giant fish leaps out under the enemy and soaks them.',
-    detailed: '0.6 s shadow warning, then 340% ATK, Stun 1 s and Wet 4 s. Can’t be dodged.',
+    detailed: 'A 0.6 s shadow marks a 115-unit splash zone. Rivals caught inside take 320% skill power, a 0.85 s stun and Wet for 4 s.',
   },
 };
 
@@ -264,7 +266,9 @@ const profiled = (d: FighterDef): FighterDef => {
   return p;
 };
 
-export const DESIGNED: FighterDef[] = [CHEF, FIREFIGHTER, ELECTRICIAN, NURSE, COURIER, FISHER, ...ROSTER2].map(profiled);
+const STANDARD: FighterDef[] = [CHEF, FIREFIGHTER, ELECTRICIAN, NURSE, COURIER, FISHER, ...ROSTER2];
+export const DESIGNED = [...STANDARD, ...PREMIUM_FIGHTERS].map((fighter) => applySkillBalance(profiled(fighter)));
 export const ROSTER: FighterDef[] = DESIGNED.map((d) => applyJobBalance(d));
+export const COMMON_ROSTER = ROSTER.filter((d) => !d.premium);
 
 export const byId = (id: string) => ROSTER.find((d) => d.id === id);

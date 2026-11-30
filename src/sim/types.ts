@@ -55,6 +55,7 @@ export interface SkillText {
 export interface FighterDef {
   id: string;
   displayName: string;
+  premium?: boolean;
   /** job name, e.g. "Chef" */
   name: string;
   /** small print on the ID badge, e.g. "Kitchen dept." */
@@ -95,7 +96,7 @@ export interface FighterDef {
   weight: number;
   onHit?: StatusApply;
   onCharge?: StatusApply;
-  passive: SkillText;
+  passive: SkillText & { cooldown?: number };
   active: SkillText & { cooldown: number };
   special: SkillText & { quote: string; cooldown: number };
 }
@@ -164,7 +165,7 @@ export interface Fighter {
 /** Things on the floor or in the air that kits spawn (traps, hooks, …). */
 export interface Hazard {
   id: number;
-  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball';
+  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism';
   /** free-form state (crop ripeness, wall HP, zone type, bounces left, …) */
   data: Record<string, number>;
   /** solid hazards (walls) bounce fighters off */
@@ -183,13 +184,13 @@ export interface Hazard {
 /** Purely visual cues kits ask the renderer to play. */
 export type FxKind =
   | 'cone' | 'stream' | 'zap' | 'bolt' | 'truck' | 'fish' | 'splash' | 'ram'
-  | 'blackout' | 'feast' | 'explosion' | 'pull' | 'heartbeat' | 'bomb'
+  | 'blackout' | 'feast' | 'explosion' | 'ground-impact' | 'pull' | 'heartbeat' | 'bomb'
   // generic cues used by the M4 kits (colour in `color`)
-  | 'shot' | 'drop' | 'shockwave' | 'burst' | 'slashx' | 'rewind' | 'clone';
+  | 'premium' | 'premium-active' | 'premium-lane' | 'steam-vent' | 'shot' | 'drop' | 'shockwave' | 'burst' | 'slashx' | 'rewind' | 'clone';
 
 export type SimEvent =
   | { type: 'windup'; a: number }
-  | { type: 'swing'; a: number; heavy: boolean; inReach: boolean }
+  | { type: 'swing'; a: number; heavy: boolean; inReach: boolean; path?: { x: number; y: number; cover: boolean } }
   | { type: 'hit'; a: number; b: number; dmg: number; crit: boolean; heavy: boolean; skill: boolean; x: number; y: number; dx: number; dy: number }
   | { type: 'miss'; a: number; b: number; x: number; y: number }
   | { type: 'blocked'; a: number; b: number; dmg: number; x: number; y: number }
@@ -214,9 +215,11 @@ export type SimEvent =
   /** a card was added to a team (draft or surge) */
   | { type: 'card'; team: BattleSide; id: string }
   /** a card effect went off: Golden Parachute, Phoenix, Chain Reaction, Lightning Rod, … */
-  | { type: 'proc'; a: number; card: string; b?: number }
+  | { type: 'proc'; a: number; card: string; b?: number; source?: string }
   /** gacha overtime begins: damage ramps up, healing halves */
   | { type: 'overtime' }
+  | { type: 'skillLane'; a: number; from: { x: number; y: number }; to: { x: number; y: number }; width: number; duration: number; impact: boolean }
+  | { type: 'areaWarning'; a: number; x: number; y: number; radius: number; duration: number }
   | { type: 'fx'; fx: FxKind; a: number; b: number; x: number; y: number; angle: number; dur: number; color?: number; prop?: string }
   | { type: 'hazard'; action: 'spawn' | 'trigger' | 'expire'; id: number; kind: Hazard['kind']; x: number; y: number }
   | { type: 'shieldHit'; b: number; absorbed: number }

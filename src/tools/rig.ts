@@ -34,6 +34,7 @@ const ids = ROSTER.filter((d) => hasSprites(d.id)).map((d) => d.id);
 let current = ids[0];
 let fv: FighterView | null = null;
 let fake: Fighter | null = null;
+let faceLeft = false;
 
 function makeFake(id: string): Fighter {
   const def = ROSTER.find((d) => d.id === id)!;
@@ -48,6 +49,7 @@ function rebuild() {
   if (fv) fv.root.destroy({ children: true });
   if (!current) return;
   fake = makeFake(current);
+  fake.face = faceLeft ? Math.PI : 0;
   fv = new FighterView(fake, fx, juice);
   world.addChild(fv.root);
   const r = fake.def.radius;
@@ -58,22 +60,26 @@ function rebuild() {
   guides.moveTo(-60, 0).lineTo(60, 0).stroke({ width: 1, color: 0x2a1d14, alpha: 0.4 });
 }
 
-// state loop: move 1.2s → windup → recover → move → charge → recover → stagger
-const LOOP: [FighterState, number][] = [['move', 1.2], ['windup', 0.28], ['recover', 0.3], ['move', 0.6], ['charge', 0.9], ['recover', 0.5], ['stagger', 0.4]];
+const LOOP: [FighterState, number, Fighter['casting']?][] = [
+  ['move', .6], ['windup', .32], ['recover', .4], ['charge', .7], ['recover', .4],
+  ['cast', .48, 'active'], ['cast', .52, 'special'], ['stun', .62],
+];
 let li = 0, lt = 0;
 app.ticker.add((t) => {
   const dt = Math.min(0.05, t.deltaMS / 1000);
   if (!fv || !fake) return;
   lt += dt;
-  const [st, dur] = LOOP[li];
+  const [, dur] = LOOP[li];
   if (lt >= dur) {
     lt = 0;
     li = (li + 1) % LOOP.length;
   }
-  fake.state = LOOP[li][0];
+  const [state, duration, casting = null] = LOOP[li];
+  fake.state = state;
   fake.stateT = lt;
-  fake.stateDur = LOOP[li][1];
-  fake.vx = st === 'move' ? 300 : 0;
+  fake.stateDur = duration;
+  fake.casting = casting;
+  fake.vx = state === 'move' && lt > .15 ? 300 : 0;
   fv.update(1, dt, dt);
   fx.update(dt);
 });
@@ -118,11 +124,13 @@ function render() {
     panel.innerHTML = `<div class="empty"><h2>No art yet</h2>Put ChatGPT images in <code>art/raw/&lt;id&gt;/</code> (see <code>art/PROMPTS.md</code>), run <code>npm run art</code>, then reload this page.</div>`;
     return;
   }
-  const rig = current ? charArt(current)!.rig : null;
+  const art = current ? charArt(current) : undefined;
+  const rig = art?.rig;
   panel.innerHTML = `
     ${ids.length ? `<h2>Character</h2>
     <select id="who">${ids.map((id) => `<option value="${id}" ${id === current ? 'selected' : ''}>${ROSTER.find((d) => d.id === id)!.name}</option>`).join('')}</select>
-    ${SLIDERS.map((s) => `<label>${s.label}<input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.get(rig!)}" data-k="${s.key}"><output>${s.get(rig!)}</output></label>`).join('')}` : '<p class="empty">No character has both body.png and weapon.png yet.</p>'}
+    ${art?.motion ? `<p>Full-body atlas. Adjust poses in the source sheet.</p>
+    <button id="facing" type="button">${faceLeft ? 'Face right' : 'Face left'}</button>` : SLIDERS.map((s) => `<label>${s.label}<input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.get(rig!)}" data-k="${s.key}"><output>${s.get(rig!)}</output></label>`).join('')}` : '<p class="empty">No character art has been imported.</p>'}
     ${arena ? `<h2>Arena floor</h2>
     <select id="arena" aria-label="Arena"></select>
     <div id="arenaBox"><canvas id="arenaCv" width="320" height="320"></canvas></div>
@@ -141,6 +149,11 @@ function render() {
   }
   document.getElementById('who')?.addEventListener('change', (e) => {
     current = (e.target as HTMLSelectElement).value;
+    rebuild();
+    render();
+  });
+  document.getElementById('facing')?.addEventListener('click', () => {
+    faceLeft = !faceLeft;
     rebuild();
     render();
   });

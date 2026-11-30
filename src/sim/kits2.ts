@@ -1,5 +1,6 @@
 import { DT } from './constants';
 import type { Kit } from './kits';
+import { triggerPassive } from './passive';
 import type { Sim } from './sim';
 import type { Fighter, Hazard, StatusKind } from './types';
 import { datan2, dcos, dhypot, dsin } from './dmath';
@@ -16,6 +17,20 @@ const near = (a: { x: number; y: number }, b: { x: number; y: number }, r: numbe
 const inReach = (sim: Sim, f: Fighter, foe: Fighter | undefined, k = 1) => !!foe && gap(sim, f, foe) <= f.def.range * k;
 const within = (sim: Sim, f: Fighter, foe: Fighter | undefined, d: number) => !!foe && sim.dist(f, foe) <= d;
 const mine = (sim: Sim, f: Fighter, kind: Hazard['kind']) => sim.hazards.filter((h) => h.owner === f.idx && h.kind === kind);
+// Capture the point named by the warning. Movement can evade the impact.
+function delayedBlast(sim: Sim, f: Fighter, at: { x: number; y: number }, delay: number,
+  radius: number, power: number, opts: Parameters<Sim['skillHit']>[3], color: number) {
+  const { x, y } = at;
+  sim.warnArea(f, x, y, radius, delay);
+  sim.after(delay, () => {
+    if (!sim.alive(f)) return;
+    sim.fx('ground-impact', f.idx, f.idx, x, y, 0, .28, color);
+    for (const rival of sim.enemiesOf(f)) {
+      if (near({ x, y }, rival, radius + rival.def.radius)) sim.skillHit(f, rival, power, opts);
+    }
+  });
+}
+
 const clampArena = (sim: Sim, x: number, y: number, m = 40) => ({ x: Math.max(m, Math.min(sim.arenaSize - m, x)), y: Math.max(m, Math.min(sim.arenaSize - m, y)) });
 /** run `fn` n times, `gapS` apart, as long as both fighters are alive */
 const volley = (sim: Sim, f: Fighter, n: number, gapS: number, fn: (t: Fighter, i: number) => void, delay = 0) => {
@@ -30,7 +45,7 @@ const volley = (sim: Sim, f: Fighter, n: number, gapS: number, fn: (t: Fighter, 
 const farmer: Kit = {
   tick(sim, f) {
     f.kit.seed = (f.kit.seed ?? 0) + DT;
-    if (f.kit.seed >= 8) {
+    if (f.kit.seed >= (f.def.passive.cooldown ?? 8)) {
       f.kit.seed = 0;
       const crops = mine(sim, f, 'crop');
       if (crops.length >= 4) crops[0].dead = true;
@@ -54,31 +69,34 @@ const farmer: Kit = {
     }
   },
   active: {
-    castTime: 0.35,
+    castTime: 1.25,
     canCast: (sim, f, foe) => inReach(sim, f, foe, 1.2),
-    cast(sim, f, foe) {
-      if (!foe) return;
-      sim.fx('slashx', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.3, 0xd9e6a0);
-      sim.skillHit(f, foe, 1.65, { dodgeable: true, statuses: [{ kind: 'slow', duration: 2.25, value: 0.3 }] });
-      for (const c of mine(sim, f, 'crop')) if (c.age >= 6 && near(f, c, 220)) {
-        c.dead = true;
-        sim.heal(f, pct(f, 0.06));
-      }
-    },
+    cast(_sim, f) { f.kit.scythePulse = 0; },
+  },
+  castTick(sim, f) {
+    if (f.casting !== 'active') return;
+    const pulse = f.kit.scythePulse ?? 0;
+    const next = [0.22, 0.55, 0.88][pulse];
+    if (next === undefined || f.stateT < next) return;
+    f.kit.scythePulse = pulse + 1;
+    const radius = f.def.range * 1.2 + f.def.radius;
+    sim.fx('slashx', f.idx, f.idx, f.x, f.y, pulse * 2.1, .24, 0xd9e6a0, 'scythe-spin');
+    for (const rival of sim.enemiesOf(f)) if (near(f, rival, radius + rival.def.radius)) {
+      sim.skillHit(f, rival, .55, { dodgeable: true, knock: 0, statuses: [{ kind: 'slow', duration: 1.25, value: .3 }] });
+    }
+    for (const crop of mine(sim, f, 'crop')) if (crop.age >= 6 && near(f, crop, 220)) {
+      crop.dead = true;
+      sim.heal(f, pct(f, .06));
+    }
   },
   special: {
     castTime: 0.5,
     cast(sim, f) {
       for (const c of mine(sim, f, 'crop')) c.age = Math.max(c.age, 6);
-      sim.heal(f, pct(f, 0.15));
-      volley(sim, f, 6, 0.25, (t) => {
+      sim.heal(f, pct(f, .13));
+      volley(sim, f, 5, .32, (t) => {
         sim.fx('drop', f.idx, t.idx, t.x, t.y, 0, 0.35, 0xf08a24, 'pumpkin');
-        sim.after(0.35, () => {
-          if (sim.alive(t)) {
-            sim.skillHit(f, t, 0.95, { knock: 160, canCrit: false });
-            sim.stagger(t, 0.3);
-          }
-        });
+        delayedBlast(sim, f, t, .35, 72, .99, { knock: 135, canCrit: false }, 0xf08a24);
       }, 0.2);
     },
   },
@@ -107,12 +125,12 @@ const builder: Kit = {
     castTime: 0.6,
     cast(sim, f, foe) {
       if (!foe) return;
-      for (const h of sim.hazards) h.dead = true;
-      sim.fx('drop', f.idx, foe.idx, foe.x, foe.y, angleTo(f, foe), 0.3, 0x5a5a64, 'wreckingBall');
-      sim.after(0.3, () => {
-        const t = sim.foeOf(f);
-        if (!t) return;
-        sim.skillHit(f, t, 3.5, { knock: 750, statuses: [{ kind: 'armorBreak', duration: 5, value: 0.4 }] });
+      const at = { x: foe.x, y: foe.y };
+      sim.fx('drop', f.idx, foe.idx, at.x, at.y, angleTo(f, foe), .48, 0x5a5a64, 'wreckingBall');
+      delayedBlast(sim, f, at, .48, 108, 3.1, { knock: 670, statuses: [{ kind: 'armorBreak', duration: 4, value: .35 }] }, 0x5a5a64);
+      sim.after(.48, () => {
+        if (!sim.alive(f)) return;
+        for (const wall of mine(sim, f, 'wall')) if (near(at, wall, 108 + wall.r)) wall.dead = true;
       });
     },
   },
@@ -146,29 +164,42 @@ const miner: Kit = {
     cast(sim, f) {
       sim.fx('burst', f.idx, f.idx, f.x, f.y, 0, 0.4, 0x8a7560, 'dust');
       f.kit.popped = 0;
+      f.kit.burrowMarked = 0;
     },
   },
   castTick(sim, f, foe) {
-    if (f.casting !== 'active' || f.kit.popped || f.stateT < 1.0 || !foe) return;
+    if (f.casting !== 'active' || f.kit.popped || f.stateT < .72) return;
+    if (!f.kit.burrowMarked && foe) {
+      const p = clampArena(sim, foe.x, foe.y);
+      f.kit.burrowX = p.x;
+      f.kit.burrowY = p.y;
+      f.kit.burrowMarked = 1;
+      sim.warnArea(f, p.x, p.y, 110, 1 - f.stateT);
+    }
+    if (!f.kit.burrowMarked || f.stateT < 1) return;
     f.kit.popped = 1;
-    const p = clampArena(sim, foe.x, foe.y + foe.def.radius + f.def.radius);
+    const at = { x: f.kit.burrowX, y: f.kit.burrowY };
+    const p = clampArena(sim, at.x, at.y + f.def.radius);
     f.x = p.x;
     f.y = p.y;
     f.px = f.x;
     f.py = f.y;
-    sim.fx('burst', f.idx, foe.idx, f.x, f.y, 0, 0.4, 0x8a7560, 'dust');
-    sim.skillHit(f, foe, 2.1, { dodgeable: true, knock: 260, dir: { x: 0, y: -1 }, stun: 0.75 });
+    sim.fx('burst', f.idx, f.idx, at.x, at.y, 0, 0.4, 0x8a7560, 'burrow-emerge');
+    for (const rival of sim.enemiesOf(f)) if (near(at, rival, 110 + rival.def.radius)) {
+      sim.skillHit(f, rival, 2.1, { dodgeable: true, knock: 260, dir: { x: 0, y: -1 }, stun: .75 });
+    }
   },
   special: {
     castTime: 0.5,
     cast(sim, f) {
       volley(sim, f, 6, 0.3, (t) => {
-        sim.fx('drop', f.idx, t.idx, t.x + sim.rng.range(-30, 30), t.y, 0, 0.3, 0x8a7560, 'boulder');
-        sim.after(0.3, () => sim.alive(t) && sim.skillHit(f, t, 0.7, { knock: 80, canCrit: false }));
+        const at = { x: t.x + sim.rng.range(-30, 30), y: t.y };
+        sim.fx('drop', f.idx, t.idx, at.x, at.y, 0, .3, 0x8a7560, 'boulder');
+        delayedBlast(sim, f, at, .3, 55, .65, { knock: 70, canCrit: false }, 0x8a7560);
       });
       volley(sim, f, 1, 0, (t) => {
         sim.fx('drop', f.idx, t.idx, t.x, t.y, 0, 0.4, 0x5c4a3a, 'boulder');
-        sim.after(0.4, () => sim.alive(t) && sim.skillHit(f, t, 0.6, { stun: 1.5, canCrit: false }));
+        delayedBlast(sim, f, t, .4, 80, .95, { stun: 1.15, canCrit: false }, 0x5c4a3a);
       }, 2.0);
     },
   },
@@ -198,12 +229,11 @@ const welder: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.applyStatus(foe, { kind: 'root', duration: 2 }, f.idx);
-      sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, 0.5, 0xff9a3c, 'fire');
-      sim.after(0.4, () => {
-        const t = sim.foeOf(f);
-        if (t) sim.skillHit(f, t, 3, { knock: 120 });
-        sim.applyStatus(f, { kind: 'shield', duration: 6, value: pct(f, 0.2) }, f.idx);
+      sim.applyStatus(foe, { kind: 'root', duration: .75 }, f.idx);
+      sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, .52, 0xff9a3c, 'fire');
+      delayedBlast(sim, f, foe, .52, 75, 2.55, { knock: 140 }, 0xff9a3c);
+      sim.after(.52, () => {
+        if (sim.alive(f)) sim.applyStatus(f, { kind: 'shield', duration: 4, value: pct(f, .14) }, f.idx);
       });
     },
   },
@@ -223,11 +253,11 @@ function addHeat(sim: Sim, f: Fighter, n: number) {
 const plumber: Kit = {
   tick(sim, f) {
     f.kit.pipeT = (f.kit.pipeT ?? 0) + DT;
-    if (f.kit.pipeT >= 12) {
+    if (f.kit.pipeT >= (f.def.passive.cooldown ?? 12)) {
       f.kit.pipeT = 0;
       const pipes = mine(sim, f, 'pipe');
       if (pipes.length >= 3) pipes[0].dead = true;
-      sim.spawnHazard({ kind: 'pipe', owner: f.idx, x: f.x, y: f.y, vx: 0, vy: 0, r: 24, life: 999 });
+      sim.spawnHazard({ kind: 'pipe', owner: f.idx, x: f.x, y: f.y, vx: 0, vy: 0, r: 24, life: 799 });
     }
   },
   hazardTick(sim, h) {
@@ -262,17 +292,19 @@ const plumber: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.fx('shockwave', f.idx, foe.idx, f.x, f.y, 0, 0.6, 0x6fc3ff);
-      sim.fx('splash', f.idx, foe.idx, foe.x, foe.y);
-      sim.dispel(foe);
-      sim.skillHit(f, foe, 2.5, { knock: 800, statuses: [{ kind: 'wet', duration: 5 }] });
+      sim.fx('steam-vent', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.55, 0xbad5b4);
+      const heading = angleTo(f, foe);
+      for (const rival of sim.enemiesOf(f)) {
+        if (!within(sim, f, rival, 260) || dcos(angleTo(f, rival) - heading) < .72) continue;
+        if (sim.skillHit(f, rival, 2.6, { knock: 620, statuses: [{ kind: 'wet', duration: 4 }] })) sim.dispel(rival);
+      }
     },
   },
 };
 
 // ------------------------------------------------------------------ Mechanic
 const mechanic: Kit = {
-  atkMul: (sim, f) => ((f.kit.mechUntil ?? 0) > sim.t ? 2 : 1),
+  atkMul: (sim, f) => ((f.kit.mechUntil ?? 0) > sim.t ? 1.65 : 1),
   onBlock: (sim, f) => scrap(sim, f),
   onParryOrDodge: (sim, f) => scrap(sim, f),
   onDamaged(sim, f) {
@@ -289,12 +321,12 @@ const mechanic: Kit = {
     if (h.kind !== 'turret') return;
     h.data.cd = (h.data.cd ?? 0.4) - DT;
     if (h.data.cd > 0) return;
-    h.data.cd = 0.5;
+    h.data.cd = .65;
     const o = sim.fighters[h.owner];
     const t = sim.foeOf(o);
     if (!t || !sim.alive(o) || !near(h, t, 380)) return;
     sim.fx('shot', o.idx, t.idx, h.x, h.y - 30, 0, 0.12, 0xffd23f);
-    if (sim.skillHit(o, t, 0.46, { canCrit: false, knock: 40 })) {
+    if (sim.skillHit(o, t, .36, { canCrit: false, knock: 40 })) {
       const s = sim.status(t, 'slow');
       sim.applyStatus(t, { kind: 'slow', duration: 3, value: Math.min(0.3, (s?.value ?? 0) + 0.05) }, o.idx);
     }
@@ -311,7 +343,7 @@ const mechanic: Kit = {
 };
 function scrap(sim: Sim, f: Fighter) {
   f.kit.scrap = (f.kit.scrap ?? 0) + 1;
-  if (f.kit.scrap >= 4) {
+  if (f.kit.scrap >= 4 && triggerPassive(f, sim.t)) {
     f.kit.scrap = 0;
     const allies = sim.alliesOf(f);
     const low = allies.reduce((m, a) => (a.hp / a.maxHp < m.hp / m.maxHp ? a : m), f);
@@ -353,14 +385,9 @@ const engineer: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.applyStatus(foe, { kind: 'root', duration: 2 }, f.idx);
-      sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, 2, 0x3a86ff);
-      sim.after(2, () => {
-        const t = sim.foeOf(f);
-        if (!t) return;
-        sim.fx('explosion', f.idx, t.idx, t.x, t.y, 0, 0.6, 0x3a86ff);
-        sim.skillHit(f, t, 3.5, { pierce: 0.5, knock: 400 });
-      });
+      sim.applyStatus(foe, { kind: 'slow', duration: .85, value: .35 }, f.idx);
+      sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, .85, 0x3a86ff);
+      delayedBlast(sim, f, foe, .85, 110, 3.5, { pierce: .5, knock: 400 }, 0x3a86ff);
     },
   },
 };
@@ -369,7 +396,7 @@ const engineer: Kit = {
 const pilot: Kit = {
   tick(sim, f) {
     f.kit.calm = (f.kit.calm ?? 0) + DT;
-    if (f.kit.calm >= 7 && !sim.has(f, 'airborne')) sim.applyStatus(f, { kind: 'airborne', duration: 99 }, f.idx);
+    if (f.kit.calm >= (f.def.passive.cooldown ?? 7) && !sim.has(f, 'airborne')) sim.applyStatus(f, { kind: 'airborne', duration: 99 }, f.idx);
   },
   onDamaged(_sim, f) {
     f.kit.calm = 0;
@@ -390,10 +417,16 @@ const pilot: Kit = {
       if (!foe) return;
       const dir = foe.x > sim.arenaSize / 2 ? -1 : 1;
       sim.fx('truck', f.idx, foe.idx, foe.x, foe.y - 220, dir > 0 ? 0 : Math.PI, 1.2, 0x7b4a2a);
-      volley(sim, f, 5, 0.22, (t) => {
-        sim.fx('explosion', f.idx, t.idx, t.x + sim.rng.range(-25, 25), t.y, 0, 0.4, 0xff8a2a, 'fire');
-        sim.skillHit(f, t, 1.1, { knock: 140, canCrit: false, statuses: [{ kind: 'burn', duration: 3 }] });
-      }, 0.3);
+      const y = foe.y;
+      const start = foe.x;
+      for (const [i, offset] of [-110, 0, 110].entries()) {
+        const p = clampArena(sim, start + dir * offset, y);
+        const delay = .32 + i * .24;
+        sim.fx('drop', f.idx, foe.idx, p.x, p.y, 0, delay, 0xff8a2a, 'bomb');
+        delayedBlast(sim, f, p, delay, 70, i === 1 ? 1.95 : 1.35, {
+          knock: 85, canCrit: false, statuses: [{ kind: 'burn', duration: 3 }],
+        }, 0xff8a2a);
+      }
     },
   },
 };
@@ -425,11 +458,11 @@ const merchant: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      const gold = Math.max(10, f.kit.gold ?? 0);
+      const gold = Math.min(20, Math.max(8, f.kit.gold ?? 0));
       f.kit.gold = 0;
       sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, 1, 0xffd23f, 'coins');
-      sim.skillHit(f, foe, 0.2 * gold, { knock: 300 });
-      sim.heal(f, pct(f, 0.2));
+      sim.skillHit(f, foe, .16 * gold, { knock: 300 });
+      sim.heal(f, pct(f, .07 + .004 * gold));
     },
   },
 };
@@ -493,9 +526,11 @@ const waiter: Kit = {
   special: {
     castTime: 0.5,
     cast(sim, f) {
-      volley(sim, f, 10, 0.14, (t, i) => {
-        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, 0.15, 0xffffff, i === 9 ? 'potion' : 'tray');
-        sim.skillHit(f, t, 0.5, { knock: 50, canCrit: false, statuses: i === 9 ? [{ kind: 'burn', duration: 4 }] : [] });
+      volley(sim, f, 6, .22, (t, i) => {
+        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, 0.15, 0xffffff, i === 5 ? 'potion' : 'tray');
+        if (within(sim, f, t, 295)) sim.skillHit(f, t, i === 5 ? 1.25 : .51, {
+          knock: i === 5 ? 200 : 40, canCrit: false, statuses: i === 5 ? [{ kind: 'burn', duration: 3 }] : [],
+        });
       }, 0.1);
     },
   },
@@ -505,7 +540,7 @@ const waiter: Kit = {
 const cleaner: Kit = {
   tick(sim, f) {
     f.kit.tidy = (f.kit.tidy ?? 0) + DT;
-    if (f.kit.tidy >= 6) {
+    if (f.kit.tidy >= (f.def.passive.cooldown ?? 6)) {
       f.kit.tidy = 0;
       const d = f.statuses.find((s) => ['poison', 'burn', 'bleed', 'slow', 'wet', 'blind', 'root', 'silence', 'disarm', 'weaken', 'armorBreak', 'confuse', 'charm', 'glitch', 'mark'].includes(s.kind));
       if (d) {
@@ -531,9 +566,8 @@ const cleaner: Kit = {
       sim.cleanse(f);
       if (!foe) return;
       sim.fx('stream', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.4);
-      sim.dispel(foe);
-      sim.applyStatus(foe, { kind: 'poison', duration: 6, stacks: 5 }, f.idx);
-      sim.skillHit(f, foe, 0.6, { knock: 120, canCrit: false });
+      if (within(sim, f, foe, 260) && sim.skillHit(f, foe, 1.2, { knock: 120, canCrit: false,
+        statuses: [{ kind: 'poison', duration: 4, stacks: 3 }] })) sim.dispel(foe);
     },
   },
 };
@@ -585,12 +619,10 @@ const tailor: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.applyStatus(foe, { kind: 'root', duration: 2.5 }, f.idx);
-      sim.applyStatus(foe, { kind: 'silence', duration: 3 }, f.idx);
+      sim.applyStatus(foe, { kind: 'root', duration: 1.25 }, f.idx);
       sim.fx('slashx', f.idx, foe.idx, foe.x, foe.y, 0, 0.6, 0xffca3a);
       sim.after(0.6, () => {
-        const t = sim.foeOf(f);
-        if (t) sim.skillHit(f, t, 3, { knock: 260 });
+        if (within(sim, f, foe, 235)) sim.skillHit(f, foe, 2.8, { knock: 235, statuses: [{ kind: 'silence', duration: 1.4 }] });
       });
     },
   },
@@ -629,10 +661,10 @@ const barber: Kit = {
     cast(sim, f) {
       volley(sim, f, 8, 0.12, (t, i) => {
         sim.fx('slashx', f.idx, t.idx, t.x, t.y, i * 0.8, 0.15, 0xffffff);
-        sim.skillHit(f, t, 0.5, { knock: 30, canCrit: false });
+        if (!within(sim, f, t, 195) || !sim.skillHit(f, t, i === 7 ? .95 : .39, { knock: 30, canCrit: false })) return;
         if (i === 7) {
           sim.note(t, 'BAD HAIR DAY', 0xe63946);
-          sim.applyStatus(t, { kind: 'weaken', duration: 5, value: 0.3 }, f.idx);
+          sim.applyStatus(t, { kind: 'weaken', duration: 3, value: .3 }, f.idx);
           sim.applyStatus(t, { kind: 'silence', duration: 2 }, f.idx);
         }
       });
@@ -663,10 +695,13 @@ const doctor: Kit = {
     castTime: 0.6,
     cast(sim, f) {
       const low = sim.alliesOf(f).reduce((m, a) => (a.hp / a.maxHp < m.hp / m.maxHp ? a : m), f);
-      sim.applyStatus(low, { kind: 'invuln', duration: 1.5 }, f.idx);
-      sim.fx('heartbeat', low.idx, low.idx, low.x, low.y, 0, 1);
-      sim.heal(low, pct(low, 0.35) / 1.2);
+      sim.applyStatus(low, { kind: 'invuln', duration: 1.15 }, f.idx);
+      sim.fx('heartbeat', low.idx, low.idx, low.x, low.y, 0, 1.15);
       sim.cleanse(low);
+      sim.heal(low, pct(low, .15));
+      sim.after(1.15, () => {
+        if (sim.alive(low)) sim.heal(low, pct(low, .12));
+      });
     },
   },
 };
@@ -689,8 +724,11 @@ const scientist: Kit = {
     canCast: (sim, f, foe) => within(sim, f, foe, 420),
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.fx('drop', f.idx, foe.idx, foe.x, foe.y, 0, 0.3, 0x80ff9a, 'flask');
-      sim.spawnHazard({ kind: 'zone', owner: f.idx, x: foe.x, y: foe.y, vx: 0, vy: 0, r: 95, life: 4, data: { type: 1 } });
+      const { x, y } = foe;
+      sim.fx('drop', f.idx, foe.idx, x, y, 0, .3, 0x80ff9a, 'flask');
+      sim.after(.3, () => {
+        if (sim.alive(f)) sim.spawnHazard({ kind: 'zone', owner: f.idx, x, y, vx: 0, vy: 0, r: 108, life: 4.5, data: { type: 1 } });
+      });
     },
   },
   hazardTick(sim, h) {
@@ -732,7 +770,7 @@ const teacher: Kit = {
       sim.fx('drop', f.idx, foe.idx, foe.x, foe.y, 0, 0.3, 0x2a9d8f);
       sim.applyStatus(foe, { kind: 'root', duration: 3 }, f.idx);
       sim.applyStatus(foe, { kind: 'silence', duration: 3 }, f.idx);
-      foe.activeCd = foe.def.active.cooldown;
+      foe.activeCd = Math.max(foe.activeCd, 4.5);
       sim.note(foe, 'DETENTION', 0x2a9d8f);
     },
   },
@@ -750,7 +788,7 @@ const programmer: Kit = {
     }
   },
   onDamaged(sim, f, dmg) {
-    if (dmg <= f.maxHp * 0.1 || (f.kit.undoT ?? -99) > sim.t - 30 || f.hp <= 0) return;
+    if (dmg <= f.maxHp * 0.1 || (f.kit.undoT ?? -99) > sim.t - (f.def.passive.cooldown ?? 30) || f.hp <= 0) return;
     f.kit.undoT = sim.t;
     const back = f.kit.h7 ?? f.maxHp;
     if (back > f.hp) {
@@ -778,8 +816,8 @@ const programmer: Kit = {
       sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, 0.6, 0x3a86ff);
       sim.note(foe, 'BLUE SCREEN', 0x3a86ff);
       sim.dispel(foe);
-      sim.applyStun(foe, 2.5);
-      sim.applyStatus(f, { kind: 'haste', duration: 5 }, f.idx);
+      sim.applyStun(foe, 1.35);
+      sim.applyStatus(f, { kind: 'haste', duration: 3.5 }, f.idx);
     },
   },
 };
@@ -791,7 +829,7 @@ const accountant: Kit = {
   },
   tick(sim, f) {
     f.kit.payT = (f.kit.payT ?? 0) + DT;
-    if (f.kit.payT < 6) return;
+    if (f.kit.payT < (f.def.passive.cooldown ?? 6)) return;
     f.kit.payT = 0;
     const foe = sim.foeOf(f);
     const owed = (f.kit.debt ?? 0) * 1.5;
@@ -817,7 +855,7 @@ const accountant: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      const amount = (foe.maxHp - foe.hp) * 0.25 + (f.kit.debt ?? 0) * 2;
+      const amount = Math.min(foe.maxHp * .32, (foe.maxHp - foe.hp) * .22 + (f.kit.debt ?? 0) * 2);
       f.kit.debt = 0;
       sim.fx('explosion', f.idx, foe.idx, foe.x, foe.y, 0, 0.6, 0x43aa8b);
       sim.trueDamage(f, foe, amount);
@@ -833,7 +871,7 @@ const lawyer: Kit = {
   negateSkill(sim, f, from) {
     if (!f.kit.objReady) return false;
     f.kit.objReady = 0;
-    f.kit.objT = sim.t + 12;
+    f.kit.objT = sim.t + (f.def.passive.cooldown ?? 12);
     sim.note(f, 'OBJECTION!', 0xe9c46a);
     sim.applyStatus(from, { kind: 'silence', duration: 1 }, f.idx);
     return true;
@@ -866,8 +904,7 @@ const lawyer: Kit = {
       const debuffs = foe.statuses.filter((s) => ['poison', 'burn', 'bleed', 'slow', 'wet', 'blind', 'root', 'silence', 'disarm', 'weaken', 'armorBreak', 'confuse', 'glitch', 'mark'].includes(s.kind)).length;
       sim.fx('drop', f.idx, foe.idx, foe.x, foe.y, 0, 0.3, 0x8a5a33, 'gavel');
       sim.after(0.3, () => {
-        const t = sim.foeOf(f);
-        if (t) sim.skillHit(f, t, 2 + 0.5 * debuffs, { stun: 1.5, knock: 200 });
+        if (sim.alive(f)) sim.skillHit(f, foe, 2 + .4 * Math.min(4, debuffs), { stun: 1.1, knock: 200 });
       });
     },
   },
@@ -895,7 +932,9 @@ const police: Kit = {
       sim.applyStatus(f, { kind: 'shield', duration: 6, value: pct(f, 0.2) }, f.idx);
       volley(sim, f, 3, 0.3, (t, i) => {
         sim.fx('ram', f.idx, t.idx, t.x, t.y, i % 2 ? 0 : Math.PI, 0.3);
-        sim.skillHit(f, t, 0.8, { knock: 160, canCrit: false, stun: i === 2 ? 2 : 0 });
+        if (within(sim, f, t, 235)) sim.skillHit(f, t, i === 2 ? 1.3 : .72, {
+          knock: i === 2 ? 380 : 110, canCrit: false, stun: i === 2 ? 1.25 : 0,
+        });
       }, 0.2);
     },
   },
@@ -905,14 +944,13 @@ const police: Kit = {
 const soldier: Kit = {
   defMul: (_sim, f) => (f.hp / f.maxHp < 0.5 ? 1.2 : 1),
   noSwing: (sim, f) => (f.kit.reloadUntil ?? 0) > sim.t,
-  strikeBonus(sim, a) {
+  onAttackRelease(sim, a) {
     a.kit.shots = (a.kit.shots ?? 0) + 1;
     if (a.kit.shots >= 6) {
       a.kit.shots = 0;
       a.kit.reloadUntil = sim.t + 1.2;
       sim.note(a, 'RELOADING', 0xcfd8b0);
     }
-    return 1;
   },
   active: {
     castTime: 0.4,
@@ -938,9 +976,9 @@ const soldier: Kit = {
       f.kit.shots = 0;
       f.kit.reloadUntil = 0;
       sim.applyStatus(f, { kind: 'superArmor', duration: 4 }, f.idx);
-      volley(sim, f, 12, 0.33, (t) => {
-        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, 0.1, 0xfff1a8);
-        sim.skillHit(f, t, 0.45, { knock: 60, canCrit: false });
+      volley(sim, f, 8, .36, (t, i) => {
+        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, .13, i === 7 ? 0xff9a3c : 0xfff1a8);
+        if (within(sim, f, t, 310)) sim.skillHit(f, t, i === 7 ? 1.2 : .48, { knock: i === 7 ? 255 : 45, canCrit: false });
       }, 0.1);
     },
   },
@@ -967,10 +1005,9 @@ const artist: Kit = {
       a.kit.echoing = 1;
       sim.after(0.2, () => {
         a.kit.echoing = 0;
-        const t = sim.foeOf(a);
-        if (t) {
-          sim.fx('clone', a.idx, t.idx, a.x, a.y, 0, 0.3, 0xe63946);
-          sim.skillHit(a, t, 0.5, { canCrit: false, knock: 60 });
+        if (sim.alive(a) && sim.alive(b) && within(sim, a, b, 295)) {
+          sim.fx('clone', a.idx, b.idx, a.x, a.y, 0, .3, 0xe63946);
+          sim.skillHit(a, b, .65, { canCrit: false, knock: 60 });
         }
       });
     }
@@ -989,8 +1026,8 @@ const artist: Kit = {
   special: {
     castTime: 0.6,
     cast(sim, f) {
-      f.kit.cloneUntil = sim.t + 8;
-      sim.fx('clone', f.idx, f.idx, f.x, f.y, 0, 8, 0xe63946);
+      f.kit.cloneUntil = sim.t + 6;
+      sim.fx('clone', f.idx, f.idx, f.x, f.y, 0, 6, 0xe63946);
       sim.note(f, 'LIVING CANVAS', 0xe63946);
     },
   },
@@ -1008,15 +1045,17 @@ const musician: Kit = {
     const beat = Math.floor(sim.t / BEAT);
     if (beat === f.kit.lastBeat) return;
     f.kit.lastBeat = beat;
-    if (beat % 8 === 0) {
+    if (beat % Math.round((f.def.passive.cooldown ?? 4) / BEAT) === 0) {
       for (const a of sim.alliesOf(f)) sim.heal(a, pct(a, 0.04));
       sim.fx('shockwave', f.idx, f.idx, f.x, f.y, 0, 0.3, 0x6dff9a);
     }
     if ((f.kit.encoreUntil ?? 0) > sim.t) {
-      const t = sim.foeOf(f);
-      if (t) {
-        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, 0.12, 0xef233c);
-        sim.skillHit(f, t, 0.4, { knock: 40, canCrit: false });
+      const accent = beat % 4 === 0;
+      if (accent) sim.fx('shockwave', f.idx, f.idx, f.x, f.y, 0, .3, 0xef233c);
+      for (const rival of sim.enemiesOf(f)) {
+        if (!within(sim, f, rival, accent ? 230 : 175)) continue;
+        if (!accent) sim.fx('shot', f.idx, rival.idx, rival.x, rival.y, 0, .12, 0xef233c);
+        sim.skillHit(f, rival, accent ? .58 : .19, { knock: accent ? 120 : 20, canCrit: false });
       }
     }
   },
@@ -1076,8 +1115,9 @@ const athlete: Kit = {
     cast(sim, f) {
       volley(sim, f, 3, 0.45, (t, i) => {
         sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, 0.18, 0xffffff, 'ball');
-        sim.skillHit(f, t, i === 2 ? 2.5 : 1.5, { knock: 300, canCrit: false, dir: { x: 0, y: -1 } });
-        sim.stagger(t, 0.4);
+        if (within(sim, f, t, 265) && sim.skillHit(f, t, i === 2 ? 2 : .95, {
+          knock: i === 2 ? 325 : 110, canCrit: false, dir: { x: 0, y: -1 },
+        }) && i === 2) sim.stagger(t, .4);
       }, 0.1);
     },
   },

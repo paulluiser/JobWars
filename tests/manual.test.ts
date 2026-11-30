@@ -1,3 +1,4 @@
+import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
 import type { BattleSide } from '../src/sim/types';
 import { AttackHold } from '../src/ui/attackHold';
 import { ATTACK, CHARGE, manualPlaybackDelay } from '../src/sim/manual';
@@ -77,7 +78,7 @@ it('confirms the replayed result and clears input history on a unanimous rematch
   const sim = roomSimulation(room);
   stepRoom(sim, [], room.boundary, undefined, room.inputs);
   expect(sim.over).toBe(true);
-  const now = room.at + Math.ceil(sim.tick * 1000 / 60);
+  const now = room.at + Math.ceil(sim.tick * 1000 / COMBAT_TICKS_PER_SECOND);
   expect(room.act(0, { t: 'report', match: 1, tick: sim.tick, hash: 'client', winner: 0 }, now)).toBe(true);
   expect(room.result).toEqual({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner });
   room.act(0, { t: 'rematch', match: 1 }, now);

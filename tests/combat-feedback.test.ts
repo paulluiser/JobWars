@@ -14,8 +14,7 @@ function battle() {
   const sfx = {
     update: vi.fn(), charge: vi.fn(), mood: vi.fn(), tick: vi.fn(), heartbeat: vi.fn(), special: vi.fn(), bell: vi.fn(), skill: vi.fn(), jingle: vi.fn(),
   };
-  const hud = { update: vi.fn(), skillFired: vi.fn(), callout: vi.fn(), announce: vi.fn() };
-  const castPlate = vi.fn();
+  const hud = { update: vi.fn(), trackFighters: vi.fn(), skillFired: vi.fn(), callout: vi.fn(), announce: vi.fn() };
   const cutscene = { play: vi.fn() };
   const intro = { stop: vi.fn() };
   const telegraph = vi.fn();
@@ -24,7 +23,7 @@ function battle() {
   const game = Object.assign(Object.create(Game.prototype), {
     sim, sfx, hud, cutscene, intro,
     juice: new Juice(),
-    scene: { render: vi.fn(), fx: { castBurst: vi.fn(), castPlate, ring: vi.fn(), telegraph, reticle }, views: [{ point }, { point }] },
+    scene: { app: { screen: { width: 1920, height: 1080 } }, render: vi.fn(), fx: { skillMotif: vi.fn(), castBurst: vi.fn(), ring: vi.fn(), telegraph, reticle }, views: [{ point }, { point }] },
     reportMatch: vi.fn(),
     speed: 1, acc: 0, started: true, introT: 0, cutT: 0, endT: -1, lastTick: -1, heartT: 0,
     specialCasts: {}, cutMode: 'short', spec: {},
@@ -38,7 +37,7 @@ function battle() {
     roomRun?: object;
     drafting?: boolean;
   };
-  return { game, sim, sfx, hud, castPlate, cutscene, telegraph, reticle, intro };
+  return { game, sim, sfx, hud, cutscene, telegraph, reticle, intro };
 }
 
 it('keeps combat countdown, heartbeat and charge quiet during a draft and resumes them with the clock', () => {
@@ -97,27 +96,27 @@ it('rings the fight bell only when a room resumes after reconnecting to a draft'
 });
 
 it('shows a local special move highlight when the cutscene ends', () => {
-  const { game, sim, sfx, castPlate, cutscene } = battle();
+  const { game, sim, sfx, cutscene, hud } = battle();
   const { special } = sim.fighters[0].def;
   game.handle([{ type: 'skill', a: 0, kind: 'special', name: special.name }]);
   expect(cutscene.play).toHaveBeenCalledTimes(1);
-  expect(castPlate).not.toHaveBeenCalled();
+  expect(hud.skillFired).not.toHaveBeenCalled();
 
   game.frame(1);
   expect(cutscene.play).toHaveBeenCalledTimes(1);
   expect(sfx.special).toHaveBeenCalledTimes(1);
-  expect(castPlate).toHaveBeenCalledTimes(1);
+  expect(hud.skillFired).toHaveBeenCalledExactlyOnceWith(0, 'special');
 });
 
-it('shows a synchronized PvP move name with extra effects disabled', () => {
-  const { game, sim, castPlate, telegraph, reticle } = battle();
+it('highlights the dedicated PvP skill icon with extra effects disabled', () => {
+  const { game, sim, hud, telegraph, reticle } = battle();
   game.roomLink = {};
   game.juice.enabled = false;
   sim.fighters[0].targetIdx = 1;
 
   game.handle([{ type: 'skill', a: 0, kind: 'active', name: sim.fighters[0].def.active.name }]);
 
-  expect(castPlate).toHaveBeenCalledTimes(1);
+  expect(hud.skillFired).toHaveBeenCalledExactlyOnceWith(0, 'active');
   expect(telegraph).not.toHaveBeenCalled();
   expect(reticle).not.toHaveBeenCalled();
 });
@@ -177,13 +176,13 @@ it('lets an elimination interrupt a special announcement and keeps subsequent la
 });
 
 it('gives both Royale specials compact fighter cues without opening overlapping cutscenes', () => {
-  const { game, sim, castPlate, cutscene, hud } = battle();
+  const { game, sim, cutscene, hud } = battle();
   sim.opts.royale = true;
   game.roomLink = {};
   game.juice.enabled = false;
   game.handle(sim.fighters.map((fighter) => ({ type: 'skill', a: fighter.idx, kind: 'special', name: fighter.def.special.name })));
   expect(cutscene.play).not.toHaveBeenCalled();
-  expect(castPlate.mock.calls.map((args) => args.slice(-2))).toEqual([[0, true], [1, true]]);
+  expect(hud.skillFired.mock.calls).toEqual([[0, 'special'], [1, 'special']]);
   expect(hud.announce).toHaveBeenCalledTimes(2);
 });
 

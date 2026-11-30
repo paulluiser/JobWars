@@ -1,3 +1,5 @@
+import { ACTIVE_HAZARD_ART, skillArtKey } from './skillSheet';
+import { COMBAT_PACE } from '../sim/constants';
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { arenaArt, propTex, type ArenaArt } from './art';
 import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
@@ -37,7 +39,6 @@ export class Scene {
 
   private entities = new Container();
   private overFx = new Container();
-  private castLabels = new Container();
   private groundLayer!: Container;
   private reachRings = TEAM_COLORS.map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
@@ -74,12 +75,9 @@ export class Scene {
       ring.visible = false;
       groundFx.addChild(ring);
     }
-    this.world.addChild(this.floor, groundFx, this.entities, this.overFx, this.castLabels);
+    this.world.addChild(this.floor, groundFx, this.entities, this.overFx);
     this.app.stage.addChild(this.world);
-    this.fx = new Fx(this.app.renderer, groundFx, this.overFx, this.castLabels, () => {
-      const { ah } = this.fit();
-      return this.camY - ah / (2 * this.zoom * (1 + this.juice.punch) * DEPTH.k);
-    });
+    this.fx = new Fx(this.app.renderer, groundFx, this.overFx);
     this.arena = arenaArt();
     this.drawArena();
     this.snapCamera();
@@ -294,7 +292,8 @@ export class Scene {
         }
         g.ellipse(h.x, h.y + 2, 20 * pop, 7 * pop * k).fill({ color: 0x000000, alpha: 0.25 });
         const bx = h.x, by = h.y - lift;
-        if (this.propFor(h, 'trap', bx, by, 56 * pop, this.groundLayer, { alpha: h.life - h.age < 1.5 && Math.sin(this.time * 20) > 0 ? 0.5 : 1 })) {
+        const key = skillArtKey(sim.fighters[h.owner].def.id, 'active-effect');
+        if (this.propFor(h, propTex(key) ? key : 'trap', bx, by, 56 * pop, this.groundLayer, { alpha: h.life - h.age < 1.5 && Math.sin(this.time * 20) > 0 ? 0.5 : 1 })) {
           if (armed && Math.random() < 0.12) this.fx.sparkle(bx + (Math.random() - 0.5) * 30, by - 20 * k, 0xfff27a);
           continue;
         }
@@ -312,7 +311,9 @@ export class Scene {
         const mx = (tip.x + h.x) / 2, my = (tip.y + hy) / 2 + 30 * (1 - Math.min(1, h.age / 0.3));
         g.moveTo(tip.x, tip.y).quadraticCurveTo(mx, my, h.x, hy).stroke({ width: 2, color: 0xffffff, alpha: 0.9 });
         const a = this.time * 18;
-        if (this.propFor(h, 'hook', h.x, hy, 40, this.overFx, { rot: Math.sin(this.time * 14) * 0.6, anchorY: 0.5 })) continue;
+        const hook = skillArtKey(sim.fighters[h.owner].def.id, 'hook-lure');
+        const opts = { rot: Math.atan2(h.vy * DEPTH.k, h.vx), anchorY: .5 };
+        if (this.propFor(h, hook, h.x, hy, 40, this.overFx, opts) || this.propFor(h, 'hook', h.x, hy, 40, this.overFx, opts)) continue;
         g.circle(h.x, hy, 9).stroke({ width: 4, color: 0x9aa3ad });
         g.moveTo(h.x + Math.cos(a) * 9, hy + Math.sin(a) * 9).lineTo(h.x + Math.cos(a) * 16, hy + Math.sin(a) * 16).stroke({ width: 4, color: 0xdfe6ee });
       }
@@ -337,6 +338,9 @@ export class Scene {
     const t = this.time;
     const INK = 0x2a1d14;
     g.alpha = 1;
+    const owner = sim.fighters[h.owner].def.id;
+    const active = skillArtKey(owner, 'active-effect');
+    const painted = ACTIVE_HAZARD_ART[h.kind] === owner && propTex(active);
     switch (h.kind) {
       case 'crop': {
         const grow = Math.min(1, h.age / 6);
@@ -358,7 +362,7 @@ export class Scene {
         const hp = h.data.hp ?? 1;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         const rise = Math.min(1, h.age / 0.2);
-        if (this.propFor(h, 'wall', h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise })) break;
+        if (this.propFor(h, painted ? active : 'wall', h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise })) break;
         const w = h.r * 2, H = 70 * k;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         g.rect(h.x - w / 2, h.y - H, w, H).fill(0xb5553a).stroke({ width: 4, color: INK });
@@ -382,6 +386,14 @@ export class Scene {
         }
         g.poly([h.x, h.y - 30 * k + bob, h.x + 12, h.y - 18 * k + bob, h.x, h.y - 6 * k + bob, h.x - 12, h.y - 18 * k + bob]).fill(0x7fe3ff).stroke({ width: 3, color: INK });
         if (Math.random() < 0.08) this.fx.sparkle(h.x, h.y - 20 * k, 0xffffff);
+        break;
+      }
+      case 'prism': {
+        const y = h.y - 16 - Math.sin(h.age * 7) * 3;
+        g.ellipse(h.x, h.y, h.r, h.r).stroke({ width: 2.5, color: 0xd5b7ff, alpha: h.age > .35 ? .5 : .2 });
+        if (this.propFor(h, active, h.x, y, 38, this.overFx, { anchorY: .5 })) break;
+        g.poly([h.x, y - 14, h.x + 10, y, h.x, y + 12, h.x - 10, y])
+          .fill({ color: 0x7b63ce, alpha: .8 }).stroke({ width: 2.5, color: 0xf3e4ff });
         break;
       }
       case 'pipe': {
@@ -419,7 +431,7 @@ export class Scene {
         g.ellipse(h.x, h.y, h.r * (1.4 - 0.4 * p), h.r * 0.45 * (1.4 - 0.4 * p)).stroke({ width: 4, color: 0xff3b30, alpha: 0.5 + 0.5 * p });
         g.ellipse(h.x, h.y, h.r * 0.95, h.r * 0.42).fill({ color: 0xff3b30, alpha: 0.12 + 0.2 * p });
         const by = h.y - 380 * (1 - p * p) * k - 40 * k;
-        if (this.propFor(h, 'beam', h.x, by + 20 * k, 110, this.overFx, { rot: Math.sin(t * 6) * 0.05 })) break;
+        if (this.propFor(h, painted ? active : 'beam', h.x, by + 20 * k, 110, this.overFx, { rot: Math.sin(t * 6) * 0.05 })) break;
         g.rect(h.x - 46, by - 12, 92, 24).fill(0x9aa3ad).stroke({ width: 4, color: INK });
         g.rect(h.x - 46, by - 4, 92, 8).fill({ color: 0x5b6470 });
         break;
@@ -434,6 +446,9 @@ export class Scene {
           if (h.data.type === 1) this.fx.bubble(h.x + (Math.random() - 0.5) * h.r, h.y, col);
           else this.fx.sparkle(h.x + (Math.random() - 0.5) * h.r * 1.4, h.y + (Math.random() - 0.5) * h.r * 0.5, col);
         }
+        if ((owner === 'cleaner' || owner === 'artist') && this.propFor(h, active, h.x, h.y, h.r * 1.84, this.groundLayer, {
+          anchorY: .5, scale: wob, alpha: .55 * fade,
+        })) break;
         if (h.data.type === 1 && this.propFor(h, 'acid', h.x, h.y, h.r * 2.1, this.groundLayer, { anchorY: 0.5, alpha: 0.85 * fade, scale: wob })) break;
         if (h.data.type === 0 && this.propFor(h, 'wetSign', h.x + h.r * 0.7, h.y, 46, this.groundLayer, { alpha: fade })) break;
         if (h.data.type === 0 && h.age < 5) {
@@ -444,13 +459,13 @@ export class Scene {
       }
       case 'tray': {
         const a = t * 16;
-        if (this.propFor(h, 'tray', h.x, h.y - 30 * k, 52, this.overFx, { anchorY: 0.5, rot: a * 0.3, scale: 0.6 + 0.4 * Math.abs(Math.cos(a)) })) break;
+        if (this.propFor(h, painted ? active : 'tray', h.x, h.y - 30 * k, 52, this.overFx, { anchorY: 0.5, rot: a * 0.3, scale: 0.6 + 0.4 * Math.abs(Math.cos(a)) })) break;
         g.ellipse(h.x, h.y - 30 * k, 20, 20 * Math.abs(Math.cos(a)) + 3).fill(0xdfe6ee).stroke({ width: 3, color: INK });
         break;
       }
       case 'ball': {
         const a = t * 20;
-        if (this.propFor(h, 'ball', h.x, h.y - 24 * k, 38, this.overFx, { anchorY: 0.5, rot: a })) break;
+        if (this.propFor(h, painted ? active : 'ball', h.x, h.y - 24 * k, 38, this.overFx, { anchorY: 0.5, rot: a })) break;
         g.circle(h.x, h.y - 24 * k, h.r).fill(0xffffff).stroke({ width: 3, color: INK });
         g.moveTo(h.x + Math.cos(a) * h.r, h.y - 24 * k + Math.sin(a) * h.r).lineTo(h.x - Math.cos(a) * h.r, h.y - 24 * k - Math.sin(a) * h.r).stroke({ width: 2, color: 0xe63946 });
         break;
@@ -460,7 +475,7 @@ export class Scene {
         const p = Math.min(1, h.age / h.life);
         const hy = h.y - Math.sin(p * Math.PI) * 120 * k - 20 * k;
         g.ellipse(h.x, h.y, 10, 4).fill({ color: 0x000000, alpha: 0.25 });
-        if (this.propFor(h, 'grenade', h.x, hy, 36, this.overFx, { anchorY: 0.5, rot: p * 10 })) break;
+        if (this.propFor(h, painted ? active : 'grenade', h.x, hy, 36, this.overFx, { anchorY: 0.5, rot: p * 10 })) break;
         g.circle(h.x, hy, 10).fill(0x3d4a2a).stroke({ width: 3, color: INK });
         g.circle(h.x + 6, hy - 8, 3).fill(Math.sin(t * 30) > 0 ? 0xff3b30 : 0xffd23f);
         g.ellipse(h.x, h.y, 10, 4).fill({ color: 0x000000, alpha: 0.25 });
@@ -471,10 +486,11 @@ export class Scene {
   }
 
   render(sim: Sim, alpha: number, dt: number, simDt: number) {
-    this.time += dt;
-    for (const v of this.views) v.update(alpha, dt, simDt);
+    const combatDt = dt * COMBAT_PACE;
+    this.time += combatDt;
+    for (const v of this.views) v.update(alpha, combatDt, simDt, sim.t);
     this.drawHazards(sim);
-    this.fx.update(dt);
+    this.fx.update(combatDt, simDt);
 
     // camera: the whole box is always in view; KO pushes in on the loser
     const fit = this.fit();

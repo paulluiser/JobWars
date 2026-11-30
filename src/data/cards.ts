@@ -6,8 +6,18 @@
  * reads at its hook points. Cards apply to the whole team.
  */
 import type { Role } from '../sim/types';
+import { EXPANSION_CARDS } from './cardsExpansion';
 
 export type Rarity = 'common' | 'rare' | 'epic';
+export type GachaFormat = 'duel' | 'tag' | 'royale' | 'manual-duel' | 'manual-royale';
+export type CardTheme = 'power' | 'guard' | 'mobility' | 'support' | 'tempo';
+
+export const GACHA_FORMAT_NAME: Record<GachaFormat, string> = {
+  duel: 'Duel', tag: 'Tag Team', royale: 'Battle Royale', 'manual-duel': 'Manual Duel', 'manual-royale': 'Manual Battle Royale',
+};
+export const CARD_THEME_NAME: Record<CardTheme, string> = {
+  power: 'Offense', guard: 'Defense', mobility: 'Mobility', support: 'Recovery', tempo: 'Skill tempo',
+};
 
 /** Everything a card can change. Fields ending in Mul multiply; everything else adds. */
 export interface Aug {
@@ -44,6 +54,8 @@ export interface Card {
   /** only offered to a team with this job / class */
   job?: string;
   role?: Role;
+  formats?: readonly GachaFormat[];
+  theme?: CardTheme;
   simple: string;
   detailed: string;
   aug: Partial<Aug>;
@@ -155,12 +167,31 @@ export const JOB_CARDS: Card[] = [
   job('athlete', 'second-half', 'Second Half', '🏅', 'Athlete only: dominant while fresh.', 'Athlete card. Above 70% HP +20% attack and move speed; +10% move speed, +6% max HP.', { flow: 0.2, speed: 0.1, hpMul: 1.06 }),
 ];
 
-export const ALL_CARDS: Card[] = [...CARDS, ...CLASS_CARDS, ...JOB_CARDS];
+export { EXPANSION_CARDS };
+export const BASE_CARDS: Card[] = [...CARDS, ...CLASS_CARDS, ...JOB_CARDS];
+export const ALL_CARDS: Card[] = [...BASE_CARDS, ...EXPANSION_CARDS];
 export const CARD_BY_ID = new Map(ALL_CARDS.map((x) => [x.id, x]));
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#8fbf7a', rare: '#4c8dff', epic: '#a35cff' };
 
 /** Merge cards into one augment profile (Mul fields multiply, the rest add). */
-export function augOf(cardIds: readonly string[]): Aug {
+interface DraftBudget {
+  health: number;
+  speed: number;
+  reach: number;
+  sustain: number;
+  area: number;
+  cooldown: number;
+}
+
+const DRAFT_BUDGETS: Record<GachaFormat, DraftBudget> = {
+  duel: { health: 1.65, speed: .42, reach: .42, sustain: .22, area: .34, cooldown: .48 },
+  tag: { health: 1.50, speed: .34, reach: .34, sustain: .16, area: .24, cooldown: .55 },
+  royale: { health: 1.55, speed: .36, reach: .36, sustain: .20, area: .22, cooldown: .52 },
+  'manual-duel': { health: 1.62, speed: .30, reach: .36, sustain: .21, area: .34, cooldown: .50 },
+  'manual-royale': { health: 1.52, speed: .28, reach: .32, sustain: .18, area: .22, cooldown: .54 },
+};
+
+export function augOf(cardIds: readonly string[], format?: GachaFormat): Aug {
   const a: Aug = { ...BASE_AUG };
   for (const id of cardIds) {
     const card = CARD_BY_ID.get(id);
@@ -174,6 +205,26 @@ export function augOf(cardIds: readonly string[]): Aug {
   a.encore = Math.min(0.7, a.encore); // a special must always cost something
   a.eva = Math.min(0.2, a.eva);
   a.cdMul = Math.max(0.4, a.cdMul);
+  if (format) {
+    const budget = DRAFT_BUDGETS[format];
+    a.hpMul = Math.min(budget.health, a.hpMul);
+    // Keep conditional footwork (Flow) inside the same budget as permanent speed.
+    a.speed = Math.min(budget.speed, a.speed);
+    a.flow = Math.min(Math.max(0, budget.speed - a.speed), a.flow);
+    a.range = Math.min(budget.reach, a.range);
+    a.chain = Math.min(budget.area, a.chain);
+    a.lifesteal = Math.min(budget.sustain, a.lifesteal);
+    a.healOnCrit = Math.min(budget.sustain / 4, a.healOnCrit);
+    a.healOnCast = Math.min(budget.sustain / 3, a.healOnCast);
+    a.regen = Math.min(budget.sustain / 24, a.regen);
+    a.aegis = Math.min(budget.sustain, a.aegis);
+    a.cdMul = Math.max(budget.cooldown, a.cdMul);
+    a.ccMul = Math.max(.42, a.ccMul);
+    a.dotTakenMul = Math.max(.36, a.dotTakenMul);
+    a.rageMul = Math.min(1.95, a.rageMul);
+    a.reflectSkill = Math.min(.42, a.reflectSkill);
+    a.thorns = Math.min(.24, a.thorns);
+  }
   return a;
 }
 

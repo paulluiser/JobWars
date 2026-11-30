@@ -1,7 +1,9 @@
 import { DT } from './constants';
+import { triggerPassive } from './passive';
 import type { Sim } from './sim';
 import type { Fighter, Hazard, StatusKind } from './types';
 import { KITS2 } from './kits2';
+import { PREMIUM_KITS } from './kitsPremium';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 
 /**
@@ -18,6 +20,7 @@ export interface Kit {
   tick?(sim: Sim, f: Fighter): void;
   /** damage multiplier for a swing that is about to connect */
   strikeBonus?(sim: Sim, a: Fighter, b: Fighter, heavy: boolean): number;
+  onAttackRelease?(sim: Sim, fighter: Fighter): void;
   /** a swing connected (clean hit or blocked) */
   onLanded?(sim: Sim, a: Fighter, b: Fighter, blocked: boolean): void;
   onDamaged?(sim: Sim, f: Fighter, dmg: number): void;
@@ -72,7 +75,7 @@ const CHEF_BUFFS: StatusKind[] = ['spicy', 'hearty', 'light'];
 const chef: Kit = {
   onLanded(sim, a) {
     a.kit.ingredients = (a.kit.ingredients ?? 0) + 1;
-    if (a.kit.ingredients >= 4) {
+    if (a.kit.ingredients >= 4 && triggerPassive(a, sim.t)) {
       a.kit.ingredients = 0;
       const buff = CHEF_BUFFS[Math.floor(sim.rng.next() * 3)];
       sim.fx('feast', a.idx, a.idx, a.x, a.y);
@@ -93,9 +96,9 @@ const chef: Kit = {
     castTime: 0.6,
     cast(sim, f) {
       sim.fx('feast', f.idx, f.idx, f.x, f.y, 0, 1);
-      sim.heal(f, pct(f, 0.2));
+      sim.heal(f, pct(f, .15));
       sim.cleanse(f);
-      for (const b of CHEF_BUFFS) sim.applyStatus(f, { kind: b, duration: 8 }, f.idx);
+      for (const b of CHEF_BUFFS) sim.applyStatus(f, { kind: b, duration: 6 }, f.idx);
     },
   },
 };
@@ -118,32 +121,44 @@ const firefighter: Kit = {
     if (n <= (f.kit.hoseTicks ?? 0) || n > 6) return;
     f.kit.hoseTicks = n;
     if (!foe) return;
-    sim.fx('stream', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.25);
-    if (gap(sim, f, foe) <= 380) {
-      sim.skillHit(f, foe, 0.36, { canCrit: false, knock: 170, statuses: [{ kind: 'wet', duration: 4 }] });
-    }
+    const inRange = gap(sim, f, foe) <= 380;
+    const hit = inRange && sim.skillHit(f, foe, 0.36, {
+      canCrit: false, knock: 170, statuses: [{ kind: 'wet', duration: 4 }],
+    });
+    sim.fx('stream', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.25, undefined, hit ? 'contact' : inRange ? 'miss' : 'short');
   },
   special: {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      foe.statuses = foe.statuses.filter((s) => s.kind !== 'wet'); // flash-boils the water off first
-      sim.fx('explosion', f.idx, foe.idx, foe.x, foe.y, 0, 0.6);
-      sim.skillHit(f, foe, 3.0, { knock: 700, statuses: [{ kind: 'burn', duration: 4 }] });
+      const { x, y } = foe;
+      sim.warnArea(f, x, y, 95, .4);
+      sim.after(.4, () => {
+        if (!sim.alive(f)) return;
+        sim.fx('explosion', f.idx, f.idx, x, y, 0, .6);
+        for (const rival of sim.enemiesOf(f)) {
+          if (dhypot(rival.x - x, rival.y - y) > 95 + rival.def.radius) continue;
+          const wet = sim.has(rival, 'wet');
+          if (sim.skillHit(f, rival, wet ? 3.35 : 2.6, { knock: 630, statuses: [{ kind: 'burn', duration: 4 }] })) {
+            rival.statuses = rival.statuses.filter((status) => status.kind !== 'wet');
+          }
+        }
+      });
     },
   },
 };
 
 // ---------------------------------------------------------------- Electrician
 const electrician: Kit = {
-  strikeBonus(_sim, a) {
-    a.kit.armed = ((a.kit.landed ?? 0) + 1) % 4 === 0 ? 1 : 0;
+  strikeBonus(sim, a) {
+    a.kit.armed = ((a.kit.landed ?? 0) + 1) % 4 === 0 && (a.kit.passiveReadyAt ?? 0) <= sim.t ? 1 : 0;
     return a.kit.armed ? 1.6 : 1;
   },
   onLanded(sim, a, b) {
     a.kit.landed = (a.kit.landed ?? 0) + 1;
     if (!a.kit.armed) return;
     a.kit.armed = 0;
+    if (!triggerPassive(a, sim.t)) return;
     sim.fx('zap', a.idx, b.idx, b.x, b.y);
     sim.note(b, 'SHOCK', 0xfff27a);
     if (sim.has(b, 'wet')) sim.applyStun(b, 1);
@@ -179,8 +194,9 @@ const electrician: Kit = {
         sim.after(0.4 + i * 0.6, () => {
           const t = sim.foeOf(f);
           if (!t || !sim.alive(f)) return;
+          if (sim.dist(f, t) > 330) return;
           sim.fx('bolt', f.idx, t.idx, t.x, t.y);
-          sim.skillHit(f, t, 0.9, { knock: 120, canCrit: false });
+          if (!sim.skillHit(f, t, i === 4 ? 1.1 : .61, { knock: 100, canCrit: false })) return;
           if (sim.has(t, 'wet')) sim.applyStun(t, 0.6);
           else sim.stagger(t, 0.25);
         });
@@ -193,8 +209,9 @@ const electrician: Kit = {
 const nurse: Kit = {
   tick(sim, f) {
     f.kit.triage = (f.kit.triage ?? 0) + DT;
-    if (f.kit.triage >= 6) {
-      f.kit.triage -= 6;
+    const interval = f.def.passive.cooldown ?? 6;
+    if (f.kit.triage >= interval) {
+      f.kit.triage -= interval;
       const allies = sim.alliesOf(f);
       const low = allies.reduce((m, a) => (a.hp / a.maxHp < m.hp / m.maxHp ? a : m), f);
       sim.heal(low, pct(low, low === f ? 0.02 : 0.03));
@@ -218,7 +235,7 @@ const nurse: Kit = {
       sim.after(5, () => {
         if (!sim.alive(f)) return;
         sim.fx('heartbeat', f.idx, f.idx, f.x, f.y, 0, 0.6);
-        sim.heal(f, pct(f, 0.2));
+        sim.heal(f, pct(f, .17));
       });
     },
   },
@@ -270,14 +287,14 @@ const courier: Kit = {
           if (!t || !sim.alive(f)) return;
           const dir = i % 2 === 0 ? 1 : -1;
           sim.fx('truck', f.idx, t.idx, t.x, t.y, dir > 0 ? 0 : Math.PI, 0.45);
-          sim.skillHit(f, t, 1.5, { knock: 600, dir: { x: dir, y: 0 }, canCrit: false });
+          sim.skillHit(f, t, .95, { knock: 355, dir: { x: dir, y: 0 }, canCrit: false });
         });
       }
       sim.after(1.85, () => {
         const t = sim.foeOf(f);
         if (!t || !sim.alive(f)) return;
         sim.fx('bomb', f.idx, t.idx, t.x, t.y);
-        sim.skillHit(f, t, 0.6, { stun: 1, knock: 150, canCrit: false });
+        sim.skillHit(f, t, 1.25, { stun: .85, knock: 175, canCrit: false });
       });
     },
   },
@@ -295,11 +312,14 @@ const fisher: Kit = {
   active: {
     castTime: 0.4,
     canCast: (sim, f, foe) => !!foe && sim.dist(f, foe) > 170 && sim.dist(f, foe) < 470,
-    cast(sim, f, foe) {
-      if (!foe) return;
-      const a = angleTo(f, foe);
-      sim.spawnHazard({ kind: 'hook', owner: f.idx, x: f.x, y: f.y, vx: dcos(a) * 1000, vy: dsin(a) * 1000, r: 22, life: 0.55 });
-    },
+    cast(_sim, f) { f.kit.hookReleased = 0; },
+  },
+  castTick(sim, f, foe) {
+    if (f.casting !== 'active' || f.stateT < .1 || f.kit.hookReleased) return;
+    f.kit.hookReleased = 1;
+    if (!foe) return;
+    const a = angleTo(f, foe);
+    sim.spawnHazard({ kind: 'hook', owner: f.idx, x: f.x, y: f.y, vx: dcos(a) * 1000, vy: dsin(a) * 1000, r: 22, life: 0.55 });
   },
   hazardTick(sim, h) {
     if (h.kind !== 'hook') return;
@@ -316,6 +336,7 @@ const fisher: Kit = {
       const a = datan2(owner.y - foe.y, owner.x - foe.x);
       foe.vx = dcos(a) * 700;
       foe.vy = dsin(a) * 700;
+      owner.kit.reelUntil = sim.t + .36;
       sim.fx('pull', owner.idx, foe.idx, foe.x, foe.y, a, 0.4);
       sim.applyStun(foe, 0.35);
     }
@@ -324,12 +345,16 @@ const fisher: Kit = {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.fx('fish', f.idx, foe.idx, foe.x, foe.y, 0, 0.6);
-      sim.after(0.6, () => {
-        const t = sim.foeOf(f);
-        if (!t || !sim.alive(f)) return;
-        sim.fx('splash', f.idx, t.idx, t.x, t.y);
-        sim.skillHit(f, t, 3.4, { knock: 260, stun: 1, statuses: [{ kind: 'wet', duration: 4 }] });
+      const { x, y } = foe;
+      sim.fx('fish', f.idx, foe.idx, x, y, 0, .6);
+      sim.warnArea(f, x, y, 115, .6);
+      sim.after(.6, () => {
+        if (!sim.alive(f)) return;
+        sim.fx('splash', f.idx, f.idx, x, y);
+        for (const rival of sim.enemiesOf(f)) {
+          if (dhypot(rival.x - x, rival.y - y) > 115 + rival.def.radius) continue;
+          sim.skillHit(f, rival, 3.2, { knock: 280, stun: .85, statuses: [{ kind: 'wet', duration: 4 }] });
+        }
       });
     },
   },
@@ -340,7 +365,7 @@ const NONE: Kit = {
   special: { castTime: 0, cast: () => {} },
 };
 
-export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2 };
+export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS };
 
 export function kitOf(f: Fighter): Kit {
   return KITS[f.def.id] ?? NONE;

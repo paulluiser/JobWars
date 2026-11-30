@@ -1,0 +1,490 @@
+{
+  "train-conductor": {
+    "body": "premium/train-conductor/body.webp",
+    "bust": "premium/train-conductor/bust.webp",
+    "icon": "premium/train-conductor/icon.webp",
+    "weapon": "premium/train-conductor/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "blacksmith": {
+    "body": "premium/blacksmith/body.webp",
+    "bust": "premium/blacksmith/bust.webp",
+    "icon": "premium/blacksmith/icon.webp",
+    "weapon": "premium/blacksmith/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "swing",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/blacksmith/offhand.webp"
+  },
+  "locksmith": {
+    "body": "premium/locksmith/body.webp",
+    "bust": "premium/locksmith/bust.webp",
+    "icon": "premium/locksmith/icon.webp",
+    "weapon": "premium/locksmith/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/locksmith/offhand.webp"
+  },
+  "architect": {
+    "body": "premium/architect/body.webp",
+    "bust": "premium/architect/bust.webp",
+    "icon": "premium/architect/icon.webp",
+    "weapon": "premium/architect/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "lighthouse-keeper": {
+    "body": "premium/lighthouse-keeper/body.webp",
+    "bust": "premium/lighthouse-keeper/bust.webp",
+    "icon": "premium/lighthouse-keeper/icon.webp",
+    "weapon": "premium/lighthouse-keeper/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "florist": {
+    "body": "premium/florist/body.webp",
+    "bust": "premium/florist/bust.webp",
+    "icon": "premium/florist/icon.webp",
+    "weapon": "premium/florist/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "stage-magician": {
+    "body": "premium/stage-magician/body.webp",
+    "bust": "premium/stage-magician/bust.webp",
+    "icon": "premium/stage-magician/icon.webp",
+    "weapon": "premium/stage-magician/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/stage-magician/offhand.webp"
+  },
+  "customs-inspector": {
+    "body": "premium/customs-inspector/body.webp",
+    "bust": "premium/customs-inspector/bust.webp",
+    "icon": "premium/customs-inspector/icon.webp",
+    "weapon": "premium/customs-inspector/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/customs-inspector/offhand.webp"
+  },
+  "drone-operator": {
+    "body": "premium/drone-operator/body.webp",
+    "bust": "premium/drone-operator/bust.webp",
+    "icon": "premium/drone-operator/icon.webp",
+    "weapon": "premium/drone-operator/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "photographer": {
+    "body": "premium/photographer/body.webp",
+    "bust": "premium/photographer/bust.webp",
+    "icon": "premium/photographer/icon.webp",
+    "weapon": "premium/photographer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "glassblower": {
+    "body": "premium/glassblower/body.webp",
+    "bust": "premium/glassblower/bust.webp",
+    "icon": "premium/glassblower/icon.webp",
+    "weapon": "premium/glassblower/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "choreographer": {
+    "body": "premium/choreographer/body.webp",
+    "bust": "premium/choreographer/bust.webp",
+    "icon": "premium/choreographer/icon.webp",
+    "weapon": "premium/choreographer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "swing",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/choreographer/offhand.webp"
+  },
+  "clockmaker": {
+    "body": "premium/clockmaker/body.webp",
+    "bust": "premium/clockmaker/bust.webp",
+    "icon": "premium/clockmaker/icon.webp",
+    "weapon": "premium/clockmaker/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "perfumer": {
+    "body": "premium/perfumer/body.webp",
+    "bust": "premium/perfumer/bust.webp",
+    "icon": "premium/perfumer/icon.webp",
+    "weapon": "premium/perfumer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "cartographer": {
+    "body": "premium/cartographer/body.webp",
+    "bust": "premium/cartographer/bust.webp",
+    "icon": "premium/cartographer/icon.webp",
+    "weapon": "premium/cartographer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "puppeteer": {
+    "body": "premium/puppeteer/body.webp",
+    "bust": "premium/puppeteer/bust.webp",
+    "icon": "premium/puppeteer/icon.webp",
+    "weapon": "premium/puppeteer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "sound-engineer": {
+    "body": "premium/sound-engineer/body.webp",
+    "bust": "premium/sound-engineer/bust.webp",
+    "icon": "premium/sound-engineer/icon.webp",
+    "weapon": "premium/sound-engineer/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "aim",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/sound-engineer/offhand.webp"
+  },
+  "jeweler": {
+    "body": "premium/jeweler/body.webp",
+    "bust": "premium/jeweler/bust.webp",
+    "icon": "premium/jeweler/icon.webp",
+    "weapon": "premium/jeweler/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    }
+  },
+  "pastry-sculptor": {
+    "body": "premium/pastry-sculptor/body.webp",
+    "bust": "premium/pastry-sculptor/bust.webp",
+    "icon": "premium/pastry-sculptor/icon.webp",
+    "weapon": "premium/pastry-sculptor/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "swing",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/pastry-sculptor/offhand.webp"
+  },
+  "observatory-keeper": {
+    "body": "premium/observatory-keeper/body.webp",
+    "bust": "premium/observatory-keeper/bust.webp",
+    "icon": "premium/observatory-keeper/icon.webp",
+    "weapon": "premium/observatory-keeper/weapon.webp",
+    "rig": {
+      "height": 134,
+      "shoulder": {
+        "x": 19,
+        "y": -50
+      },
+      "weaponLength": 81,
+      "weaponAngle": 0,
+      "weaponPose": "carry",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.86
+      },
+      "offhandShoulder": {
+        "x": -23,
+        "y": -49
+      }
+    },
+    "offhand": "premium/observatory-keeper/offhand.webp"
+  }
+}

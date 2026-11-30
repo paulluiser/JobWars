@@ -2,7 +2,7 @@
 // numbered in the exact grid order the pipeline slices (tools/art/cardnames.ts).
 //   npx tsx tools/art/cardprompt.ts
 import { writeFileSync } from 'node:fs';
-import { ALL_CARDS, CARD_BY_ID, RARITY_COLOR } from '../../src/data/cards';
+import { BASE_CARDS, CARD_BY_ID, RARITY_COLOR } from '../../src/data/cards';
 import { CARD_ART_NAMES } from './cardnames';
 
 const ICON: Record<string, string> = {
@@ -113,7 +113,7 @@ const table = CARD_ART_NAMES.map((n, i) => {
 
 const md = `# Card art prompt: every gacha card icon and card effect in one image
 
-One message, one image (${CARD_ART_NAMES.length} pictures: ${ALL_CARDS.length} card icons + ${CARD_ART_NAMES.length - ALL_CARDS.length} effects).
+One message, one image (${CARD_ART_NAMES.length} pictures: ${BASE_CARDS.length} card icons + ${CARD_ART_NAMES.length - BASE_CARDS.length} effects).
 **Attach the Chef master** (\`art/raw/chef/master.png\`) so the style matches, then paste the prompt below. Save the
 result (any file name) in a folder called **Cards** inside your assets folder and tell Claude. The pipeline cuts the
 sheet into ${CARD_ART_NAMES.length} pieces by grid position; until then the game shows each card's emoji.

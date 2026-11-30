@@ -3,40 +3,83 @@ import type { BattleSide, Fighter } from '../sim/types';
 import { face } from './face';
 import { CARD_BY_ID } from '../data/cards';
 import { cardIcon } from './cards';
-import { skillIcon } from './skillArt';
+import { skillIcon, type SkillKind } from './skillArt';
+import { statusBadges } from './combatStatus';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
-const CHIP: Record<string, [string, string]> = {
-  poison: ['poison', 'Poison'],
-  burn: ['burn', 'Burn'],
-  slow: ['slow', 'Slow'],
-  wet: ['slow', 'Wet'],
-  blind: ['stun', 'Blind'],
-  spicy: ['burn', 'Spicy'],
-  hearty: ['stun', 'Hearty'],
-  light: ['slow', 'Light'],
-  lifeSupport: ['poison', 'Life Support'],
-  bleed: ['burn', 'Bleed'],
-  root: ['poison', 'Rooted'],
-  silence: ['stun', 'Silenced'],
-  disarm: ['stun', 'Disarmed'],
-  weaken: ['stun', 'Weakened'],
-  armorBreak: ['burn', 'Armor Break'],
-  sleep: ['slow', 'Asleep'],
-  confuse: ['stun', 'Confused'],
-  charm: ['burn', 'Charmed'],
-  glitch: ['slow', 'Glitch'],
-  mark: ['slow', 'Marked'],
-  shield: ['slow', 'Shield'],
-  haste: ['slow', 'Haste'],
-  empower: ['burn', 'Power up'],
-  fortify: ['stun', 'Fortified'],
-  superArmor: ['stun', 'Unstoppable'],
-  invuln: ['poison', 'Invulnerable'],
-  airborne: ['slow', 'Airborne'],
-};
+const cooldown = (seconds: number) => `${Math.ceil(seconds)}s`;
+
+function skillMeter(f: Fighter, kind: SkillKind) {
+  return `<span class="skill-meter ${kind}" role="img">${skillIcon(f.def.id, kind)}<span class="meter-value" aria-hidden="true"></span></span>`;
+}
+
+class SkillMeter {
+  private value: HTMLElement;
+  private label = '';
+
+  constructor(private el: HTMLElement, private f: Fighter, private kind: SkillKind) {
+    this.value = el.querySelector('.meter-value')!;
+  }
+
+  update() {
+    const { f, kind } = this;
+    const active = kind === 'active';
+    const special = kind === 'special';
+    const recharge = active ? f.activeCd : special ? f.specialCd : 0;
+    const silenced = kind !== 'passive' && f.statuses.some(status => status.kind === 'silence');
+    const ready = !silenced && f.state !== 'ko' && (active && recharge <= 0 || special && f.special === 'ready');
+    const value = f.state === 'ko' || ready ? '' : recharge > 0 ? cooldown(recharge) : silenced ? '—' : special ? `${Math.floor(f.rage)}%` : '';
+    const label = silenced && f.state !== 'ko' ? 'Silenced' : ready ? 'Ready' : value;
+    const key = `${label}/${value}`;
+    if (this.label === key) return;
+    this.label = key;
+    this.value.textContent = value;
+    this.value.hidden = !value;
+    this.el.classList.toggle('ready', ready);
+    const description = `${f.def[kind].name}${label ? ` · ${label}` : ''}`;
+    this.el.setAttribute('aria-label', description);
+    this.el.parentElement!.title = description;
+  }
+}
+
+class FighterMarker {
+  readonly el = document.createElement('div');
+  private bar: HTMLElement;
+  private statuses: HTMLElement;
+  private meters: SkillMeter[];
+  private lastHp = -1;
+  private lastStatus = '';
+
+  constructor(readonly f: Fighter, color: string) {
+    this.el.className = 'fighter-marker';
+    this.el.style.setProperty('--team-color', color);
+    this.el.innerHTML = `<div class="marker-health"><i></i></div>
+      <div class="marker-skills"><span>${skillMeter(f, 'active')}</span><span>${skillMeter(f, 'special')}</span></div>
+      <div class="marker-status"></div>`;
+    this.bar = this.el.querySelector('.marker-health i')!;
+    this.statuses = this.el.querySelector('.marker-status')!;
+    this.meters = [...this.el.querySelectorAll<HTMLElement>('.skill-meter')].map((el, i) => new SkillMeter(el, f, i === 0 ? 'active' : 'special'));
+  }
+
+  update(limit: number) {
+    const f = this.f;
+    const health = Math.max(0, Math.min(1, f.hp / f.maxHp));
+    if (health !== this.lastHp) {
+      this.lastHp = health;
+      this.bar.style.transform = `scaleX(${health})`;
+      this.el.classList.toggle('low-hp', health <= .3);
+    }
+    for (const meter of this.meters) meter.update();
+    const { html } = statusBadges(f, limit);
+    if (html !== this.lastStatus) {
+      this.statuses.innerHTML = this.lastStatus = html;
+      this.statuses.hidden = !html;
+    }
+    return !!html;
+  }
+}
 
 class Banner {
   ghost: number;
@@ -48,35 +91,34 @@ class Banner {
   private num: HTMLElement;
   private guard: HTMLElement;
   private chips: HTMLElement;
-  private cd: HTMLElement;
-  private sp: HTMLElement;
   private lastChips = '';
   private cardsEl: HTMLElement;
   private lastCards = -1;
-  private lastSp = '';
-  private rage: HTMLElement;
-  private spT: HTMLElement;
+  private meters: SkillMeter[];
 
   constructor(readonly el: HTMLElement, readonly f: Fighter, teamColor: string, playerLabel?: string) {
     const d = f.def;
+    el.style.setProperty('--team-color', teamColor);
     el.innerHTML = `
-      <div class="strap" style="background:${teamColor}"></div>
-      <div class="tape"></div>
-      <div class="portrait" style="background:${hex(d.color)}">${face(d, 'icon')}</div>
+      <div class="banner-header">
+        <div class="portrait" style="background:${hex(d.color)}">${face(d, 'icon')}</div>
+        <div class="identity"><span class="name">${d.displayName}</span><span class="title">${d.name} · ${d.role}</span></div>
+      </div>
       <div class="info">
-        <div class="row"><span><span class="name" title="${d.name} · ${d.role}">${d.displayName}</span><span class="title">${d.name} · ${d.role}</span></span><span class="hpnum"></span></div>
+        <div class="health-label"><span>HP</span><span class="hpnum"></span></div>
         <div class="bar"><div class="ghost"></div><div class="fill"></div></div>
-        <div class="gbar"><div></div></div>
-        <div class="skills-row"><span class="sk ac" title="${d.active.simple}"><span class="cd"></span>${skillIcon(d.id, 'active')}${d.active.name}</span><span class="sk sp" title="${d.special.name} · ${d.special.cooldown}s charge and full rage"><span class="rage"></span>${skillIcon(d.id, 'special')}<span class="sp-t">Rage</span></span></div>
-        <div class="chips"></div>
+        <div class="gbar" role="img" aria-label="Guard"><div></div></div>
+        <div class="skills-row">${(['passive', 'active', 'special'] as const).map(kind =>
+          `<span class="skill-slot ${kind}">${skillMeter(f, kind)}<span class="skill-name">${d[kind].name}</span></span>`).join('')}</div>
+        <div class="chips" hidden></div>
         <div class="hcards"></div>
       </div>`;
     if (playerLabel) {
       const title = el.querySelector<HTMLElement>('.title')!;
-      title.classList.add('player-label');
       title.textContent = playerLabel;
       title.title = playerLabel;
     }
+    this.meters = (['passive', 'active', 'special'] as const).map(kind => new SkillMeter(el.querySelector(`.skill-meter.${kind}`)!, f, kind));
     this.fill = el.querySelector('.fill')!;
     this.ghostEl = el.querySelector('.ghost')!;
     this.bar = el.querySelector('.bar')!;
@@ -84,10 +126,6 @@ class Banner {
     this.guard = el.querySelector('.gbar > div')!;
     this.chips = el.querySelector('.chips')!;
     this.cardsEl = el.querySelector('.hcards')!;
-    this.cd = el.querySelector('.sk.ac .cd')!;
-    this.sp = el.querySelector('.sk.sp')!;
-    this.rage = el.querySelector('.sk.sp .rage')!;
-    this.spT = el.querySelector('.sk.sp .sp-t')!;
     this.ghost = f.hp;
     this.lastHp = f.hp;
     el.classList.remove('low', 'down');
@@ -118,23 +156,7 @@ class Banner {
       : `${Math.ceil(f.hp)} / ${f.maxHp}`;
     this.guard.style.width = `${f.guard}%`;
     this.guard.style.background = f.guard > 50 ? '#8fd3ff' : f.guard > 25 ? '#ffd25a' : '#ff5a46';
-    this.cd.style.width = `${(f.activeCd / f.def.active.cooldown) * 100}%`;
-
-    // A special needs both a completed countdown and full rage.
-    const spState = f.special === 'ready' || (f.state === 'cast' && f.casting === 'special') ? 'ready' : 'locked';
-    this.rage.style.width = `${spState === 'ready' ? 100 : f.rage}%`;
-    if (spState !== this.lastSp) {
-      this.lastSp = spState;
-      this.sp.className = `sk sp ${spState === 'ready' ? 'ready' : ''}`;
-    }
-    const compact = this.el.classList.contains('royale-banner');
-    const charge = Math.ceil((f.specialCd - 1e-9) * 4) / 4;
-    const rage = Math.floor(f.rage);
-    const label = f.state === 'ko' ? '—'
-      : spState === 'ready' ? compact ? 'Special ready' : `${f.def.special.name}!`
-      : charge > 0 ? compact ? `SP ${charge}s` : `Special ${charge}s · ${rage}% rage`
-      : `Rage ${rage}%`;
-    if (this.spT.textContent !== label) this.spT.textContent = label;
+    for (const meter of this.meters) meter.update();
 
     // gacha cards held (newest last); the Cards panel (B) has the details
     if (f.cards.length !== this.lastCards) {
@@ -142,28 +164,20 @@ class Banner {
       this.cardsEl.innerHTML = f.cards.map((id) => CARD_BY_ID.get(id)).filter(Boolean).map((c) => `<span title="${c!.name}: ${c!.simple}">${cardIcon(c!)}</span>`).join('');
     }
 
-    const chips: string[] = [];
-    if (f.state === 'stun') chips.push(`<span class="chip stun">Stunned</span>`);
-    for (const s of f.statuses) {
-      const [cls, label] = CHIP[s.kind] ?? ['stun', s.kind];
-      const stacks = s.kind === 'poison' || s.kind === 'bleed' ? ` ×${s.stacks}` : s.kind === 'shield' ? ` ${Math.round(s.value)}` : '';
-      if (s.remaining > 60) {
-        chips.push(`<span class="chip ${cls}">${label}${stacks}</span>`);
-        continue;
-      }
-      chips.push(`<span class="chip ${cls}">${label}${stacks} ${s.remaining.toFixed(1)}s</span>`);
-    }
-    if (f.state === 'ko') chips.push(`<span class="chip stun">K.O.</span>`);
-    const html = chips.join('');
+    const { html } = statusBadges(f, 4);
     if (html !== this.lastChips) {
-      this.chips.innerHTML = html;
-      this.lastChips = html;
+      this.chips.innerHTML = this.lastChips = html;
+      this.chips.hidden = !html;
     }
   }
 }
 
 export class Hud {
   private banners: Banner[] = [];
+  private markers: FighterMarker[] = [];
+  private markerLayer = $('#fighter-markers');
+  private stageWidth = 0;
+  private stageHeight = 0;
   private royale = $('#royale-hud');
   private timer = $('#timer');
   private seedEl = $('#seed');
@@ -177,7 +191,20 @@ export class Hud {
   private announcement = 0;
   private announcementPriority = 0;
 
+  constructor() {
+    const stage = $('#stage');
+    this.stageWidth = stage.clientWidth;
+    this.stageHeight = stage.clientHeight;
+    new ResizeObserver(([entry]) => {
+      this.stageWidth = entry.contentRect.width;
+      this.stageHeight = entry.contentRect.height;
+    }).observe(stage);
+  }
+
   setup(sim: Sim, teamColors: string[], yours?: BattleSide, playerNames?: string[]) {
+    this.markers = sim.fighters.map(f => new FighterMarker(f, teamColors[f.team]));
+    this.markerLayer.replaceChildren(...this.markers.map(marker => marker.el));
+    this.markerLayer.hidden = true;
     this.royale.hidden = !sim.opts.royale;
     this.royale.replaceChildren();
     const label = (side: BattleSide) => {
@@ -188,7 +215,6 @@ export class Hud {
       this.banners = sim.fighters.map((f) => {
         const el = document.createElement('div');
         el.className = f.team === yours ? 'banner royale-banner local' : 'banner royale-banner';
-        el.style.setProperty('--team-color', teamColors[f.team]);
         this.royale.append(el);
         return new Banner(el, f, teamColors[f.team], label(f.team));
       });
@@ -237,15 +263,58 @@ export class Hud {
     this.eliminations.push({ item, remaining: 5 });
   }
 
-  /** the cast skill's chip on its ID card pops, so the HUD says who just used what */
+  trackFighters(
+    visible: boolean,
+    screen: { width: number; height: number },
+    anchor: (idx: number) => { x: number; y: number } | undefined,
+  ) {
+    this.markerLayer.hidden = !visible;
+    if (!visible) return;
+    const compact = this.stageWidth < 700 || this.markers.length > 2;
+    this.markerLayer.classList.toggle('compact', compact);
+    const sx = this.stageWidth / screen.width, sy = this.stageHeight / screen.height;
+    const separation = compact ? 47 : 64;
+    const minimum = separation / 2 + 4;
+    const clampX = (x: number) => Math.max(minimum, Math.min(this.stageWidth - minimum, x));
+    const placements = this.markers.flatMap(marker => {
+      const p = marker.f.state === 'ko' ? undefined : anchor(marker.f.idx);
+      marker.el.hidden = !p;
+      if (!p) return [];
+      const status = marker.update(compact ? 2 : 3);
+      return [{ marker, x: clampX(p.x * sx), y: p.y * sy - 5, height: (compact ? 25 : 29) + (status ? 16 : 0) }];
+    }).sort((a, b) => b.y - a.y);
+    const placed: typeof placements = [];
+    for (const placement of placements) {
+      const { marker, height } = placement;
+      let closest = { x: placement.x, y: placement.y, cost: Infinity };
+      for (const offset of [0, -separation * .65, separation * .65, -separation, separation]) {
+        const x = clampX(placement.x + offset);
+        let y = placement.y;
+        // Check the lowest occupied position first so lifting the marker can clear the full stack.
+        for (const prior of placed) {
+          if (Math.abs(prior.x - x) < separation && y - height < prior.y + 3 && y > prior.y - prior.height - 3) {
+            y = prior.y - prior.height - 3;
+          }
+        }
+        const cost = Math.abs(x - placement.x) * .85 + placement.y - y;
+        if (y >= height + 3 && cost < closest.cost) closest = { x, y, cost };
+      }
+      marker.el.hidden = !Number.isFinite(closest.cost);
+      if (marker.el.hidden) continue;
+      const { x, y } = closest;
+      marker.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
+      placed.push({ marker, x, y, height });
+      placed.sort((a, b) => b.y - a.y);
+    }
+  }
+
   skillFired(idx: number, kind: 'active' | 'special') {
-    const b = this.banners.find((x) => x.f.idx === idx);
-    const chip = b?.el.querySelector<HTMLElement>(kind === 'active' ? '.sk.ac' : '.sk.sp');
-    if (!b || !chip) return;
-    for (const el of [chip, b.el]) {
-      el.classList.remove('fired');
-      void el.offsetWidth;
-      el.classList.add('fired');
+    const selector = `.skill-meter.${kind}`;
+    const card = this.banners.find(b => b.f.idx === idx)?.el.querySelector(selector);
+    const overhead = this.markers[idx]?.el.querySelector(selector);
+    for (const meter of [card, overhead]) {
+      if (!meter) continue;
+      meter.animate([{ boxShadow: '0 0 0 2px #ffd166' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 360 });
     }
   }
 

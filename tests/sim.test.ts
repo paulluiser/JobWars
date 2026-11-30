@@ -157,20 +157,26 @@ describe('sim', () => {
   it('makes Bountiful Harvest a high-impact cast after its long charge', () => {
     const farmer = { ...byId('farmer')!, atk: 100, skillAtk: 100 };
     const target = { ...byId('chef')!, hp: 5000, def: 0 };
-    const sim = new Sim([[farmer], [target]], 42);
+    const sim = new Sim([[farmer], [target]], 42, { manual: [0, 1], arenaSize: 1000 });
     const [a, b] = sim.fighters;
     a.rage = RAGE.max;
     a.attackCd = b.attackCd = a.activeCd = b.activeCd = 99;
+    Object.assign(a, { x: 320, y: 490 });
+    Object.assign(b, { x: 550, y: 490 });
     const hits: number[] = [];
 
-    while (sim.t < 25) for (const e of sim.step()) {
-      if (e.type === 'hit' && e.a === 0 && e.skill) hits.push(e.dmg);
+    while (sim.t < 25) {
+      Object.assign(b, { x: 550, y: 490, vx: 0, vy: 0 });
+      for (const e of sim.step()) {
+        if (e.type === 'specialReady' && e.a === a.idx) sim.castSpecial(a);
+        if (e.type === 'hit' && e.a === a.idx && e.skill) hits.push(e.dmg);
+      }
     }
 
-    expect(hits).toHaveLength(6);
+    expect(hits).toHaveLength(5);
     for (const damage of hits) {
-      expect(damage).toBeGreaterThanOrEqual(90);
-      expect(damage).toBeLessThanOrEqual(100);
+      expect(damage).toBeGreaterThanOrEqual(94);
+      expect(damage).toBeLessThanOrEqual(104);
     }
   });
 

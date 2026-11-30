@@ -1,7 +1,7 @@
 import { MAX_DISPLAY_NAME_LENGTH, type RoomView } from '../net/roomWire';
-import { fighterProfileHtml, ROLE_COLORS } from './screens';
+import { fighterProfileHtml, manualGuide, ROLE_COLORS } from './screens';
 import type { SkillKind } from './skillArt';
-import { ROSTER } from '../data/roster';
+import { COMMON_ROSTER, ROSTER } from '../data/roster';
 import { PVP_MODES, type PvpMode } from '../net/pvp';
 import { RANKS, rankOf, type Profile } from '../modes/mmr';
 import { CHAPTERS, LEVELS, isOpen, totalStars, type Level, type Progress } from '../modes/story';
@@ -35,6 +35,7 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
   const surface = panel.firstElementChild?.classList[0];
   const rosterScroll = panel.querySelector<HTMLElement>('.roster-scroll')?.scrollTop ?? 0;
   const lobbyScroll = panel.querySelector<HTMLElement>('.royale-desk')?.scrollTop ?? 0;
+  const guideOpen = panel.querySelector<HTMLDetailsElement>('.control-guide')?.open;
   panel.innerHTML = html;
   panel.onclick = (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
@@ -44,6 +45,8 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
   if (surface !== panel.firstElementChild?.classList[0]) return;
   const roster = panel.querySelector<HTMLElement>('.roster-scroll');
   if (roster) roster.scrollTop = rosterScroll;
+  const guide = panel.querySelector<HTMLDetailsElement>('.control-guide');
+  if (guide && guideOpen) guide.open = true;
   const lobby = panel.querySelector<HTMLElement>('.royale-desk');
   if (lobby) lobby.scrollTop = lobbyScroll;
   if (previous) {
@@ -55,6 +58,8 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
 // ---------------- main menu ----------------
 
 export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress, go: (where: 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual') => void) {
+  const crew = COMMON_ROSTER;
+  const recruited = crew.filter((fighter) => story.unlocked.includes(fighter.id)).length;
   const cleared = LEVELS.filter((l) => (story.stars[l.id] ?? 0) > 0).length;
   const portrait = document.body.classList.contains('portrait');
   const poster = posterUrl(portrait);
@@ -75,20 +80,20 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
           <button class="m-card pvp" data-m="pvp" style="--i:0">
             <span class="m-strap"></span>${emblem('mode-pvp', '⚔️', 'm-icon')}
             <span class="m-name">Player vs Player</span>
-            <span class="m-desc">Classic or Gacha. Duel, Tag Team, or Battle Royale.</span>
+            <span class="m-desc">Manual or auto combat in Classic and Gacha.</span>
             <span class="m-meta">${rankBadge(profile.mmr)} · ${profile.wins}W ${profile.losses}L</span>
           </button>
           <button class="m-card story" data-m="story" style="--i:1">
             <span class="m-strap"></span>${emblem('mode-story', '📖', 'm-icon')}
             <span class="m-name">Story Mode</span>
-            <span class="m-desc">A career across Metro City: 24 levels, bosses, recruit all 30 jobs.</span>
-            <span class="m-meta">${cleared}/${LEVELS.length} cleared · ★ ${totalStars(story)}/${LEVELS.length * 3} · ${story.unlocked.length}/30 jobs</span>
+            <span class="m-desc">Fight through Metro City and recruit your crew.</span>
+            <span class="m-meta">${cleared}/${LEVELS.length} cleared · ★ ${totalStars(story)}/${LEVELS.length * 3} · ${recruited}/${crew.length} recruited</span>
           </button>
           <button class="m-card cpu" data-m="cpu" style="--i:2">
             <span class="m-strap"></span>${emblem('mode-cpu', '🤖', 'm-icon')}
             <span class="m-name">CPU Battle</span>
-            <span class="m-desc">Every job unlocked. 1v1, Tag Team and Tournaments, Classic or Gacha.</span>
-            <span class="m-meta">${emblem('trophy', '🏆', 'mini-emb')} All 30 jobs</span>
+            <span class="m-desc">1v1, Tag Team and Tournaments against the CPU.</span>
+            <span class="m-meta">${emblem('trophy', '🏆', 'mini-emb')} All ${ROSTER.length} fighters</span>
           </button>
         </div>
       </div>
@@ -135,7 +140,7 @@ export function renderSettings(panel: HTMLElement, settings: SettingsView, back:
         ${setting('juice', 'Combat effects', 'Screen shake, hit effects and slow motion.', toggles)}
         ${setting('cutscene', 'Cutscenes', 'Special move camera sequences.', [['full', 'Full'], ['short', 'Short'], ['off', 'Off']])}
         ${setting('layout', 'Layout', 'Auto follows the shape of your screen.', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']])}
-        ${setting('details', 'Card descriptions', 'Show simple summaries or exact effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
+        ${setting('details', 'Card and skill descriptions', 'Choose short summaries or exact effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
       </div>
     </section>`, back);
   panel.querySelector('h2')?.focus();
@@ -241,7 +246,9 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
               <div class="match-row" role="group" aria-label="Match format">${formatButtons}</div>
               <div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>
             </div>
-            <p class="match-description">${mode.manual ? mode.blurb : mode.royale ? `${mode.blurb} Unranked.` : mode.gacha ? `Draft a card every ${GACHA.surgeEvery} seconds.` : 'Fighters battle without cards.'}</p>
+            <p class="match-description">${mode.royale ? 'Invite 3–5 players. Last fighter standing wins.' : mode.tag ? 'Two players choose two fighters each.' : 'Two players choose one fighter each.'}
+              ${mode.manual ? 'Steer and attack with touch or keyboard controls. Unranked.' : mode.royale ? 'Fighters attack automatically. Unranked.' : 'Fighters attack automatically.'}
+              ${mode.gacha ? `Draft cards every ${GACHA.surgeEvery} seconds.` : ''}</p>
           </section>
         </div>
         <section class="match-actions" aria-labelledby="lobby-title">
@@ -306,6 +313,7 @@ export interface HeroPreview {
   fighter?: FighterDef;
   detailed: boolean;
   skill: SkillKind;
+  series?: 'all' | 'standard' | 'premium';
 }
 
 function previewHtml(state: HeroPreview) {
@@ -326,14 +334,42 @@ function bindHeroPreview(panel: HTMLElement, state: HeroPreview) {
   };
 }
 
+function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: HeroPreview) {
+  const series = preview.series ?? 'all';
+  const groups: [NonNullable<HeroPreview['series']>, string][] = [['all', 'All'], ['standard', 'Standard'], ['premium', 'Premium']];
+  return `<section class="roster-pane" aria-label="Fighter roster">
+    <div class="roster-series" role="group" aria-label="Filter roster">${groups.map(([key, label]) =>
+      `<button type="button" data-series="${key}" aria-pressed="${series === key}">${label}</button>`).join('')}</div>
+    <div class="grid mini-grid roster-scroll" aria-label="Fighters">${ROSTER.map((fighter) => crewButton(
+      fighter, selected.includes(fighter), locked, series !== 'all' && !!fighter.premium !== (series === 'premium'),
+    )).join('')}</div>
+  </section>`;
+}
+
+function bindRosterSeries(panel: HTMLElement, preview: HeroPreview) {
+  const group = panel.querySelector('.roster-series');
+  const roster = panel.querySelector<HTMLElement>('.roster-scroll');
+  group?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-series]');
+    if (!roster || !button) return;
+    const series = button.dataset.series as NonNullable<HeroPreview['series']>;
+    preview.series = series;
+    for (const filter of group.querySelectorAll('button[data-series]')) filter.setAttribute('aria-pressed', String(filter === button));
+    for (const entry of roster.querySelectorAll<HTMLButtonElement>('[data-roster-series]')) {
+      entry.hidden = series !== 'all' && entry.dataset.rosterSeries !== series;
+    }
+    roster.scrollTop = 0;
+  });
+}
+
 export function renderHeroLibrary(panel: HTMLElement, detailed: boolean, back: () => void) {
   const preview: HeroPreview = { fighter: ROSTER[0], skill: 'passive', detailed };
   const draw = () => {
     show(panel, `
       <section class="hero-index desk-screen">
-        <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>All heroes</h2></header>
+        <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>All heroes</h2><span class="roster-total">${ROSTER.length} fighters</span></header>
         <div class="desk-sheet hero-picker">
-          <div class="grid mini-grid roster-scroll" aria-label="Heroes">${ROSTER.map((d) => crewButton(d, d === preview.fighter)).join('')}</div>
+          ${rosterPane(preview.fighter ? [preview.fighter] : [], false, preview)}
           ${previewHtml(preview)}
         </div>
       </section>`, (button) => {
@@ -342,6 +378,7 @@ export function renderHeroLibrary(panel: HTMLElement, detailed: boolean, back: (
       draw();
     });
     bindHeroPreview(panel, preview);
+    bindRosterSeries(panel, preview);
   };
   draw();
 }
@@ -351,11 +388,11 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
   const joined = occupied.filter(Boolean).length;
   const ready = occupied.filter((taken, i) => taken && view.present[i] && view.ready[i]).length;
   const locked = view.ready[view.team];
-  const roster = ROSTER.map((d) => crewButton(d, pick === d, !!locked)).join('');
+  const mode = PVP_MODES[view.mode];
   show(panel, `
     <section class="royale-lobby desk-screen">
       <header class="desk-head">
-        <button class="back" data-m="leave">Leave</button><h2>${PVP_MODES[view.mode].name}</h2>
+        <button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}
       </header>
       <div class="desk-sheet royale-desk" role="region" aria-label="Battle Royale lobby" tabindex="0">
         <section class="royale-seats">
@@ -365,7 +402,7 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
             <span>${!taken ? 'Open' : !view.present[i] ? 'Reconnecting' : view.ready[i] ? 'Ready' : 'Choosing'}</span></li>`).join('')}</ol>
         </section>
         <div class="royale-picks hero-picker">
-          <div class="grid mini-grid roster-scroll" aria-label="Choose a fighter">${roster}</div>
+          ${rosterPane(pick ? [pick] : [], !!locked, preview)}
           ${previewHtml(preview)}
         </div>
       </div>
@@ -378,6 +415,7 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
       </footer>
     </section>`, (button) => act(button.dataset.m!, button.dataset.v));
   bindHeroPreview(panel, preview);
+  bindRosterSeries(panel, preview);
 }
 
 function lockControls(locked: boolean, unavailable: boolean) {
@@ -390,27 +428,30 @@ export function renderPvpPick(panel: HTMLElement, opts: {
   need: number; picks: FighterDef[]; oppReady: boolean; ready: boolean; mode: PvpMode;
   myName: string; oppName: string; preview: HeroPreview;
 }, act: (action: string, id?: string) => void) {
-  const grid = ROSTER.map((d) => crewButton(d, opts.picks.includes(d), opts.ready)).join('');
+  const mode = PVP_MODES[opts.mode];
   const slots = Array.from({ length: opts.need }, (_, i) => opts.picks[i]
     ? fighterSlot(opts.picks[i]) : `<span class="pslot empty">Open slot</span>`).join('');
   show(panel, `
     <section class="pvp-pick desk-screen">
-      <header class="desk-head"><button class="back" data-m="leave">Leave</button><h2>${PVP_MODES[opts.mode].name}</h2></header>
+      <header class="desk-head"><button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}</header>
       <div class="pick-status"><b>${esc(opts.myName)} (you)</b><div class="pp-slots">${slots}</div>
         <span role="status">${opts.oppReady ? `${esc(opts.oppName)} is ready`
           : opts.ready ? `<i class="spin" aria-hidden="true"></i> Waiting for ${esc(opts.oppName)} to lock in…`
           : `${esc(opts.oppName)} is choosing…`}</span></div>
-      <div class="desk-sheet hero-picker"><div class="grid mini-grid roster-scroll" aria-label="Choose a fighter">${grid}</div>${previewHtml(opts.preview)}</div>
+      <div class="desk-sheet hero-picker">${rosterPane(opts.picks, opts.ready, opts.preview)}${previewHtml(opts.preview)}</div>
       <footer class="brief-footer"><span>Choose ${opts.need === 2 ? 'two fighters' : 'one fighter'}</span>
         <div class="royale-actions">${lockControls(opts.ready, opts.picks.length !== opts.need)}</div></footer>
     </section>`, (button) => act(button.dataset.m!, button.dataset.v));
   bindHeroPreview(panel, opts.preview);
+  bindRosterSeries(panel, opts.preview);
 }
 
 // ---------------- Story ----------------
 
-function crewButton(d: FighterDef, picked: boolean, locked = false) {
-  return `<button class="badge mini ${picked ? 'focus' : ''}" data-m="pick" data-v="${d.id}" aria-pressed="${picked}" ${locked ? 'disabled' : ''}>
+function crewButton(d: FighterDef, picked: boolean, locked = false, hidden = false) {
+  return `<button class="badge mini${picked ? ' focus' : ''}${d.premium ? ' premium-fighter' : ''}" data-m="pick" data-v="${d.id}"
+    data-roster-series="${d.premium ? 'premium' : 'standard'}" aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}"
+    aria-pressed="${picked}" ${locked ? 'disabled' : ''} ${hidden ? 'hidden' : ''}>
     <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span><span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)} · ${esc(d.role)}</span></button>`;
 }
 
@@ -438,7 +479,9 @@ export function renderStoryMap(panel: HTMLElement, p: Progress, chapter: number,
       ${open ? `<span class="lv-foot">${stars(st)}${l.unlocks.length ? `<span class="lv-unlock">${st ? 'Recruited' : 'Recruit'} ${l.unlocks.map((id) => esc(byId(id).displayName)).join(', ')}</span>` : ''}</span>` : ''}
     </button>`;
   }).join('');
-  const roster = ROSTER.filter((d) => p.unlocked.includes(d.id)).map((d) => `<span class="rs" title="${esc(d.displayName)} · ${esc(d.name)}">${face(d, 'icon')}</span>`).join('');
+  const crew = COMMON_ROSTER;
+  const recruited = crew.filter((d) => p.unlocked.includes(d.id));
+  const roster = recruited.map((d) => `<span class="rs" title="${esc(d.displayName)} · ${esc(d.name)}">${face(d, 'icon')}</span>`).join('');
   show(panel, `
     <section class="story desk-screen">
       <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>Story Mode</h2><span class="story-total">★ ${totalStars(p)}/${LEVELS.length * 3}</span></header>
@@ -451,7 +494,7 @@ export function renderStoryMap(panel: HTMLElement, p: Progress, chapter: number,
           </div>
           <div class="level-list" aria-label="Chapter levels">${levels}</div>
         </div>
-        <div class="crew-strip"><b>Your crew <span>${p.unlocked.length}/${ROSTER.length}</span></b><div>${roster}</div></div>
+        <div class="crew-strip"><b>Your crew <span>${recruited.length}/${crew.length}</span></b><div>${roster}</div></div>
       </div>
     </section>`, (t) => act(t.dataset.m!, t.dataset.v));
 }
@@ -463,7 +506,7 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
     return `<div class="dl ${ln.who === 'you' ? 'me' : ''}" style="--d:${i * 0.15}s"><span class="dl-face">${face(d, 'icon')}</span><div><b>${ln.who === 'you' ? 'You' : esc(d.displayName)}</b><p>${esc(ln.text)}</p></div></div>`;
   }).join('');
   const need = l.yours;
-  const grid = ROSTER.filter((d) => p.unlocked.includes(d.id)).map((d) => crewButton(d, picks.includes(d))).join('');
+  const grid = COMMON_ROSTER.filter((d) => p.unlocked.includes(d.id)).map((d) => crewButton(d, picks.includes(d))).join('');
   const slots = Array.from({ length: need }, (_, i) => (picks[i] ? fighterSlot(picks[i]) : `<span class="pslot empty">Open slot</span>`)).join('');
   const gifts = [...(l.opts?.myCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
   const theirs = [...(l.opts?.enemyCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
@@ -476,9 +519,9 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
           <h3 id="brief-title">Match briefing</h3>
           <p class="brief-twist">${esc(l.twist)}</p>
           <div class="lv-rules">
-            <span>${l.rule === 'survive' ? 'Survive until the bell' : l.rule === 'timeAttack' ? `Win by K.O. within ${l.opts?.timeLimit ?? 0} s` : 'Knock them out'}</span>
+            <span>${l.rule === 'survive' ? 'Survive until the bell' : l.rule === 'timeAttack' ? `Win by K.O. within ${l.opts?.timeLimit ?? 0}s` : 'Win by K.O. or lead on HP at the bell'}</span>
             ${l.classic ? '' : `<span>Draft a card every ${l.opts?.surgeEvery ?? GACHA.surgeEvery} s</span>`}
-            <span>★★ finish with 40%+ HP · ★★★ ${l.rule === 'survive' ? 'with 60%+ HP' : `win in under ${l.par} s`}</span>
+            <span>Win for 1 star. Earn one extra for 40%+ HP and one for ${l.rule === 'survive' ? '60%+ HP' : `winning within ${l.par}s`}.</span>
           </div>
           ${gifts.length || theirs.length ? `<div class="lv-cards">${gifts.length ? `<div><span>You start with</span>${gifts.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}${theirs.length ? `<div><span>They start with</span>${theirs.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}</div>` : ''}
           <div class="dialogue">${lines}</div>

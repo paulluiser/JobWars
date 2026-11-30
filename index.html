@@ -14,6 +14,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&family=Special+Elite&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/ui/styles.css" />
     <link rel="stylesheet" href="/src/ui/roster.css" />
+    <link rel="stylesheet" href="/src/ui/combatOutcomes.css" />
+    <link rel="stylesheet" href="/src/ui/battleHud.css" />
   </head>
   <body>
     <!-- boot loader: inline so it paints before any script or stylesheet arrives -->
@@ -39,6 +41,7 @@
       </div>
     </div>
     <div id="stage">
+      <div id="fighter-markers" hidden aria-hidden="true"></div>
       <div id="hud">
         <div class="banner" id="b0"></div>
         <div class="clock"><div id="timer">99</div><div id="next-draft" hidden></div><span id="draft-alert" role="status"></span><div id="seed"></div></div>

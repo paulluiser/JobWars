@@ -7,6 +7,7 @@ const arg = (name: string, def: string) => {
   return i > 0 ? process.argv[i + 1] : def;
 };
 const { JOBS } = await import('./jobs');
+const { PREMIUM_FIGHTERS } = await import('../../src/data/premium');
 const { ingest } = await import('./ingest');
 const raw = arg('raw', 'art/raw');
 // 1. inbox (any file names, sprite sheets) → art/raw
@@ -16,7 +17,7 @@ for (const inbox of ['art/inbox', ...(process.argv.includes('--inbox') ? [arg('i
   for (const w of ing.warnings) console.log(`⚠ ${w}`);
 }
 // 2. art/raw → public/art
-const report = await processArt({ raw, out: arg('out', 'public/art'), rigPath: arg('rig', 'art/rig.json'), knownIds: JOBS.map((d) => d.id) });
+const report = await processArt({ raw, out: arg('out', 'public/art'), rigPath: arg('rig', 'art/rig.json'), knownIds: [...JOBS, ...PREMIUM_FIGHTERS].map((d) => d.id) });
 for (const f of report.files) {
   const bg = f.bgRemoved ? `  (removed ${(f.bgRemoved * 100).toFixed(0)}% background)` : '';
   console.log(`✓ ${f.out}  ${f.size[0]}×${f.size[1]}${bg}`);

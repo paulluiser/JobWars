@@ -4,9 +4,8 @@
 
 Browser auto-battler where real-world jobs fight as chibi RPG heroes. Design: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 
-Current state: **M4 + full art**: all 30 jobs playable with real art (sprites, cutscene portraits, icons), seven painted
-arenas and a painted props sheet (summons, thrown objects, special-move props, items, effects). Auto-balanced to
-43–56% overall win rates. Character select with role filter, attribute bars and Simple/Detailed skill text.
+Play 50 fighters, including 20 premium roster entries with original articulated sprites, portraits, and skill icons.
+Premium fighters are available in practice and PvP. Story progression covers the 30 standard jobs.
 
 ## Run
 
@@ -152,9 +151,9 @@ The game opens on a main menu with three modes:
 
 Pick 1 of 3 cards before the fight and **every 15 s** of combat. All offers in a round share one
 rarity across both teams and both rerolls. You get two rerolls each round and 12 seconds to pick
-during combat. Odds shift toward rare and epic picks as the match goes on. **82 cards**
+during combat. Odds shift toward rare and epic picks as the match goes on. **132 cards**
 (`src/data/cards.ts`): 45 general (15 common, 15 rare, 15 epic), 7 class cards (one per role) and 30 job
-cards, offered only to a team with that class or job. Gacha matches average about two minutes of combat (×4.5 HP, 2:30 limit).
+cards, plus 50 new general and format-specific cards. Draft pools and stacking limits account for Duel, Tag Team, Battle Royale, and manual combat. Gacha matches average about two minutes of combat (×4.5 HP, 2:30 limit).
 From 1:40, **overtime** ramps up damage and cuts healing. The **Cards** button (B)
 shows both sides' cards; each HUD ID card shows its card strip. Gacha has its own job-balance layer
 (`src/data/gachaBalance.ts`).

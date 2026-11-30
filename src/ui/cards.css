@@ -1,0 +1,43 @@
+body.manual-battle.drafting #stage:has(#draft.show) {
+  touch-action: pan-y;
+}
+
+#draft .dr-box {
+  box-sizing: border-box;
+  max-height: 96%;
+  overflow: auto;
+  padding: .4rem;
+}
+
+#draft .dr-card {
+  min-width: 0;
+}
+
+#draft .cf-rarity {
+  flex-wrap: wrap;
+}
+
+#draft .dr-timer {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+#draft .dr-timer.closing {
+  color: #fff3e2;
+  background: #9a3223;
+}
+
+.expanded-card .cf-icon {
+  border-color: var(--card-theme);
+  background: radial-gradient(#fff8dd, color-mix(in srgb, var(--card-theme) 28%, #fff8dd));
+}
+
+.expanded-card .card-theme {
+  background: var(--card-theme);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #draft.show, #draft .dr-card, #draft .cf-icon {
+    animation: none;
+  }
+}

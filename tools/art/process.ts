@@ -2,6 +2,8 @@
 //   npm run art                      process art/raw into public/art
 //   npm run art -- --raw X --out Y   custom folders (used by tests)
 import sharp, { type Sharp } from 'sharp';
+import { ATTACK_SHEET_LAYOUT, skillSheetLayout, SKILL_SHEETS, SKILL_TIPS, type SkillSheet } from '../../src/render/skillSheet';
+import { MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionSheet } from '../../src/render/motionPose';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -17,6 +19,10 @@ export interface Rig {
   weaponPose?: 'swing' | 'aim' | 'carry';
   /** where the shoulder is on the arm + tool image, as fractions (default: bottom centre) */
   pivot?: { x: number; y: number };
+  offhandShoulder?: { x: number; y: number };
+  offhandLength?: number;
+  offhandAngle?: number;
+  offhandPivot?: { x: number; y: number };
 }
 
 export const DEFAULT_RIG: Rig = { height: 132, shoulder: { x: 10, y: -58 }, weaponLength: 100, weaponAngle: 0 };
@@ -27,6 +33,7 @@ export interface Img { data: Buffer; width: number; height: number }
 const TARGET = {
   body: { height: 512 },
   weapon: { height: 768 },
+  offhand: { height: 768 },
   bust: { height: 1200 },
   icon: { size: 256 },
   arena: { size: 1024 },
@@ -138,6 +145,10 @@ const toSharp = (img: Img) => sharp(img.data, { raw: { width: img.width, height:
 // WebP keeps the alpha edge crisp at a fraction of PNG's size (busts went from ~400 KB to ~60 KB)
 const pngOut = (s: Sharp) => s.webp({ quality: 86, alphaQuality: 90, effort: 6, smartSubsample: true });
 const EXT = 'webp';
+const COMBAT_CELLS = [
+  'passive-icon', 'active-icon', 'special-icon',
+  'attack', 'charge', 'impact', 'active', 'special', 'aftermath',
+] as const;
 
 export interface ProcessReport {
   files: { src: string; out: string; bgRemoved: number; size: [number, number]; warnings: string[] }[];
@@ -147,7 +158,7 @@ export interface ProcessReport {
 interface Manifest {
   version: 1;
   stamp: number;
-  characters: Record<string, { body?: string; weapon?: string; bust?: string; icon?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: typeof DEFAULT_FLOOR }>;
   props: Record<string, string>;
   cards?: Record<string, string>;
@@ -174,9 +185,13 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
   const rigs: Record<string, Partial<Rig>> = opts.rigPath && existsSync(opts.rigPath) ? JSON.parse(readFileSync(opts.rigPath, 'utf8')) : {};
   const manifest: Manifest = { version: 1, stamp: Date.now(), characters: {}, arenas: {}, props: {} };
   mkdirSync(opts.out, { recursive: true });
-  // the output folder is fully owned by this script: drop art for ids that are no longer in raw
+  // Drop stale atlas output. The skills folder and fallback catalog have separate sources.
   const rawIds = existsSync(opts.raw) ? new Set(readdirSync(opts.raw, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) : new Set<string>();
-  for (const d of readdirSync(opts.out, { withFileTypes: true })) if (d.isDirectory() && !rawIds.has(d.name)) rmSync(join(opts.out, d.name), { recursive: true });
+  for (const d of readdirSync(opts.out, { withFileTypes: true })) {
+    if (d.name === 'skills') continue;
+    if (d.name === 'premium' && existsSync(join(opts.out, d.name, 'manifest.json'))) continue;
+    if (d.isDirectory() && !rawIds.has(d.name)) rmSync(join(opts.out, d.name), { recursive: true });
+  }
   if (!existsSync(opts.raw)) {
     report.warnings.push(`no raw folder at ${opts.raw}`);
     writeFileSync(join(opts.out, 'manifest.json'), JSON.stringify(manifest, null, 2));
@@ -270,17 +285,17 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
     }
     const entry: Manifest['characters'][string] = { rig };
 
-    for (const part of ['body', 'weapon', 'bust'] as const) {
+    for (const part of ['body', 'weapon', 'offhand', 'bust'] as const) {
       if (!has(part)) continue;
       const warnings: string[] = [];
       // busts are meant to be cut off at the bottom; body/weapon end exactly at the feet/shoulder
       const { img, box, bgRemoved } = await clean(join(dir, `${part}.png`), warnings, part !== 'body' ? true : false);
-      if (part === 'weapon' && box.w > box.h * 0.8) warnings.push('weapon is wider than it is tall: it should be drawn vertical (shoulder at the bottom, tool pointing up)');
+      if ((part === 'weapon' || part === 'offhand') && box.w > box.h * 0.8) warnings.push('weapon is wider than it is tall: it should be drawn vertical (shoulder at the bottom, tool pointing up)');
       if (part === 'body' && box.h < box.w * 0.9) warnings.push('body is wider than it is tall: is the front arm/tool still in the picture?');
       const pad = Math.round(Math.max(box.w, box.h) * 0.02);
       // sharp always runs extend after resize, so pad first into a buffer, then resize
       const padded = await toSharp(img).extract({ left: box.x, top: box.y, width: box.w, height: box.h })
-        .extend({ top: pad, bottom: part === 'body' || part === 'weapon' ? 0 : pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .extend({ top: pad, bottom: part === 'bust' ? pad : 0, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } })
         .png().toBuffer();
       const H = TARGET[part].height;
       const outPath = join(outDir, `${part}.${EXT}`);
@@ -307,6 +322,138 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
         .resize(TARGET.icon.size, TARGET.icon.size)).toFile(iconOut);
       entry.icon = `${id}/icon.${EXT}`;
       report.files.push({ src: '(cropped from bust)', out: iconOut, bgRemoved: 0, size: [TARGET.icon.size, TARGET.icon.size], warnings: [] });
+    }
+
+    if (has('combat')) {
+      const { sliceGrid } = await import('./props');
+      entry.combat = await sliceGrid(join(dir, 'combat.png'), outDir, COMBAT_CELLS, 3, 3, id, 256, {
+        defringe: (cell) => cell < 3 ? 'icon' : 'glow',
+      });
+      const count = Object.keys(entry.combat).length;
+      if (count !== COMBAT_CELLS.length) report.warnings.push(`${id}: found ${count} of ${COMBAT_CELLS.length} combat art cells`);
+    }
+
+    if (has('motion')) {
+      const { sliceGrid } = await import('./props');
+      const poses = MOTION_POSES.map((pose) => `pose-${pose}`);
+      const effects = COMBAT_CELLS.slice(0, -1);
+      const cell = 256;
+      const exported = await sliceGrid(join(dir, 'motion.png'), outDir, [...poses, ...effects], MOTION_COLUMNS, 4, id, cell, {
+        footedCount: poses.length, clampFrom: poses.length + 3, defringe: (i) => i < poses.length + 3 ? 'icon' : 'glow',
+      });
+      if (poses.every((pose) => exported[pose])) {
+        const poseInputs = poses.map((pose, index) => ({
+          input: join(opts.out, exported[pose]),
+          left: index % MOTION_COLUMNS * cell,
+          top: Math.floor(index / MOTION_COLUMNS) * cell,
+        }));
+        const motionFile = join(outDir, 'motion.webp');
+        await pngOut(sharp({ create: {
+          width: MOTION_COLUMNS * cell, height: poses.length / MOTION_COLUMNS * cell,
+          channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 },
+        } }).composite(poseInputs)).toFile(motionFile);
+        entry.motion = { src: `${id}/motion.webp`, cell };
+        if (!entry.icon) {
+          // The top of the idle pose gives the roster a portrait with the same identity.
+          const idle = await load(poseInputs[0].input);
+          const box = bbox(idle, 128);
+          if (box) {
+            const headHeight = Math.max(1, Math.round(box.h * .47));
+            const head = bbox({ data: idle.data.subarray(0, (box.y + headHeight) * idle.width * 4), width: idle.width, height: box.y + headHeight }, 128) ?? box;
+            await pngOut(toSharp(idle).extract({ left: head.x, top: head.y, width: head.w, height: headHeight })
+              .resize(TARGET.icon.size, TARGET.icon.size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })).toFile(iconOut);
+            entry.icon = `${id}/icon.webp`;
+          }
+        }
+        if (!entry.bust) {
+          const special = await load(poseInputs[poseInputs.length - 1].input);
+          const box = bbox(special, 128);
+          if (box) {
+            await pngOut(toSharp(special).extract({
+              left: box.x, top: box.y, width: box.w, height: Math.max(1, Math.round(box.h * .72)),
+            })).toFile(join(outDir, 'bust.webp'));
+            entry.bust = `${id}/bust.webp`;
+          }
+        }
+      } else {
+        report.warnings.push(`${id}: missing motion poses ${poses.filter((pose) => !exported[pose]).join(', ')}`);
+      }
+      for (const pose of poses) if (exported[pose]) rmSync(join(opts.out, exported[pose]));
+      entry.combat = { ...entry.combat };
+      for (const icon of effects.slice(0, 3)) if (exported[icon]) entry.combat[icon] = exported[icon];
+      const missing = effects.filter((effect) => !exported[effect]);
+      if (missing.length) report.warnings.push(`${id}: missing motion atlas effects ${missing.join(', ')}`);
+      const frames: CombatSheet['frames'] = {};
+      const sprites: { input: string; left: number; top: number }[] = [];
+      let right = 0, bottom = 0;
+      const stride = cell + 4;
+      for (const [index, part] of effects.slice(3).entries()) {
+        if (!exported[part]) continue;
+        const input = join(opts.out, exported[part]);
+        const { width, height } = await sharp(input).metadata();
+        const left = index % 3 * stride + 2, top = Math.floor(index / 3) * stride + 2;
+        frames[part] = [left, top, width, height];
+        sprites.push({ input, left, top });
+        right = Math.max(right, left + width + 2);
+        bottom = Math.max(bottom, top + height + 2);
+      }
+      if (sprites.length) {
+        const src = `${id}/combat.webp`;
+        await pngOut(sharp({ create: {
+          width: right, height: bottom, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 },
+        } }).composite(sprites)).toFile(join(opts.out, src));
+        entry.combatSheet = { src, frames };
+        for (const sprite of sprites) rmSync(sprite.input);
+      }
+    }
+
+    for (const kind of ['skill', 'attack'] as const) {
+      if (!has(kind)) continue;
+      const skill = kind === 'skill' ? skillSheetLayout(id) : ATTACK_SHEET_LAYOUT;
+      const { sliceGrid } = await import('./props');
+      const sheet = await sliceGrid(join(dir, `${kind}.png`), outDir, skill.cells.map((name) => `${kind}-${name}`), 3, 2, id, 256, {
+        footedCount: skill.poses, clampFrom: skill.poses, defringe: (i) => i < skill.poses ? 'icon' : 'glow',
+      });
+      const entrySheet: SkillSheet = { poses: {}, effects: {}, tips: kind === 'skill' ? SKILL_TIPS[id] : undefined };
+      entry[kind] = entrySheet;
+      for (const [index, name] of skill.cells.entries()) {
+        const path = sheet[`${kind}-${name}`];
+        if (!path) report.warnings.push(`${id}: missing skill art ${name}`);
+        else (index < skill.poses ? entrySheet.poses : entrySheet.effects)[name] = path;
+      }
+      if ((kind === 'attack' || !(id in SKILL_SHEETS)) && Object.keys(sheet).length === skill.cells.length) {
+        const frames: NonNullable<SkillSheet['atlas']>['frames'] = {};
+        const sprites = [];
+        const stride = 260;
+        for (const [i, name] of skill.cells.entries()) {
+          const input = join(opts.out, sheet[`${kind}-${name}`]);
+          const { width, height } = await sharp(input).metadata();
+          const left = i % 3 * stride + 2, top = Math.floor(i / 3) * stride + 2;
+          frames[name] = [left, top, width, height];
+          sprites.push({ input, left, top });
+        }
+        const src = `${id}/${kind}.webp`;
+        await pngOut(sharp({ create: {
+          width: stride * 3, height: stride * 2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 },
+        } }).composite(sprites)).toFile(join(opts.out, src));
+        entry[kind] = { poses: {}, effects: {}, atlas: { src, frames } };
+        report.files.push({ src: join(dir, `${kind}.png`), out: src, bgRemoved: 0, size: [stride * 3, stride * 2], warnings: [] });
+        for (const sprite of sprites) rmSync(sprite.input);
+      }
+    }
+
+    if (has('ko')) {
+      const src = join(dir, 'ko.png');
+      const warnings: string[] = [];
+      const { img, box, bgRemoved } = await clean(src, warnings, true);
+      const out = join(outDir, `ko.${EXT}`);
+      if (box.w < box.h) warnings.push('knockout pose is taller than it is wide; check its floor alignment');
+      const { data, info } = await pngOut(toSharp(img)
+        .extract({ left: box.x, top: box.y, width: box.w, height: box.h })
+        .resize(256, 180, { fit: 'inside' })).toBuffer({ resolveWithObject: true });
+      writeFileSync(out, data);
+      entry.knockout = `${id}/ko.${EXT}`;
+      report.files.push({ src, out, bgRemoved, size: [info.width, info.height], warnings });
     }
 
     if (!entry.body !== !entry.weapon) report.warnings.push(`${id}: needs BOTH body.png and weapon.png to replace the placeholder puppet`);

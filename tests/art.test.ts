@@ -49,6 +49,86 @@ describe('art pipeline', () => {
     expect(report.files.find((f) => f.out.endsWith('weapon.webp'))!.bgRemoved).toBeGreaterThan(0.3);
   }, 30000);
 
+  it('splits an optional character combat sheet into icons and transparent effect sprites', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'jobwars-combat-'));
+    const raw = join(root, 'raw');
+    const out = join(root, 'out');
+    const fighter = join(raw, 'blacksmith');
+    mkdirSync(fighter, { recursive: true });
+    const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+    const mark = await sharp({ create: { width: 32, height: 19, channels: 4, background: '#cc4744' } }).png().toBuffer();
+    await sharp({ create: { width: 180, height: 180, channels: 4, background: transparent } })
+      .composite(Array.from({ length: 9 }, (_, i) => ({ input: mark, left: (i % 3) * 60 + 10, top: Math.floor(i / 3) * 60 + 14 })))
+      .png().toFile(join(fighter, 'combat.png'));
+
+    const report = await processArt({ raw, out });
+    const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    expect(report.warnings).toEqual([]);
+    expect(Object.keys(characters.blacksmith.combat)).toHaveLength(9);
+    for (const part of ['passive-icon', 'active-icon', 'special-icon', 'attack', 'charge', 'impact', 'active', 'special', 'aftermath']) {
+      expect(existsSync(join(out, characters.blacksmith.combat[part]))).toBe(true);
+    }
+  });
+
+  it('packs full-body poses and exports their peripheral art from a premium atlas', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'jobwars-motion-'));
+    const raw = join(root, 'raw');
+    const out = join(root, 'out');
+    const fighter = join(raw, 'blacksmith');
+    mkdirSync(fighter, { recursive: true });
+    const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+    const mark = await sharp({ create: { width: 25, height: 37, channels: 4, background: '#cc4744' } }).png().toBuffer();
+    await sharp({ create: { width: 240, height: 240, channels: 4, background: transparent } })
+      .composite(Array.from({ length: 16 }, (_, i) => ({ input: mark, left: (i % 4) * 60 + 16, top: Math.floor(i / 4) * 60 + 8 })))
+      .png().toFile(join(fighter, 'motion.png'));
+
+    const report = await processArt({ raw, out });
+    const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    const { motion, combat, combatSheet, icon, bust } = characters.blacksmith;
+    expect(report.warnings).toEqual([]);
+    expect(motion).toEqual({ src: 'blacksmith/motion.webp', cell: 256 });
+    const sheet = await sharp(join(out, motion.src)).metadata();
+    expect([sheet.width, sheet.height]).toEqual([1024, 512]);
+    expect(Object.keys(combat)).toHaveLength(3);
+    expect(combatSheet.src).toBe('blacksmith/combat.webp');
+    expect(Object.keys(combatSheet.frames)).toEqual(['attack', 'charge', 'impact', 'active', 'special']);
+    const texture = await sharp(join(out, combatSheet.src)).metadata();
+    for (const [x, y, w, h] of Object.values(combatSheet.frames) as number[][]) {
+      expect(w).toBeGreaterThan(0);
+      expect(h).toBeGreaterThan(0);
+      expect(x + w).toBeLessThan(texture.width!);
+      expect(y + h).toBeLessThan(texture.height!);
+    }
+    expect(existsSync(join(out, 'blacksmith', 'attack.webp'))).toBe(false);
+    expect(existsSync(join(out, combat['special-icon']))).toBe(true);
+    expect(existsSync(join(out, icon))).toBe(true);
+    expect(existsSync(join(out, bust))).toBe(true);
+    expect(existsSync(join(out, 'blacksmith', 'pose-idle.webp'))).toBe(false);
+  });
+
+  it('registers the hose pose and jet separately and exports the nozzle anchor', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'jobwars-skill-sheet-'));
+    const raw = join(root, 'raw');
+    const fighter = join(raw, 'firefighter');
+    const out = join(root, 'out');
+    mkdirSync(fighter, { recursive: true });
+    const tile = await sharp({ create: { width: 21, height: 30, channels: 4, background: '#bd5738' } }).png().toBuffer();
+    await sharp({ create: {
+      width: 180, height: 120, channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    } }).composite(Array.from({ length: 6 }, (_, i) => ({
+      input: tile, left: i % 3 * 60 + 15, top: Math.floor(i / 3) * 60 + 10,
+    }))).png().toFile(join(fighter, 'skill.png'));
+    const report = await processArt({ raw, out });
+    const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    const { poses, effects, tips } = characters.firefighter.skill;
+    expect(report.warnings).toEqual([]);
+    expect(Object.keys(poses)).toEqual(['hose-start', 'hose-hold', 'hose-recoil', 'hose-finish']);
+    expect(Object.keys(effects)).toEqual(['hose-jet', 'hose-splash']);
+    expect(tips['hose-hold']).toEqual([68, -77]);
+    expect(await alphaAt(join(out, poses['hose-hold']), .5, .997)).toBeGreaterThan(200);
+  });
+
   it('imports named arenas without replacing the original arena', async () => {
     const root = mkdtempSync(join(tmpdir(), 'jobwars-arenas-'));
     const inbox = join(root, 'inbox');
@@ -107,4 +187,24 @@ describe('art pipeline', () => {
     const m = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
     expect(m.characters.chef.rig.weaponLength).toBeGreaterThan(40);
   }, 60000);
+});
+
+it('imports transparent knockout art separately from a fighter’s standing poses', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'jobwars-ko-sprite-'));
+  const raw = join(root, 'raw');
+  const out = join(root, 'out');
+  const dir = join(raw, 'chef');
+  mkdirSync(dir, { recursive: true });
+  const sprite = await sharp({ create: { width: 76, height: 32, channels: 4, background: '#aa7755' } }).png().toBuffer();
+  const head = await sharp({ create: { width: 22, height: 17, channels: 4, background: '#aa7755' } }).png().toBuffer();
+  await sharp({ create: { width: 92, height: 60, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: sprite, left: 8, top: 19 }, { input: head, left: 12, top: 9 }]).png().toFile(join(dir, 'ko.png'));
+
+  await processArt({ raw, out });
+  const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+  expect(characters.chef.knockout).toBe('chef/ko.webp');
+  const image = await sharp(join(out, characters.chef.knockout)).metadata();
+  expect(image.width).toBe(256);
+  expect(image.height).toBeLessThan(image.width!);
+  expect(image.hasAlpha).toBe(true);
 });

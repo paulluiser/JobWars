@@ -1,6 +1,10 @@
 export const TICK_RATE = 60;
 export const DT = 1 / TICK_RATE;
 
+// Keep simulation steps fixed and run the fight clock slower than wall time.
+export const COMBAT_PACE = 0.8;
+export const COMBAT_TICKS_PER_SECOND = TICK_RATE * COMBAT_PACE;
+
 /** Square arena (world units) so the same fight works in landscape and portrait. */
 export const ARENA_W = 520;
 export const ARENA_H = 520;

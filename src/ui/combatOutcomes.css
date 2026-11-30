@@ -1,0 +1,19 @@
+#manual-controls .manual-outcome[hidden] { display: none; }
+.manual-outcome {
+  position: absolute;
+  left: 0;
+  bottom: clamp(88px, 22cqw, 138px);
+  max-width: 50%;
+  padding: 5px 9px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: #211a16ef;
+  color: #e2dacc;
+  font: 900 clamp(12px, 1.4cqw, 16px)/1.15 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.manual-outcome[data-tone='hit'] { color: #ffe58e; }
+.manual-outcome[data-tone='guard'] { color: #acdfff; }
+@media (max-height: 475px) and (orientation: landscape) {
+  .manual-outcome { bottom: clamp(68px, 18vh, 90px); }
+}

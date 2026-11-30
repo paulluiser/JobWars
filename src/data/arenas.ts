@@ -20,12 +20,12 @@ export function isArenaId(id: string): id is ArenaId {
 
 const districts = ['downtown', 'construction', 'hospital', 'city-hall', 'farm-harbour', 'theatre'] as const;
 const homeJobs = [
-  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef'],
-  ['builder', 'welder', 'electrician', 'engineer', 'plumber'],
-  ['nurse', 'doctor', 'scientist', 'programmer', 'mechanic'],
-  ['teacher', 'accountant', 'lawyer', 'athlete'],
-  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter'],
-  ['tailor', 'barber', 'artist', 'musician'],
+  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef', 'train-conductor', 'locksmith', 'photographer'],
+  ['builder', 'welder', 'electrician', 'engineer', 'plumber', 'blacksmith', 'architect', 'drone-operator', 'glassblower'],
+  ['nurse', 'doctor', 'scientist', 'programmer', 'mechanic', 'perfumer', 'observatory-keeper'],
+  ['teacher', 'accountant', 'lawyer', 'athlete', 'cartographer', 'clockmaker', 'jeweler'],
+  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter', 'lighthouse-keeper', 'customs-inspector', 'florist'],
+  ['tailor', 'barber', 'artist', 'musician', 'stage-magician', 'choreographer', 'puppeteer', 'sound-engineer', 'pastry-sculptor'],
 ];
 
 export function homeArena(job: string): ArenaId {

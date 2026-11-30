@@ -2,8 +2,8 @@ import { ACTIVE, ATTACK, CHARGE, MANUAL_INPUT_INTERVAL_MS, SPECIAL, type ManualE
 import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
 import { GACHA } from '../data/cards';
 import { byId } from '../data/roster';
-import { cpuPick, offersFor, type Pick } from '../modes/gacha';
-import { TICK_RATE } from '../sim/constants';
+import { cpuPick, gachaFormat, offersFor, type Pick } from '../modes/gacha';
+import { COMBAT_TICKS_PER_SECOND } from '../sim/constants';
 import type { BattleSide, Team } from '../sim/types';
 import { PVP_MODES, type PvpMode } from './pvpModes';
 import { roomBoundary, roomCheckpoint, roomSimulation, stepRoom, SURGE_TICKS, targetTick } from './roomSim';
@@ -65,7 +65,7 @@ export class Room {
 
   private get phaseAlarmAt() {
     switch (this.phase) {
-      case 'fight': return this.at + Math.ceil((this.boundary - this.tick) * 1000 / TICK_RATE) + 1000;
+      case 'fight': return this.at + Math.ceil((this.boundary - this.tick) * 1000 / COMBAT_TICKS_PER_SECOND) + 1000;
       case 'draft': return this.at;
       default: return this.expires;
     }
@@ -232,7 +232,7 @@ export class Room {
 
   private offers(team: BattleSide, reroll: number) {
     const lineup = this.lineups![team].map((id) => byId(id)!);
-    return offersFor(this.seed, team, this.pick, reroll, lineup, this.log.filter((p) => p.team === team).map((p) => p.id));
+    return offersFor(this.seed, team, this.pick, reroll, lineup, this.log.filter((p) => p.team === team).map((p) => p.id), gachaFormat(this.rules));
   }
 
   private finishDraft(now: number) {

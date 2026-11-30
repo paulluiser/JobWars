@@ -1,8 +1,8 @@
 import type { ManualEvent } from '../sim/manual';
 import { byId } from '../data/roster';
 import { GACHA } from '../data/cards';
-import { gachaOpts, type Pick } from '../modes/gacha';
-import { DT, TICK_RATE, TIME_LIMIT } from '../sim/constants';
+import { gachaFormat, gachaOpts, type Pick } from '../modes/gacha';
+import { DT, COMBAT_TICKS_PER_SECOND, TIME_LIMIT } from '../sim/constants';
 import { Sim } from '../sim/sim';
 import type { BattleSide, SimEvent } from '../sim/types';
 import { PVP_MODES, type PvpMode } from './pvpModes';
@@ -26,7 +26,7 @@ export const roomBoundary = (mode: PvpMode, pick: number) =>
   PVP_MODES[mode].gacha ? SURGE_TICKS[pick] ?? gachaEnd : classicEnd;
 
 export function targetTick(segment: { tick: number; at: number; boundary: number }, now: number) {
-  return Math.min(segment.boundary, segment.tick + Math.max(0, Math.floor((now - segment.at) * TICK_RATE / 1000 + 1e-8)));
+  return Math.min(segment.boundary, segment.tick + Math.max(0, Math.floor((now - segment.at) * COMBAT_TICKS_PER_SECOND / 1000 + 1e-8)));
 }
 
 export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: string[][] | null; log: Pick[] }) {
@@ -34,7 +34,7 @@ export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: st
   const jobs = match.lineups.map((lineup) => lineup.map((id) => byId(id)!));
   const cards = jobs.map((_, side) => match.log.filter((p) => p.pick === 0 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
-  const opts = rules.gacha ? gachaOpts(cards) : {};
+  const opts = rules.gacha ? gachaOpts(cards, gachaFormat(rules)) : {};
   const manual = rules.manual ? jobs.flatMap((team, side) => team.length ? [side as BattleSide] : []) : undefined;
   return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined, arenaSize: rules.manual ? 600 : undefined });
 }

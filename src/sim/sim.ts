@@ -1,5 +1,5 @@
 import { ARENA_W, COMBAT, DT, RAGE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
-import { augOf, CARD_BY_ID } from '../data/cards';
+import { augOf, CARD_BY_ID, type Aug, type GachaFormat } from '../data/cards';
 import { Rng } from './rng';
 import { kitOf } from './kits';
 import {
@@ -8,6 +8,7 @@ import {
 } from './types';
 import { ACTIVE, ATTACK, CHARGE, INPUT_BUFFER, INPUT_EXPIRY, SPECIAL, type ManualInput } from './manual';
 import { think } from '../ai/brain';
+import { attackStyle, rangedAttack } from '../data/attackStyles';
 import { TAG_BALANCE } from '../data/tagBalance';
 import { datan2, dcos, dexp, dhypot, dsin } from './dmath';
 
@@ -62,6 +63,7 @@ export function forTag(d: FighterDef): FighterDef {
  */
 /** Match options (Gacha and Story use these; a plain fight needs none). */
 export interface SimOpts {
+  gachaFormat?: GachaFormat;
   /** Free-for-all with one fighter per side. */
   royale?: boolean;
   manual?: readonly BattleSide[];
@@ -217,7 +219,7 @@ export class Sim {
    * Mid-fight, current HP keeps its proportion of max HP.
    */
   private applyCards(f: Fighter, keepPct: boolean) {
-    const a = (f.aug = augOf(f.cards));
+    const a = (f.aug = augOf(f.cards, this.opts.gachaFormat));
     const b = f.baseDef;
     const bal = this.opts.balance?.[b.id];
     const atkMul = bal?.atk ?? 1;
@@ -235,6 +237,11 @@ export class Sim {
     };
     f.maxHp = f.def.hp;
     if (keepPct) f.hp = Math.max(1, Math.round(f.maxHp * pct));
+  }
+
+  private cardProc(f: Fighter, effect: keyof Aug, card: string, b?: number) {
+    const source = f.cards.includes(card) ? card : f.cards.find((id) => CARD_BY_ID.get(id)?.aug[effect]);
+    this.emit({ type: 'proc', a: f.idx, card, ...(b === undefined ? {} : { b }), ...(source && source !== card ? { source } : {}) });
   }
 
   /** Give a team a card (draft or surge pick). */
@@ -343,6 +350,10 @@ export class Sim {
   /** Run `fn` after `delay` sim-seconds (deterministic order). */
   after(delay: number, fn: () => void) {
     this.timers.push({ at: this.t + delay, seq: this.seq++, fn });
+  }
+
+  warnArea(f: Fighter, x: number, y: number, radius: number, duration: number) {
+    this.emit({ type: 'areaWarning', a: f.idx, x, y, radius, duration });
   }
 
   fx(fx: FxKind, a: number, b: number, x: number, y: number, angle = 0, dur = 0, color?: number, prop?: string) {
@@ -660,7 +671,7 @@ export class Sim {
       if (S.aegisT >= 18) {
         S.aegisT = 0;
         this.applyStatus(f, { kind: 'shield', duration: 8, value: f.maxHp * a.aegis }, f.idx);
-        this.emit({ type: 'proc', a: f.idx, card: 'aegis' });
+        this.cardProc(f, 'aegis', 'aegis');
       }
     }
     if (a.lightningRod) {
@@ -669,7 +680,7 @@ export class Sim {
       if (S.rodT >= 7 && t && !this.untargetable(t)) {
         S.rodT = 0;
         this.fx('bolt', f.idx, t.idx, t.x, t.y);
-        this.emit({ type: 'proc', a: f.idx, card: 'lightning-rod', b: t.idx });
+        this.cardProc(f, 'lightningRod', 'lightning-rod', t.idx);
         this.skillHit(f, t, a.lightningRod, { knock: 120 });
       }
     }
@@ -842,18 +853,55 @@ export class Sim {
     return { d, ux, uy, hx: b.x - ux * b.def.radius * 0.6, hy: b.y - uy * b.def.radius * 0.6 };
   }
 
-  /** A swing lands: if the foe is in reach, roll the attack table. */
+  /** Aimed attacks hit the first reachable enemy or solid cover along their path. */
+  private attackRay(a: Fighter, aim: Fighter | undefined) {
+    const heading = aim ? datan2(aim.y - a.y, aim.x - a.x) : a.face;
+    a.face = heading;
+    const ux = dcos(heading), uy = dsin(heading);
+    let length = a.def.range;
+    let target: Fighter | undefined;
+    let cover = false;
+    const contact = (x: number, y: number, radius: number) => {
+      const dx = x - a.x, dy = y - a.y;
+      const along = dx * ux + dy * uy;
+      const cross = dx * uy - dy * ux;
+      if (along < 0 || Math.abs(cross) > radius) return Infinity;
+      return Math.max(0, along - Math.sqrt(Math.max(0, radius * radius - cross * cross)));
+    };
+    for (const hazard of this.hazards) {
+      if (!hazard.solid || hazard.dead) continue;
+      const d = contact(hazard.x, hazard.y, hazard.r);
+      if (d > length) continue;
+      length = d;
+      cover = true;
+    }
+    for (const rival of this.fighters) {
+      if (rival.team === a.team || !this.alive(rival) || this.untargetable(rival)) continue;
+      const d = contact(rival.x, rival.y, rival.def.radius);
+      if (d > length || (d === length && (cover || target))) continue;
+      length = d;
+      target = rival;
+      cover = false;
+    }
+    return { target, path: { x: a.x + ux * length, y: a.y + uy * length, cover } };
+  }
+
+  /** A basic attack or charge resolves through the existing combat table. */
   private strike(a: Fighter, heavy: boolean) {
     a.stats.swings++;
-    const b = this.foeOf(a);
-    const inReach = !!b && this.targetInReach(a);
-    this.emit({ type: 'swing', a: a.idx, heavy, inReach });
+    a.kit.weaponRelease = heavy ? 2 : 1;
+    const kit = kitOf(a);
+    kit.onAttackRelease?.(this, a);
+    const aim = this.foeOf(a);
+    const ray = rangedAttack(attackStyle(a.def.id).style) ? this.attackRay(a, aim) : undefined;
+    const b = ray ? ray.target : aim;
+    const inReach = ray ? !!b : !!b && this.targetInReach(a);
+    this.emit(ray ? { type: 'swing', a: a.idx, heavy, inReach, path: ray.path } : { type: 'swing', a: a.idx, heavy, inReach });
     if (!inReach || !b) return;
 
     const { d, ux, uy, hx, hy } = this.hitPoint(a, b);
     const helpless = b.state === 'stun' || b.state === 'stagger';
     const rng = this.rng;
-    const kit = kitOf(a);
 
     // 0. airborne (Pilot): the swing can't reach; that uses the airborne state up
     if (this.has(b, 'airborne')) {
@@ -932,14 +980,14 @@ export class Sim {
       if (a.augS.combo % a.aug.comboEvery === 0) {
         dmg *= 1.6;
         combo = true;
-        this.emit({ type: 'proc', a: a.idx, card: 'combo-breaker', b: b.idx });
+        this.cardProc(a, 'comboEvery', 'combo-breaker', b.idx);
       }
     }
     this.dealHit(a, b, Math.round(dmg), crit, heavy || combo, false, hx, hy, ux, uy, heavy || combo ? C.knockHeavy : C.knockBasic);
     if (!this.alive(b)) return;
     if (a.aug.poisonChance && rng.chance(a.aug.poisonChance)) this.applyStatus(b, { kind: 'poison', duration: 4, stacks: 1 }, a.idx);
     if (a.aug.chain && rng.chance(a.aug.chain)) {
-      this.emit({ type: 'proc', a: a.idx, card: 'chain-reaction', b: b.idx });
+      this.cardProc(a, 'chain', 'chain-reaction', b.idx);
       for (const e of this.enemiesOf(a)) {
         this.fx('zap', a.idx, e.idx, e.x, e.y);
         this.skillHit(a, e, 0.45, { canCrit: false, knock: 60 });
@@ -1078,7 +1126,7 @@ export class Sim {
     if (f.hp <= 0 && this.saveFromKO(f)) return;
     if (f.hp > 0 && f.aug.secondWind && !f.augS.secondWind && f.hp <= f.maxHp * 0.25) {
       f.augS.secondWind = 1;
-      this.emit({ type: 'proc', a: f.idx, card: 'second-wind' });
+      this.cardProc(f, 'secondWind', 'second-wind');
       this.heal(f, f.maxHp * f.aug.secondWind);
     }
     if (f.hp <= 0) {
@@ -1100,14 +1148,14 @@ export class Sim {
       f.augS.parachute = 1;
       f.hp = 1;
       this.applyStatus(f, { kind: 'invuln', duration: 2 }, f.idx);
-      this.emit({ type: 'proc', a: f.idx, card: 'golden-parachute' });
+      this.cardProc(f, 'parachute', 'golden-parachute');
       return true;
     }
     if (f.aug.phoenix && !f.augS.phoenix) {
       f.augS.phoenix = 1;
       f.hp = 1;
       this.applyStatus(f, { kind: 'invuln', duration: 1.5 }, f.idx);
-      this.emit({ type: 'proc', a: f.idx, card: 'phoenix' });
+      this.cardProc(f, 'phoenix', 'phoenix');
       this.fx('explosion', f.idx, f.idx, f.x, f.y, 0, 0, 0xff8a2a, 'fire');
       for (const e of this.enemiesOf(f)) if (this.dist(f, e) < 170) this.skillHit(f, e, 0.8, { canCrit: false, knock: 320 });
       this.after(1.5, () => this.alive(f) && this.heal(f, f.maxHp * f.aug.phoenix));

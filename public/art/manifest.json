@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1795662000807,
+  "stamp": 1796054157264,
   "characters": {
     "accountant": {
       "rig": {
@@ -20,7 +20,97 @@
       "body": "accountant/body.webp",
       "weapon": "accountant/weapon.webp",
       "bust": "accountant/bust.webp",
-      "icon": "accountant/icon.webp"
+      "icon": "accountant/icon.webp",
+      "motion": {
+        "src": "accountant/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "accountant/passive-icon.webp",
+        "active-icon": "accountant/active-icon.webp",
+        "special-icon": "accountant/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "accountant/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            76
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            151
+          ],
+          "impact": [
+            522,
+            2,
+            243,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            218
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            223
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "accountant/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              236
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              208
+            ]
+          }
+        }
+      },
+      "knockout": "accountant/ko.webp"
     },
     "artist": {
       "rig": {
@@ -39,7 +129,97 @@
       "body": "artist/body.webp",
       "weapon": "artist/weapon.webp",
       "bust": "artist/bust.webp",
-      "icon": "artist/icon.webp"
+      "icon": "artist/icon.webp",
+      "motion": {
+        "src": "artist/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "artist/passive-icon.webp",
+        "active-icon": "artist/active-icon.webp",
+        "special-icon": "artist/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "artist/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            80
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            132
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            227
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            215
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            207
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "artist/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              93
+            ],
+            "special-effect": [
+              522,
+              262,
+              202,
+              256
+            ]
+          }
+        }
+      },
+      "knockout": "artist/ko.webp"
     },
     "athlete": {
       "rig": {
@@ -58,7 +238,142 @@
       "body": "athlete/body.webp",
       "weapon": "athlete/weapon.webp",
       "bust": "athlete/bust.webp",
-      "icon": "athlete/icon.webp"
+      "icon": "athlete/icon.webp",
+      "motion": {
+        "src": "athlete/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "athlete/passive-icon.webp",
+        "active-icon": "athlete/active-icon.webp",
+        "special-icon": "athlete/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "athlete/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            114
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            157
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            246
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            111
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            169
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "athlete/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              107
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              140
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "athlete/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              171
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              146
+            ]
+          }
+        }
+      },
+      "knockout": "athlete/ko.webp"
     },
     "barber": {
       "rig": {
@@ -77,7 +392,142 @@
       "body": "barber/body.webp",
       "weapon": "barber/weapon.webp",
       "bust": "barber/bust.webp",
-      "icon": "barber/icon.webp"
+      "icon": "barber/icon.webp",
+      "motion": {
+        "src": "barber/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "barber/passive-icon.webp",
+        "active-icon": "barber/active-icon.webp",
+        "special-icon": "barber/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "barber/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            105
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            180
+          ],
+          "impact": [
+            522,
+            2,
+            251,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            207
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            247
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "barber/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              181
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              190
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "barber/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              80
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              207
+            ]
+          }
+        }
+      },
+      "knockout": "barber/ko.webp"
     },
     "builder": {
       "rig": {
@@ -96,7 +546,97 @@
       "body": "builder/body.webp",
       "weapon": "builder/weapon.webp",
       "bust": "builder/bust.webp",
-      "icon": "builder/icon.webp"
+      "icon": "builder/icon.webp",
+      "motion": {
+        "src": "builder/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "builder/passive-icon.webp",
+        "active-icon": "builder/active-icon.webp",
+        "special-icon": "builder/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "builder/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            134
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            194
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            247
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            188
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            210
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "builder/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              145
+            ],
+            "special-effect": [
+              522,
+              262,
+              209,
+              256
+            ]
+          }
+        }
+      },
+      "knockout": "builder/ko.webp"
     },
     "chef": {
       "rig": {
@@ -115,7 +655,97 @@
       "body": "chef/body.webp",
       "weapon": "chef/weapon.webp",
       "bust": "chef/bust.webp",
-      "icon": "chef/icon.webp"
+      "icon": "chef/icon.webp",
+      "motion": {
+        "src": "chef/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "chef/passive-icon.webp",
+        "active-icon": "chef/active-icon.webp",
+        "special-icon": "chef/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "chef/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            150
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            182
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            237
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            205
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            211
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "chef/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              206
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              215
+            ]
+          }
+        }
+      },
+      "knockout": "chef/ko.webp"
     },
     "cleaner": {
       "rig": {
@@ -134,7 +764,97 @@
       "body": "cleaner/body.webp",
       "weapon": "cleaner/weapon.webp",
       "bust": "cleaner/bust.webp",
-      "icon": "cleaner/icon.webp"
+      "icon": "cleaner/icon.webp",
+      "motion": {
+        "src": "cleaner/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "cleaner/passive-icon.webp",
+        "active-icon": "cleaner/active-icon.webp",
+        "special-icon": "cleaner/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "cleaner/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            113
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            158
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            209
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            176
+          ],
+          "special": [
+            262,
+            262,
+            246,
+            256
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "cleaner/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              98
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              149
+            ]
+          }
+        }
+      },
+      "knockout": "cleaner/ko.webp"
     },
     "courier": {
       "rig": {
@@ -153,7 +873,97 @@
       "body": "courier/body.webp",
       "weapon": "courier/weapon.webp",
       "bust": "courier/bust.webp",
-      "icon": "courier/icon.webp"
+      "icon": "courier/icon.webp",
+      "motion": {
+        "src": "courier/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "courier/passive-icon.webp",
+        "active-icon": "courier/active-icon.webp",
+        "special-icon": "courier/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "courier/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            136
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            197
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            237
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            206
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            201
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "courier/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              108
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              180
+            ]
+          }
+        }
+      },
+      "knockout": "courier/ko.webp"
     },
     "doctor": {
       "rig": {
@@ -173,7 +983,142 @@
       "body": "doctor/body.webp",
       "weapon": "doctor/weapon.webp",
       "bust": "doctor/bust.webp",
-      "icon": "doctor/icon.webp"
+      "icon": "doctor/icon.webp",
+      "motion": {
+        "src": "doctor/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "doctor/passive-icon.webp",
+        "active-icon": "doctor/active-icon.webp",
+        "special-icon": "doctor/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "doctor/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            88
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            172
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            251
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            192
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            253
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "doctor/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              165
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              228
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "doctor/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              190
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              137
+            ]
+          }
+        }
+      },
+      "knockout": "doctor/ko.webp"
     },
     "electrician": {
       "rig": {
@@ -193,7 +1138,142 @@
       "body": "electrician/body.webp",
       "weapon": "electrician/weapon.webp",
       "bust": "electrician/bust.webp",
-      "icon": "electrician/icon.webp"
+      "icon": "electrician/icon.webp",
+      "motion": {
+        "src": "electrician/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "electrician/passive-icon.webp",
+        "active-icon": "electrician/active-icon.webp",
+        "special-icon": "electrician/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "electrician/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            113
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            196
+          ],
+          "impact": [
+            522,
+            2,
+            249,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            187
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            208
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "electrician/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              212
+            ],
+            "special-effect": [
+              522,
+              262,
+              176,
+              256
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "electrician/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              170
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              209
+            ]
+          }
+        }
+      },
+      "knockout": "electrician/ko.webp"
     },
     "engineer": {
       "rig": {
@@ -213,7 +1293,97 @@
       "body": "engineer/body.webp",
       "weapon": "engineer/weapon.webp",
       "bust": "engineer/bust.webp",
-      "icon": "engineer/icon.webp"
+      "icon": "engineer/icon.webp",
+      "motion": {
+        "src": "engineer/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "engineer/passive-icon.webp",
+        "active-icon": "engineer/active-icon.webp",
+        "special-icon": "engineer/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "engineer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            102
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            188
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            250
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            211
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            235
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "engineer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              182
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              236
+            ]
+          }
+        }
+      },
+      "knockout": "engineer/ko.webp"
     },
     "farmer": {
       "rig": {
@@ -232,7 +1402,64 @@
       "body": "farmer/body.webp",
       "weapon": "farmer/weapon.webp",
       "bust": "farmer/bust.webp",
-      "icon": "farmer/icon.webp"
+      "icon": "farmer/icon.webp",
+      "motion": {
+        "src": "farmer/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "farmer/passive-icon.webp",
+        "active-icon": "farmer/active-icon.webp",
+        "special-icon": "farmer/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "farmer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            108
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            152
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            239
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            210
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            204
+          ]
+        }
+      },
+      "skill": {
+        "poses": {
+          "spin-start": "farmer/skill-spin-start.webp",
+          "spin-front": "farmer/skill-spin-front.webp",
+          "spin-back": "farmer/skill-spin-back.webp",
+          "spin-side": "farmer/skill-spin-side.webp",
+          "spin-recover": "farmer/skill-spin-recover.webp"
+        },
+        "effects": {
+          "scythe-spin": "farmer/skill-scythe-spin.webp"
+        }
+      },
+      "knockout": "farmer/ko.webp"
     },
     "firefighter": {
       "rig": {
@@ -251,7 +1478,78 @@
       "body": "firefighter/body.webp",
       "weapon": "firefighter/weapon.webp",
       "bust": "firefighter/bust.webp",
-      "icon": "firefighter/icon.webp"
+      "icon": "firefighter/icon.webp",
+      "motion": {
+        "src": "firefighter/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "firefighter/passive-icon.webp",
+        "active-icon": "firefighter/active-icon.webp",
+        "special-icon": "firefighter/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "firefighter/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            144
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            179
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            249
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            172
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            206
+          ]
+        }
+      },
+      "skill": {
+        "poses": {
+          "hose-start": "firefighter/skill-hose-start.webp",
+          "hose-hold": "firefighter/skill-hose-hold.webp",
+          "hose-recoil": "firefighter/skill-hose-recoil.webp",
+          "hose-finish": "firefighter/skill-hose-finish.webp"
+        },
+        "effects": {
+          "hose-jet": "firefighter/skill-hose-jet.webp",
+          "hose-splash": "firefighter/skill-hose-splash.webp"
+        },
+        "tips": {
+          "hose-hold": [
+            68,
+            -77
+          ],
+          "hose-recoil": [
+            67,
+            -77
+          ],
+          "hose-finish": [
+            51,
+            -62
+          ]
+        }
+      },
+      "knockout": "firefighter/ko.webp"
     },
     "fisher": {
       "rig": {
@@ -271,7 +1569,127 @@
       "body": "fisher/body.webp",
       "weapon": "fisher/weapon.webp",
       "bust": "fisher/bust.webp",
-      "icon": "fisher/icon.webp"
+      "icon": "fisher/icon.webp",
+      "motion": {
+        "src": "fisher/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "fisher/passive-icon.webp",
+        "active-icon": "fisher/active-icon.webp",
+        "special-icon": "fisher/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "fisher/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            78
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            131
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            237
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            92
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            224
+          ]
+        }
+      },
+      "skill": {
+        "poses": {
+          "hook-start": "fisher/skill-hook-start.webp",
+          "hook-cast": "fisher/skill-hook-cast.webp",
+          "hook-reel": "fisher/skill-hook-reel.webp",
+          "hook-finish": "fisher/skill-hook-finish.webp"
+        },
+        "effects": {
+          "hook-lure": "fisher/skill-hook-lure.webp",
+          "hook-wake": "fisher/skill-hook-wake.webp"
+        },
+        "tips": {
+          "hook-start": [
+            -42,
+            -131
+          ],
+          "hook-cast": [
+            69,
+            -88
+          ],
+          "hook-reel": [
+            75,
+            -117
+          ],
+          "hook-finish": [
+            72,
+            -89
+          ]
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "fisher/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              93
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              155
+            ]
+          }
+        }
+      },
+      "knockout": "fisher/ko.webp"
     },
     "lawyer": {
       "rig": {
@@ -290,7 +1708,97 @@
       "body": "lawyer/body.webp",
       "weapon": "lawyer/weapon.webp",
       "bust": "lawyer/bust.webp",
-      "icon": "lawyer/icon.webp"
+      "icon": "lawyer/icon.webp",
+      "motion": {
+        "src": "lawyer/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "lawyer/passive-icon.webp",
+        "active-icon": "lawyer/active-icon.webp",
+        "special-icon": "lawyer/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "lawyer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            103
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            170
+          ],
+          "impact": [
+            522,
+            2,
+            243,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            192
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            225
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "lawyer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              176
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              206
+            ]
+          }
+        }
+      },
+      "knockout": "lawyer/ko.webp"
     },
     "mechanic": {
       "rig": {
@@ -309,7 +1817,64 @@
       "body": "mechanic/body.webp",
       "weapon": "mechanic/weapon.webp",
       "bust": "mechanic/bust.webp",
-      "icon": "mechanic/icon.webp"
+      "icon": "mechanic/icon.webp",
+      "skill": {
+        "poses": {
+          "mech-idle": "mechanic/skill-mech-idle.webp",
+          "mech-step-a": "mechanic/skill-mech-step-a.webp",
+          "mech-step-b": "mechanic/skill-mech-step-b.webp",
+          "mech-coil": "mechanic/skill-mech-coil.webp",
+          "mech-strike": "mechanic/skill-mech-strike.webp"
+        },
+        "effects": {
+          "mech-impact": "mechanic/skill-mech-impact.webp"
+        }
+      },
+      "motion": {
+        "src": "mechanic/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "mechanic/passive-icon.webp",
+        "active-icon": "mechanic/active-icon.webp",
+        "special-icon": "mechanic/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "mechanic/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            120
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            175
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            240
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            204
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            225
+          ]
+        }
+      },
+      "knockout": "mechanic/ko.webp"
     },
     "merchant": {
       "rig": {
@@ -328,7 +1893,97 @@
       "body": "merchant/body.webp",
       "weapon": "merchant/weapon.webp",
       "bust": "merchant/bust.webp",
-      "icon": "merchant/icon.webp"
+      "icon": "merchant/icon.webp",
+      "motion": {
+        "src": "merchant/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "merchant/passive-icon.webp",
+        "active-icon": "merchant/active-icon.webp",
+        "special-icon": "merchant/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "merchant/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            111
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            167
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            249
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            219
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            231
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "merchant/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              241,
+              256
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              192
+            ]
+          }
+        }
+      },
+      "knockout": "merchant/ko.webp"
     },
     "miner": {
       "rig": {
@@ -347,7 +2002,97 @@
       "body": "miner/body.webp",
       "weapon": "miner/weapon.webp",
       "bust": "miner/bust.webp",
-      "icon": "miner/icon.webp"
+      "icon": "miner/icon.webp",
+      "motion": {
+        "src": "miner/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "miner/passive-icon.webp",
+        "active-icon": "miner/active-icon.webp",
+        "special-icon": "miner/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "miner/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            123
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            189
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            253
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            196
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            145
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "miner/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              222
+            ],
+            "special-effect": [
+              522,
+              262,
+              172,
+              256
+            ]
+          }
+        }
+      },
+      "knockout": "miner/ko.webp"
     },
     "musician": {
       "rig": {
@@ -367,7 +2112,142 @@
       "body": "musician/body.webp",
       "weapon": "musician/weapon.webp",
       "bust": "musician/bust.webp",
-      "icon": "musician/icon.webp"
+      "icon": "musician/icon.webp",
+      "motion": {
+        "src": "musician/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "musician/passive-icon.webp",
+        "active-icon": "musician/active-icon.webp",
+        "special-icon": "musician/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "musician/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            99
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            145
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            214
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            168
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            221
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "musician/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              189
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              210
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "musician/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              147
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              252
+            ]
+          }
+        }
+      },
+      "knockout": "musician/ko.webp"
     },
     "nurse": {
       "rig": {
@@ -387,7 +2267,97 @@
       "body": "nurse/body.webp",
       "weapon": "nurse/weapon.webp",
       "bust": "nurse/bust.webp",
-      "icon": "nurse/icon.webp"
+      "icon": "nurse/icon.webp",
+      "motion": {
+        "src": "nurse/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "nurse/passive-icon.webp",
+        "active-icon": "nurse/active-icon.webp",
+        "special-icon": "nurse/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "nurse/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            106
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            149
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            209
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            231
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            204
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "nurse/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              127
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              250
+            ]
+          }
+        }
+      },
+      "knockout": "nurse/ko.webp"
     },
     "pilot": {
       "rig": {
@@ -407,7 +2377,142 @@
       "body": "pilot/body.webp",
       "weapon": "pilot/weapon.webp",
       "bust": "pilot/bust.webp",
-      "icon": "pilot/icon.webp"
+      "icon": "pilot/icon.webp",
+      "motion": {
+        "src": "pilot/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "pilot/passive-icon.webp",
+        "active-icon": "pilot/active-icon.webp",
+        "special-icon": "pilot/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "pilot/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            78
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            125
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            223
+          ],
+          "active": [
+            2,
+            262,
+            253,
+            256
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            200
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "pilot/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              235
+            ],
+            "special-effect": [
+              522,
+              262,
+              209,
+              256
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "pilot/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              225,
+              256
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              125
+            ]
+          }
+        }
+      },
+      "knockout": "pilot/ko.webp"
     },
     "plumber": {
       "rig": {
@@ -426,7 +2531,97 @@
       "body": "plumber/body.webp",
       "weapon": "plumber/weapon.webp",
       "bust": "plumber/bust.webp",
-      "icon": "plumber/icon.webp"
+      "icon": "plumber/icon.webp",
+      "motion": {
+        "src": "plumber/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "plumber/passive-icon.webp",
+        "active-icon": "plumber/active-icon.webp",
+        "special-icon": "plumber/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "plumber/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            103
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            179
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            245
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            141
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            205
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "plumber/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              78
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              218
+            ]
+          }
+        }
+      },
+      "knockout": "plumber/ko.webp"
     },
     "police": {
       "rig": {
@@ -446,7 +2641,142 @@
       "body": "police/body.webp",
       "weapon": "police/weapon.webp",
       "bust": "police/bust.webp",
-      "icon": "police/icon.webp"
+      "icon": "police/icon.webp",
+      "motion": {
+        "src": "police/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "police/passive-icon.webp",
+        "active-icon": "police/active-icon.webp",
+        "special-icon": "police/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "police/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            82
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            168
+          ],
+          "impact": [
+            522,
+            2,
+            252,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            233,
+            256
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            189
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "police/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              182
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              152
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "police/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              169
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              209
+            ]
+          }
+        }
+      },
+      "knockout": "police/ko.webp"
     },
     "programmer": {
       "rig": {
@@ -466,7 +2796,97 @@
       "body": "programmer/body.webp",
       "weapon": "programmer/weapon.webp",
       "bust": "programmer/bust.webp",
-      "icon": "programmer/icon.webp"
+      "icon": "programmer/icon.webp",
+      "motion": {
+        "src": "programmer/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "programmer/passive-icon.webp",
+        "active-icon": "programmer/active-icon.webp",
+        "special-icon": "programmer/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "programmer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            97
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            169
+          ],
+          "impact": [
+            522,
+            2,
+            254,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            179
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            225
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "programmer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              212
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              224
+            ]
+          }
+        }
+      },
+      "knockout": "programmer/ko.webp"
     },
     "scientist": {
       "rig": {
@@ -486,7 +2906,97 @@
       "body": "scientist/body.webp",
       "weapon": "scientist/weapon.webp",
       "bust": "scientist/bust.webp",
-      "icon": "scientist/icon.webp"
+      "icon": "scientist/icon.webp",
+      "motion": {
+        "src": "scientist/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "scientist/passive-icon.webp",
+        "active-icon": "scientist/active-icon.webp",
+        "special-icon": "scientist/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "scientist/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            94
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            144
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            241
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            191
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            236
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "scientist/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              215
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              233
+            ]
+          }
+        }
+      },
+      "knockout": "scientist/ko.webp"
     },
     "soldier": {
       "rig": {
@@ -506,7 +3016,142 @@
       "body": "soldier/body.webp",
       "weapon": "soldier/weapon.webp",
       "bust": "soldier/bust.webp",
-      "icon": "soldier/icon.webp"
+      "icon": "soldier/icon.webp",
+      "motion": {
+        "src": "soldier/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "soldier/passive-icon.webp",
+        "active-icon": "soldier/active-icon.webp",
+        "special-icon": "soldier/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "soldier/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            118
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            143
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            229
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            188
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            224
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "soldier/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              251,
+              256
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              106
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "soldier/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              209
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              34
+            ]
+          }
+        }
+      },
+      "knockout": "soldier/ko.webp"
     },
     "tailor": {
       "rig": {
@@ -526,7 +3171,97 @@
       "body": "tailor/body.webp",
       "weapon": "tailor/weapon.webp",
       "bust": "tailor/bust.webp",
-      "icon": "tailor/icon.webp"
+      "icon": "tailor/icon.webp",
+      "motion": {
+        "src": "tailor/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "tailor/passive-icon.webp",
+        "active-icon": "tailor/active-icon.webp",
+        "special-icon": "tailor/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "tailor/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            92
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            164
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            240
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            183
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            222
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "tailor/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              127
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              197
+            ]
+          }
+        }
+      },
+      "knockout": "tailor/ko.webp"
     },
     "teacher": {
       "rig": {
@@ -546,7 +3281,97 @@
       "body": "teacher/body.webp",
       "weapon": "teacher/weapon.webp",
       "bust": "teacher/bust.webp",
-      "icon": "teacher/icon.webp"
+      "icon": "teacher/icon.webp",
+      "motion": {
+        "src": "teacher/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "teacher/passive-icon.webp",
+        "active-icon": "teacher/active-icon.webp",
+        "special-icon": "teacher/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "teacher/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            95
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            175
+          ],
+          "impact": [
+            522,
+            2,
+            255,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            211
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            222
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "teacher/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              151
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              226
+            ]
+          }
+        }
+      },
+      "knockout": "teacher/ko.webp"
     },
     "waiter": {
       "rig": {
@@ -566,7 +3391,97 @@
       "body": "waiter/body.webp",
       "weapon": "waiter/weapon.webp",
       "bust": "waiter/bust.webp",
-      "icon": "waiter/icon.webp"
+      "icon": "waiter/icon.webp",
+      "motion": {
+        "src": "waiter/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "waiter/passive-icon.webp",
+        "active-icon": "waiter/active-icon.webp",
+        "special-icon": "waiter/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "waiter/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            108
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            143
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            254
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            234
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            213
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "waiter/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              97
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              118
+            ]
+          }
+        }
+      },
+      "knockout": "waiter/ko.webp"
     },
     "welder": {
       "rig": {
@@ -586,7 +3501,1840 @@
       "body": "welder/body.webp",
       "weapon": "welder/weapon.webp",
       "bust": "welder/bust.webp",
-      "icon": "welder/icon.webp"
+      "icon": "welder/icon.webp",
+      "motion": {
+        "src": "welder/motion.webp",
+        "cell": 256
+      },
+      "combat": {
+        "passive-icon": "welder/passive-icon.webp",
+        "active-icon": "welder/active-icon.webp",
+        "special-icon": "welder/special-icon.webp"
+      },
+      "combatSheet": {
+        "src": "welder/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            76
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            161
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            249
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            222
+          ],
+          "special": [
+            262,
+            262,
+            250,
+            256
+          ]
+        }
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "welder/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              191
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              190
+            ]
+          }
+        }
+      },
+      "knockout": "welder/ko.webp"
+    },
+    "blacksmith": {
+      "rig": {
+        "height": 134,
+        "shoulder": {
+          "x": 15.5,
+          "y": -81
+        },
+        "weaponLength": 72,
+        "weaponAngle": 0,
+        "weaponPose": "swing",
+        "pivot": {
+          "x": 0.229,
+          "y": 0.936
+        },
+        "offhandShoulder": {
+          "x": -18,
+          "y": -79
+        },
+        "offhandLength": 59,
+        "offhandPivot": {
+          "x": 0.584,
+          "y": 0.941
+        },
+        "offhandAngle": -2.48
+      },
+      "body": "blacksmith/body.webp",
+      "weapon": "blacksmith/weapon.webp",
+      "offhand": "blacksmith/offhand.webp",
+      "bust": "blacksmith/bust.webp",
+      "icon": "blacksmith/icon.webp",
+      "combat": {
+        "passive-icon": "blacksmith/passive-icon.webp",
+        "active-icon": "blacksmith/active-icon.webp",
+        "special-icon": "blacksmith/special-icon.webp",
+        "attack": "blacksmith/attack.webp",
+        "charge": "blacksmith/charge.webp",
+        "impact": "blacksmith/impact.webp",
+        "active": "blacksmith/active.webp",
+        "special": "blacksmith/special.webp",
+        "aftermath": "blacksmith/aftermath.webp"
+      },
+      "motion": {
+        "src": "blacksmith/motion.webp",
+        "cell": 256
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "blacksmith/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              168
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              78
+            ]
+          }
+        }
+      },
+      "knockout": "blacksmith/ko.webp"
+    },
+    "stage-magician": {
+      "rig": {
+        "height": 134,
+        "shoulder": {
+          "x": 16.902,
+          "y": -68.094
+        },
+        "weaponLength": 43,
+        "weaponAngle": 0,
+        "weaponPose": "swing",
+        "pivot": {
+          "x": 0.377,
+          "y": 0.922
+        },
+        "offhandShoulder": {
+          "x": -1.581,
+          "y": -65.419
+        },
+        "offhandLength": 39,
+        "offhandPivot": {
+          "x": 0.36,
+          "y": 0.935
+        },
+        "offhandAngle": -1.95
+      },
+      "body": "stage-magician/body.webp",
+      "weapon": "stage-magician/weapon.webp",
+      "offhand": "stage-magician/offhand.webp",
+      "bust": "stage-magician/bust.webp",
+      "icon": "stage-magician/icon.webp",
+      "combat": {
+        "passive-icon": "stage-magician/passive-icon.webp",
+        "active-icon": "stage-magician/active-icon.webp",
+        "special-icon": "stage-magician/special-icon.webp",
+        "attack": "stage-magician/attack.webp",
+        "charge": "stage-magician/charge.webp",
+        "impact": "stage-magician/impact.webp",
+        "active": "stage-magician/active.webp",
+        "special": "stage-magician/special.webp",
+        "aftermath": "stage-magician/aftermath.webp"
+      },
+      "motion": {
+        "src": "stage-magician/motion.webp",
+        "cell": 256
+      },
+      "skill": {
+        "poses": {
+          "decoy-cast": "stage-magician/skill-decoy-cast.webp",
+          "curtain-fold": "stage-magician/skill-curtain-fold.webp",
+          "curtain-release": "stage-magician/skill-curtain-release.webp"
+        },
+        "effects": {
+          "decoy": "stage-magician/skill-decoy.webp",
+          "curtain-portal": "stage-magician/skill-curtain-portal.webp",
+          "curtain-impact": "stage-magician/skill-curtain-impact.webp"
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "stage-magician/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              247
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              159
+            ]
+          }
+        }
+      },
+      "knockout": "stage-magician/ko.webp"
+    },
+    "train-conductor": {
+      "rig": {
+        "height": 134,
+        "shoulder": {
+          "x": 11.044,
+          "y": -80.007
+        },
+        "weaponLength": 68,
+        "weaponAngle": -0.6,
+        "weaponPose": "carry",
+        "pivot": {
+          "x": 0.357,
+          "y": 0.935
+        }
+      },
+      "body": "train-conductor/body.webp",
+      "weapon": "train-conductor/weapon.webp",
+      "bust": "train-conductor/bust.webp",
+      "icon": "train-conductor/icon.webp",
+      "combat": {
+        "passive-icon": "train-conductor/passive-icon.webp",
+        "active-icon": "train-conductor/active-icon.webp",
+        "special-icon": "train-conductor/special-icon.webp",
+        "attack": "train-conductor/attack.webp",
+        "charge": "train-conductor/charge.webp",
+        "impact": "train-conductor/impact.webp",
+        "active": "train-conductor/active.webp",
+        "special": "train-conductor/special.webp",
+        "aftermath": "train-conductor/aftermath.webp"
+      },
+      "motion": {
+        "src": "train-conductor/motion.webp",
+        "cell": 256
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "train-conductor/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              78
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              152
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "train-conductor/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              90
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              118
+            ]
+          }
+        }
+      },
+      "knockout": "train-conductor/ko.webp"
+    },
+    "architect": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "architect/motion.webp",
+        "cell": 256
+      },
+      "icon": "architect/icon.webp",
+      "bust": "architect/bust.webp",
+      "combat": {
+        "passive-icon": "architect/passive-icon.webp",
+        "active-icon": "architect/active-icon.webp",
+        "special-icon": "architect/special-icon.webp",
+        "attack": "architect/attack.webp",
+        "charge": "architect/charge.webp",
+        "impact": "architect/impact.webp",
+        "active": "architect/active.webp",
+        "special": "architect/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "architect/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              199
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              203
+            ]
+          }
+        }
+      },
+      "knockout": "architect/ko.webp"
+    },
+    "choreographer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "choreographer/motion.webp",
+        "cell": 256
+      },
+      "icon": "choreographer/icon.webp",
+      "bust": "choreographer/bust.webp",
+      "combat": {
+        "passive-icon": "choreographer/passive-icon.webp",
+        "active-icon": "choreographer/active-icon.webp",
+        "special-icon": "choreographer/special-icon.webp",
+        "attack": "choreographer/attack.webp",
+        "charge": "choreographer/charge.webp",
+        "impact": "choreographer/impact.webp",
+        "active": "choreographer/active.webp",
+        "special": "choreographer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "choreographer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              136
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              241
+            ]
+          }
+        }
+      },
+      "knockout": "choreographer/ko.webp"
+    },
+    "customs-inspector": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "customs-inspector/motion.webp",
+        "cell": 256
+      },
+      "icon": "customs-inspector/icon.webp",
+      "bust": "customs-inspector/bust.webp",
+      "combat": {
+        "passive-icon": "customs-inspector/passive-icon.webp",
+        "active-icon": "customs-inspector/active-icon.webp",
+        "special-icon": "customs-inspector/special-icon.webp",
+        "attack": "customs-inspector/attack.webp",
+        "charge": "customs-inspector/charge.webp",
+        "impact": "customs-inspector/impact.webp",
+        "active": "customs-inspector/active.webp",
+        "special": "customs-inspector/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "customs-inspector/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              255,
+              256
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              181
+            ]
+          }
+        }
+      },
+      "knockout": "customs-inspector/ko.webp"
+    },
+    "drone-operator": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "drone-operator/motion.webp",
+        "cell": 256
+      },
+      "icon": "drone-operator/icon.webp",
+      "bust": "drone-operator/bust.webp",
+      "combat": {
+        "passive-icon": "drone-operator/passive-icon.webp",
+        "active-icon": "drone-operator/active-icon.webp",
+        "special-icon": "drone-operator/special-icon.webp",
+        "attack": "drone-operator/attack.webp",
+        "charge": "drone-operator/charge.webp",
+        "impact": "drone-operator/impact.webp",
+        "active": "drone-operator/active.webp",
+        "special": "drone-operator/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "drone-operator/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              198
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              198
+            ]
+          }
+        }
+      },
+      "knockout": "drone-operator/ko.webp"
+    },
+    "florist": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "florist/motion.webp",
+        "cell": 256
+      },
+      "icon": "florist/icon.webp",
+      "bust": "florist/bust.webp",
+      "combat": {
+        "passive-icon": "florist/passive-icon.webp",
+        "active-icon": "florist/active-icon.webp",
+        "special-icon": "florist/special-icon.webp",
+        "attack": "florist/attack.webp",
+        "charge": "florist/charge.webp",
+        "impact": "florist/impact.webp",
+        "active": "florist/active.webp",
+        "special": "florist/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "florist/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              162
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              211
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "florist/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              127
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              150
+            ]
+          }
+        }
+      },
+      "knockout": "florist/ko.webp"
+    },
+    "glassblower": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "glassblower/motion.webp",
+        "cell": 256
+      },
+      "icon": "glassblower/icon.webp",
+      "bust": "glassblower/bust.webp",
+      "combat": {
+        "passive-icon": "glassblower/passive-icon.webp",
+        "active-icon": "glassblower/active-icon.webp",
+        "special-icon": "glassblower/special-icon.webp",
+        "attack": "glassblower/attack.webp",
+        "charge": "glassblower/charge.webp",
+        "impact": "glassblower/impact.webp",
+        "active": "glassblower/active.webp",
+        "special": "glassblower/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "glassblower/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              249
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              186
+            ]
+          }
+        }
+      },
+      "knockout": "glassblower/ko.webp"
+    },
+    "lighthouse-keeper": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "lighthouse-keeper/motion.webp",
+        "cell": 256
+      },
+      "icon": "lighthouse-keeper/icon.webp",
+      "bust": "lighthouse-keeper/bust.webp",
+      "combat": {
+        "passive-icon": "lighthouse-keeper/passive-icon.webp",
+        "active-icon": "lighthouse-keeper/active-icon.webp",
+        "special-icon": "lighthouse-keeper/special-icon.webp",
+        "attack": "lighthouse-keeper/attack.webp",
+        "charge": "lighthouse-keeper/charge.webp",
+        "impact": "lighthouse-keeper/impact.webp",
+        "active": "lighthouse-keeper/active.webp",
+        "special": "lighthouse-keeper/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "lighthouse-keeper/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              80
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              196
+            ]
+          }
+        }
+      },
+      "knockout": "lighthouse-keeper/ko.webp"
+    },
+    "locksmith": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "locksmith/motion.webp",
+        "cell": 256
+      },
+      "icon": "locksmith/icon.webp",
+      "bust": "locksmith/bust.webp",
+      "combat": {
+        "passive-icon": "locksmith/passive-icon.webp",
+        "active-icon": "locksmith/active-icon.webp",
+        "special-icon": "locksmith/special-icon.webp",
+        "attack": "locksmith/attack.webp",
+        "charge": "locksmith/charge.webp",
+        "impact": "locksmith/impact.webp",
+        "active": "locksmith/active.webp",
+        "special": "locksmith/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "locksmith/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              164
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              183
+            ]
+          }
+        }
+      },
+      "knockout": "locksmith/ko.webp"
+    },
+    "photographer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "photographer/motion.webp",
+        "cell": 256
+      },
+      "icon": "photographer/icon.webp",
+      "bust": "photographer/bust.webp",
+      "combat": {
+        "passive-icon": "photographer/passive-icon.webp",
+        "active-icon": "photographer/active-icon.webp",
+        "special-icon": "photographer/special-icon.webp",
+        "attack": "photographer/attack.webp",
+        "charge": "photographer/charge.webp",
+        "impact": "photographer/impact.webp",
+        "active": "photographer/active.webp",
+        "special": "photographer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "photographer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              244
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              210
+            ]
+          }
+        }
+      },
+      "knockout": "photographer/ko.webp"
+    },
+    "cartographer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "cartographer/motion.webp",
+        "cell": 256
+      },
+      "icon": "cartographer/icon.webp",
+      "bust": "cartographer/bust.webp",
+      "combat": {
+        "passive-icon": "cartographer/passive-icon.webp",
+        "active-icon": "cartographer/active-icon.webp",
+        "special-icon": "cartographer/special-icon.webp",
+        "attack": "cartographer/attack.webp",
+        "charge": "cartographer/charge.webp",
+        "impact": "cartographer/impact.webp",
+        "active": "cartographer/active.webp",
+        "special": "cartographer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "cartographer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              147
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              152
+            ]
+          }
+        }
+      },
+      "knockout": "cartographer/ko.webp"
+    },
+    "clockmaker": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "clockmaker/motion.webp",
+        "cell": 256
+      },
+      "icon": "clockmaker/icon.webp",
+      "bust": "clockmaker/bust.webp",
+      "combat": {
+        "passive-icon": "clockmaker/passive-icon.webp",
+        "active-icon": "clockmaker/active-icon.webp",
+        "special-icon": "clockmaker/special-icon.webp",
+        "attack": "clockmaker/attack.webp",
+        "charge": "clockmaker/charge.webp",
+        "impact": "clockmaker/impact.webp",
+        "active": "clockmaker/active.webp",
+        "special": "clockmaker/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "clockmaker/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              189
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              231
+            ]
+          }
+        }
+      },
+      "knockout": "clockmaker/ko.webp"
+    },
+    "jeweler": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "jeweler/motion.webp",
+        "cell": 256
+      },
+      "icon": "jeweler/icon.webp",
+      "bust": "jeweler/bust.webp",
+      "combat": {
+        "passive-icon": "jeweler/passive-icon.webp",
+        "active-icon": "jeweler/active-icon.webp",
+        "special-icon": "jeweler/special-icon.webp",
+        "attack": "jeweler/attack.webp",
+        "charge": "jeweler/charge.webp",
+        "impact": "jeweler/impact.webp",
+        "active": "jeweler/active.webp",
+        "special": "jeweler/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "jeweler/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              157
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              200
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "jeweler/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              97
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              161
+            ]
+          }
+        }
+      },
+      "knockout": "jeweler/ko.webp"
+    },
+    "observatory-keeper": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "observatory-keeper/motion.webp",
+        "cell": 256
+      },
+      "icon": "observatory-keeper/icon.webp",
+      "bust": "observatory-keeper/bust.webp",
+      "combat": {
+        "passive-icon": "observatory-keeper/passive-icon.webp",
+        "active-icon": "observatory-keeper/active-icon.webp",
+        "special-icon": "observatory-keeper/special-icon.webp",
+        "attack": "observatory-keeper/attack.webp",
+        "charge": "observatory-keeper/charge.webp",
+        "impact": "observatory-keeper/impact.webp",
+        "active": "observatory-keeper/active.webp",
+        "special": "observatory-keeper/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "observatory-keeper/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              196
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              148
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "observatory-keeper/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              142
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              149
+            ]
+          }
+        }
+      },
+      "knockout": "observatory-keeper/ko.webp"
+    },
+    "pastry-sculptor": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "pastry-sculptor/motion.webp",
+        "cell": 256
+      },
+      "icon": "pastry-sculptor/icon.webp",
+      "bust": "pastry-sculptor/bust.webp",
+      "combat": {
+        "passive-icon": "pastry-sculptor/passive-icon.webp",
+        "active-icon": "pastry-sculptor/active-icon.webp",
+        "special-icon": "pastry-sculptor/special-icon.webp",
+        "attack": "pastry-sculptor/attack.webp",
+        "charge": "pastry-sculptor/charge.webp",
+        "impact": "pastry-sculptor/impact.webp",
+        "active": "pastry-sculptor/active.webp",
+        "special": "pastry-sculptor/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "pastry-sculptor/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              205
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              167
+            ]
+          }
+        }
+      },
+      "attack": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "pastry-sculptor/attack.webp",
+          "frames": {
+            "basic-aim": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "basic-fire": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "heavy-aim": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "heavy-fire": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "basic-effect": [
+              262,
+              262,
+              256,
+              103
+            ],
+            "heavy-effect": [
+              522,
+              262,
+              256,
+              172
+            ]
+          }
+        }
+      },
+      "knockout": "pastry-sculptor/ko.webp"
+    },
+    "perfumer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "perfumer/motion.webp",
+        "cell": 256
+      },
+      "icon": "perfumer/icon.webp",
+      "bust": "perfumer/bust.webp",
+      "combat": {
+        "passive-icon": "perfumer/passive-icon.webp",
+        "active-icon": "perfumer/active-icon.webp",
+        "special-icon": "perfumer/special-icon.webp",
+        "attack": "perfumer/attack.webp",
+        "charge": "perfumer/charge.webp",
+        "impact": "perfumer/impact.webp",
+        "active": "perfumer/active.webp",
+        "special": "perfumer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "perfumer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              89
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              199
+            ]
+          }
+        }
+      },
+      "knockout": "perfumer/ko.webp"
+    },
+    "puppeteer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "puppeteer/motion.webp",
+        "cell": 256
+      },
+      "icon": "puppeteer/icon.webp",
+      "bust": "puppeteer/bust.webp",
+      "combat": {
+        "passive-icon": "puppeteer/passive-icon.webp",
+        "active-icon": "puppeteer/active-icon.webp",
+        "special-icon": "puppeteer/special-icon.webp",
+        "attack": "puppeteer/attack.webp",
+        "charge": "puppeteer/charge.webp",
+        "impact": "puppeteer/impact.webp",
+        "active": "puppeteer/active.webp",
+        "special": "puppeteer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "puppeteer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              170
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              203
+            ]
+          }
+        }
+      },
+      "knockout": "puppeteer/ko.webp"
+    },
+    "sound-engineer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "motion": {
+        "src": "sound-engineer/motion.webp",
+        "cell": 256
+      },
+      "icon": "sound-engineer/icon.webp",
+      "bust": "sound-engineer/bust.webp",
+      "combat": {
+        "passive-icon": "sound-engineer/passive-icon.webp",
+        "active-icon": "sound-engineer/active-icon.webp",
+        "special-icon": "sound-engineer/special-icon.webp",
+        "attack": "sound-engineer/attack.webp",
+        "charge": "sound-engineer/charge.webp",
+        "impact": "sound-engineer/impact.webp",
+        "active": "sound-engineer/active.webp",
+        "special": "sound-engineer/special.webp"
+      },
+      "skill": {
+        "poses": {},
+        "effects": {},
+        "atlas": {
+          "src": "sound-engineer/skill.webp",
+          "frames": {
+            "active-ready": [
+              2,
+              2,
+              256,
+              256
+            ],
+            "active-release": [
+              262,
+              2,
+              256,
+              256
+            ],
+            "special-ready": [
+              522,
+              2,
+              256,
+              256
+            ],
+            "special-release": [
+              2,
+              262,
+              256,
+              256
+            ],
+            "active-effect": [
+              262,
+              262,
+              256,
+              110
+            ],
+            "special-effect": [
+              522,
+              262,
+              256,
+              254
+            ]
+          }
+        }
+      },
+      "knockout": "sound-engineer/ko.webp"
     }
   },
   "arenas": {
