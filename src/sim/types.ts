@@ -216,7 +216,7 @@ export type SimEvent =
   | { type: 'card'; team: BattleSide; id: string }
   /** a card effect went off: Golden Parachute, Phoenix, Chain Reaction, Lightning Rod, … */
   | { type: 'proc'; a: number; card: string; b?: number; source?: string }
-  /** gacha overtime begins: damage ramps up, healing halves */
+  /** Gacha overtime begins: HP drains, damage ramps up, and healing is reduced */
   | { type: 'overtime' }
   | { type: 'skillLane'; a: number; from: { x: number; y: number }; to: { x: number; y: number }; width: number; duration: number; impact: boolean }
   | { type: 'areaWarning'; a: number; x: number; y: number; radius: number; duration: number }

@@ -55,4 +55,6 @@ export const TAG_REACH = 0.9;
  * taking it (fraction of own max HP × taken) and a slow trickle per second. A special needs
  * both full rage and an elapsed countdown. Casting restarts both.
  */
+export const OVERTIME_HP_DRAIN = .01;
+
 export const RAGE = { max: 100, dealt: 80, taken: 92, passive: 1.8 };

@@ -4,6 +4,7 @@ import { face } from './face';
 import { CARD_BY_ID } from '../data/cards';
 import { cardIcon } from './cards';
 import { skillIcon, type SkillKind } from './skillArt';
+import { OVERTIME_HP_DRAIN, RAGE } from '../sim/constants';
 import { statusBadges } from './combatStatus';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -12,15 +13,17 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 const cooldown = (seconds: number) => `${Math.ceil(seconds)}s`;
 
 function skillMeter(f: Fighter, kind: SkillKind) {
-  return `<span class="skill-meter ${kind}" role="img">${skillIcon(f.def.id, kind)}<span class="meter-value" aria-hidden="true"></span></span>`;
+  return `<span class="skill-meter ${kind}" role="img">${skillIcon(f.def.id, kind)}<span class="meter-value" aria-hidden="true"></span>${kind === 'special' ? '<span class="rage-track" aria-hidden="true"><i></i></span>' : ''}</span>`;
 }
 
 class SkillMeter {
   private value: HTMLElement;
+  private rageFill: HTMLElement | null;
   private label = '';
 
   constructor(private el: HTMLElement, private f: Fighter, private kind: SkillKind) {
     this.value = el.querySelector('.meter-value')!;
+    this.rageFill = el.querySelector('.rage-track i');
   }
 
   update() {
@@ -32,12 +35,14 @@ class SkillMeter {
     const ready = !silenced && f.state !== 'ko' && (active && recharge <= 0 || special && f.special === 'ready');
     const value = f.state === 'ko' || ready ? '' : recharge > 0 ? cooldown(recharge) : silenced ? '—' : special ? `${Math.floor(f.rage)}%` : '';
     const label = silenced && f.state !== 'ko' ? 'Silenced' : ready ? 'Ready' : value;
-    const key = `${label}/${value}`;
+    const rage = special ? Math.floor(f.rage / RAGE.max * 100) : 0;
+    const key = `${label}/${value}/${rage}`;
     if (this.label === key) return;
     this.label = key;
     this.value.textContent = value;
     this.value.hidden = !value;
     this.el.classList.toggle('ready', ready);
+    if (this.rageFill) this.rageFill.style.width = `${rage}%`;
     const description = `${f.def[kind].name}${label ? ` · ${label}` : ''}`;
     this.el.setAttribute('aria-label', description);
     this.el.parentElement!.title = description;
@@ -181,6 +186,7 @@ export class Hud {
   private royale = $('#royale-hud');
   private timer = $('#timer');
   private seedEl = $('#seed');
+  private overtime = $('#overtime-indicator');
   private nextDraft = $('#next-draft');
   private draftAlert = $('#draft-alert');
   private eliminationFeed = $('#elimination-feed');
@@ -225,6 +231,8 @@ export class Hud {
     }
     for (let i = 0; i < 4; i++) $(`#b${i}`).hidden = !this.banners.some((b) => b.el.id === `b${i}`);
     this.seedEl.textContent = `Seed ${sim.seed}`;
+    this.overtime.hidden = true;
+    this.overtime.textContent = `Overtime · −${OVERTIME_HP_DRAIN * 100}% max HP/s`;
     this.nextDraft.hidden = true;
     this.draftAlert.textContent = '';
     this.eliminationFeed.replaceChildren();
@@ -235,6 +243,7 @@ export class Hud {
 
   update(sim: Sim, dt: number, showDraft: boolean) {
     this.announcement = Math.max(0, this.announcement - dt);
+    this.overtime.hidden = !sim.overtime || sim.over;
     const draftIn = showDraft ? sim.nextDraftIn : null;
     const draftLabel = draftIn === null ? '' : `Next draft in ${Math.max(1, Math.ceil(draftIn))}s`;
     const soon = draftIn !== null && draftIn <= 5;

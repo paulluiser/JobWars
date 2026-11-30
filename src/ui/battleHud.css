@@ -100,3 +100,14 @@ body.portrait.royale #hud .clock { top: 170px; }
 body.portrait #hud .banner .meter-value { font-size: 9px; }
 body:is(.selecting, .drafting, .replaying, .titled) #fighter-markers { visibility: hidden; }
 body.portrait.tag #hud :is(#b2, #b3) { top: clamp(78px, 19cqw, 102px); }
+
+#overtime-indicator {
+  width: max-content; margin: 4px auto 0; padding: 3px 7px;
+  border: 1px solid #f0a88a; border-radius: 5px;
+  background: #55271c; color: #ffeddb;
+  font: 800 clamp(10px, 1.1cqw, 15px)/1.15 var(--ui);
+}
+body.tag.portrait #overtime-indicator { width: min-content; min-width: 76px; }
+.rage-track { position: absolute; inset: auto 2px 1px; height: 2px; border-radius: 2px; background: #241914; }
+.rage-track i { display: block; height: 100%; border-radius: inherit; background: #ffd166; }
+.skill-meter.special .meter-value { bottom: 3px; }

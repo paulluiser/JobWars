@@ -1,4 +1,4 @@
-import { ARENA_W, COMBAT, DT, RAGE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
+import { ARENA_W, COMBAT, DT, OVERTIME_HP_DRAIN, RAGE, TICK_RATE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
 import { augOf, CARD_BY_ID, type Aug, type GachaFormat } from '../data/cards';
 import { Rng } from './rng';
 import { kitOf } from './kits';
@@ -149,11 +149,12 @@ export class Sim {
   paused = false;
   surges = 0;
   overtime = false;
+  private overtimeStartedTick = 0;
 
   /** Hash only deterministic gameplay state. Timer callbacks are recreated from the input log. */
   checkpoint(): string {
     const state = [
-      this.tick, this.t, this.paused, this.surges, this.nextSurge, this.overtime,
+      this.tick, this.t, this.paused, this.surges, this.nextSurge, this.overtime, this.overtimeStartedTick,
       this.over, this.winner, this.rng.checkpoint(), this.seq, this.hazardId,
       ...(this.opts.manual ? [[...this.manual].sort(([a], [b]) => a - b)] : []),
       this.timers.map(({ at, seq }) => [at, seq]), this.fighters, this.hazards,
@@ -274,7 +275,7 @@ export class Sim {
   }
 
   private gainRage(f: Fighter, amount: number) {
-    if (!this.alive(f) || f.special === 'ready' || (f.state === 'cast' && f.casting === 'special')) return;
+    if (!this.alive(f) || f.special === 'ready') return;
     f.rage = Math.min(RAGE.max, f.rage + amount * f.aug.rageMul);
     if (f.specialCd === 0 && f.rage >= RAGE.max) {
       f.special = 'ready';
@@ -452,9 +453,18 @@ export class Sim {
     }
     this.t += DT;
     this.tick++;
-    if (!this.overtime && this.opts.overtimeAt && this.t >= this.opts.overtimeAt) {
+    if (!this.overtime && this.opts.overtimeAt !== undefined && this.t + 1e-9 >= this.opts.overtimeAt) {
       this.overtime = true;
+      this.overtimeStartedTick = this.tick;
       this.emit({ type: 'overtime' });
+    } else if (this.overtime && (this.tick - this.overtimeStartedTick) % TICK_RATE === 0) {
+      for (const f of this.fighters) {
+        if (!this.alive(f)) continue;
+        f.hp -= f.maxHp * OVERTIME_HP_DRAIN;
+        this.finishDamage(f, -1);
+      }
+      this.checkEnd();
+      if (this.over) return this.events;
     }
 
     for (const f of this.fighters) {
@@ -962,7 +972,7 @@ export class Sim {
       const chip = Math.max(1, Math.round(dmg * C.blockChip));
       this.emit({ type: 'blocked', a: a.idx, b: b.idx, dmg: chip, x: hx, y: hy });
       a.stats.damageDealt += chip;
-      this.damage(b, chip, a.idx);
+      this.attackDamage(a, b, chip);
       b.vx += (ux * 140) / b.def.weight;
       b.vy += (uy * 140) / b.def.weight;
       kit.onLanded?.(this, a, b, true);
@@ -1087,9 +1097,8 @@ export class Sim {
       b.vx += ux * kb;
       b.vy += uy * kb;
     }
-    this.gainRage(a, (dmg / b.maxHp) * RAGE.dealt);
     if (b.aug.grudge) b.augS.grudge = (b.augS.grudge ?? 0) + 1;
-    this.damage(b, dmg, a.idx);
+    this.attackDamage(a, b, dmg);
     if (kitOf(a).lifesteal) this.heal(a, dmg * (kitOf(a).lifesteal!(this, a)));
     if (a.aug.lifesteal) this.heal(a, dmg * a.aug.lifesteal);
     if (crit && a.aug.healOnCrit) this.heal(a, a.maxHp * a.aug.healOnCrit);
@@ -1106,9 +1115,9 @@ export class Sim {
     this.dealHit(a, b, Math.round(amount), false, amount > b.maxHp * 0.15, true, hx, hy, ux, uy, 200);
   }
 
-  damage(f: Fighter, dmg: number, source: number) {
-    if (!this.alive(f)) return;
-    if (this.has(f, 'invuln')) return;
+  damage(f: Fighter, dmg: number, source: number, attack = false): number {
+    if (!this.alive(f)) return 0;
+    if (this.has(f, 'invuln')) return 0;
     const sh = this.status(f, 'shield');
     if (sh && dmg > 0) {
       const take = Math.min(sh.value, dmg);
@@ -1116,13 +1125,25 @@ export class Sim {
       dmg -= take;
       this.emit({ type: 'shieldHit', b: f.idx, absorbed: Math.round(take) });
       if (sh.value <= 0) f.statuses = f.statuses.filter((s) => s !== sh);
-      if (dmg <= 0) return;
+      if (dmg <= 0) return 0;
     }
     dmg *= kitOf(f).damageTakenMul?.(this, f) ?? 1;
+    const previous = f.hp;
     f.hp -= dmg;
     if (this.has(f, 'lifeSupport') && f.hp < 1) f.hp = 1;
     kitOf(f).onDamaged?.(this, f, dmg);
-    this.gainRage(f, (dmg / f.maxHp) * RAGE.taken);
+    const lost = Math.max(0, previous - Math.max(0, f.hp));
+    if (attack) this.gainRage(f, (lost / f.maxHp) * RAGE.taken);
+    this.finishDamage(f, source);
+    return lost;
+  }
+
+  private attackDamage(a: Fighter, b: Fighter, amount: number) {
+    const lost = this.damage(b, amount, a.idx, true);
+    if (lost > 0 && a !== b) this.gainRage(a, (lost / b.maxHp) * RAGE.dealt);
+  }
+
+  private finishDamage(f: Fighter, source: number) {
     if (f.hp <= 0 && this.saveFromKO(f)) return;
     if (f.hp > 0 && f.aug.secondWind && !f.augS.secondWind && f.hp <= f.maxHp * 0.25) {
       f.augS.secondWind = 1;
