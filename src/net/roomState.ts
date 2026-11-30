@@ -1,4 +1,4 @@
-import { ACTIVE, ATTACK, CHARGE, SPECIAL, type ManualEvent } from '../sim/manual';
+import { ACTIVE, ATTACK, CHARGE, MANUAL_INPUT_INTERVAL_MS, SPECIAL, type ManualEvent } from '../sim/manual';
 import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
 import { GACHA } from '../data/cards';
 import { byId } from '../data/roster';
@@ -28,7 +28,7 @@ export class Room {
   expires: number;
   log: Pick[] = [];
   inputs: ManualEvent[] = [];
-  private inputAt = [-Infinity, -Infinity];
+  private inputRate = [0, 1].map(() => ({ at: 0, credit: 3 }));
   private manualReportAt = [-Infinity, -Infinity];
   rerolls: number[];
   private eligible: BattleSide[] = [0, 1];
@@ -138,12 +138,16 @@ export class Room {
     switch (action.t) {
       case 'input': {
         if (!this.rules.manual || this.phase !== 'fight' || now < this.at ||
-          (team !== 0 && team !== 1) || now - this.inputAt[team] < 40 ||
+          (team !== 0 && team !== 1) ||
           ![action.x, action.y].every((axis) => Number.isFinite(axis) && Math.abs(axis) <= 1) ||
           !Number.isInteger(action.buttons) || action.buttons < 0 || action.buttons > (ATTACK | ACTIVE | SPECIAL | CHARGE)) return false;
         const tick = Math.max(targetTick(this, now) + 1, this.inputs.at(-1)?.tick ?? 0);
         if (tick >= this.boundary) return false;
-        this.inputAt[team] = now;
+        const rate = this.inputRate[team];
+        const credit = Math.min(3, rate.credit + Math.max(0, now - rate.at) / MANUAL_INPUT_INTERVAL_MS);
+        if (credit < 1) return false;
+        rate.credit = credit - 1;
+        rate.at = now;
         this.inputs.push({ tick, team, x: action.x, y: action.y, buttons: action.buttons });
         return true;
       }

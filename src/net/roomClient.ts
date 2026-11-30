@@ -1,3 +1,4 @@
+import { MANUAL_DELAY_MS, manualPlaybackDelay } from '../sim/manual';
 import { ROOM_RULES } from './roomVersion';
 import { ROOM_WIRE_VERSION, type RoomAction, type RoomPacket, type RoomView } from './roomWire';
 import { PVP_MODES, type PvpMode } from './pvpModes';
@@ -81,6 +82,11 @@ export class RoomClient {
   onState: (room: RoomView) => void = () => {};
   onStatus: (message: string) => void = () => {};
   private offset: number;
+  private playbackDelay = MANUAL_DELAY_MS;
+
+  get manualDelay() { return this.playbackDelay; }
+  get inputReady() { return !this.ended && this.ws.readyState === WebSocket.OPEN; }
+  noteLateInput() { this.playbackDelay = Math.min(240, this.playbackDelay + 20); }
   private ws: WebSocket;
   private ended = false;
   private reconnecting = false;
@@ -125,11 +131,14 @@ export class RoomClient {
 
   private bind(ws: WebSocket) {
     this.ws = ws;
+    this.playbackDelay = MANUAL_DELAY_MS;
     ws.onmessage = (event) => {
       if (this.ws !== ws || this.ended) return;
       const packet = JSON.parse(event.data) as RoomPacket;
       if (packet.t === 'pong') {
-        this.offset = packet.now - (packet.sent + performance.now()) / 2;
+        const received = performance.now();
+        this.offset = packet.now - (packet.sent + received) / 2;
+        this.playbackDelay = manualPlaybackDelay(Math.max(0, received - packet.sent));
       } else if (packet.t === 'input') {
         if (packet.match === this.view.match) this.view.inputs?.push(packet.input);
       } else if (packet.t === 'state') {

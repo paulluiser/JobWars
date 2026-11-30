@@ -1,4 +1,4 @@
-import { MANUAL_DELAY_MS, type ManualInput } from './sim/manual';
+import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
 import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
@@ -921,7 +921,7 @@ export class Game {
       const input = this.manualControls.sample();
       const elapsed = current - this.lastManualSent;
       const moving = input.x !== 0 || input.y !== 0;
-      if (elapsed >= 70 && (input.buttons || input.x !== this.lastManualInput.x ||
+      if (room.inputReady && elapsed >= MANUAL_INPUT_INTERVAL_MS && (input.buttons || input.x !== this.lastManualInput.x ||
         input.y !== this.lastManualInput.y || (moving && elapsed >= 220))) {
         room.send({ t: 'input', match: view.match, ...input });
         this.lastManualSent = current;
@@ -931,6 +931,7 @@ export class Game {
       const inputs = view.inputs ?? [];
       const seen = run.manualInputsSeen ?? 0;
       if (inputs.length > seen && inputs.slice(seen).some((event) => event.tick < this.sim.tick)) {
+        room.noteLateInput();
         const correction = roomSimulation(view);
         stepRoom(correction, view.log, this.sim.tick, undefined, inputs);
         this.sim = correction;
@@ -940,7 +941,7 @@ export class Game {
       }
       run.manualInputsSeen = inputs.length;
     }
-    const target = view.phase === 'draft' ? view.tick : targetTick(view, current - (manual ? MANUAL_DELAY_MS : 0));
+    const target = view.phase === 'draft' ? view.tick : targetTick(view, current - (manual ? room.manualDelay : 0));
     const before = this.sim.tick;
     const catchUp = target - before > 12;
     stepRoom(this.sim, view.log, Math.min(target, before + 480), (events) => {
@@ -1490,6 +1491,7 @@ export class Game {
               this.manualControls.consume();
             }
             this.handle(this.sim.step());
+            if (this.manualBattle && !this.sim.over) this.juice.hitstop = Math.min(0.03, this.juice.hitstop);
             if (this.sim.paused) {
               // gacha surge: replays re-apply the recorded picks; live fights ask each side
               this.acc = 0;
@@ -1518,7 +1520,7 @@ export class Game {
     const fighter = this.manualBattle ? this.sim.fighters.find((f) => f.team === (this.spec.localSide ?? 0)) : undefined;
     if (fighter) {
       const visible = this.started && !this.sim.over && (!room || room.view.phase === 'fight');
-      const enabled = !!battle && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
+      const enabled = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
       this.manualControls.show(visible, enabled);
       if (enabled) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
       for (const combatant of this.sim.fighters) {

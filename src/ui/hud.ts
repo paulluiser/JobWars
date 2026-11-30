@@ -168,6 +168,7 @@ export class Hud {
   private timer = $('#timer');
   private seedEl = $('#seed');
   private nextDraft = $('#next-draft');
+  private draftAlert = $('#draft-alert');
   private eliminationFeed = $('#elimination-feed');
   private eliminations: { item: HTMLLIElement; remaining: number }[] = [];
   private vig = [$('#vig0'), $('#vig1')];
@@ -199,6 +200,7 @@ export class Hud {
     for (let i = 0; i < 4; i++) $(`#b${i}`).hidden = !this.banners.some((b) => b.el.id === `b${i}`);
     this.seedEl.textContent = `Seed ${sim.seed}`;
     this.nextDraft.hidden = true;
+    this.draftAlert.textContent = '';
     this.eliminationFeed.replaceChildren();
     this.eliminations.length = 0;
     this.callEl.className = '';
@@ -209,7 +211,11 @@ export class Hud {
     this.announcement = Math.max(0, this.announcement - dt);
     const draftIn = showDraft ? sim.nextDraftIn : null;
     const draftLabel = draftIn === null ? '' : `Next draft in ${Math.max(1, Math.ceil(draftIn))}s`;
+    const soon = draftIn !== null && draftIn <= 5;
     this.nextDraft.hidden = !draftLabel;
+    this.nextDraft.classList.toggle('approaching', soon);
+    const alert = soon ? 'Card draft approaching' : '';
+    if (this.draftAlert.textContent !== alert) this.draftAlert.textContent = alert;
     if (this.nextDraft.textContent !== draftLabel) this.nextDraft.textContent = draftLabel;
     for (const entry of this.eliminations) entry.remaining -= dt;
     while (this.eliminations[0]?.remaining <= 0) this.eliminations.shift()!.item.remove();

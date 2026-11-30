@@ -943,7 +943,8 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
 #manual-controls {
   position: absolute;
   z-index: 3;
-  inset: auto clamp(9px, 2.5cqw, 36px) clamp(16px, 3cqw, 34px);
+  inset: auto max(10px, 2.5cqw, env(safe-area-inset-right)) max(16px, 3cqw, env(safe-area-inset-bottom))
+    max(10px, 2.5cqw, env(safe-area-inset-left));
   display: flex;
   justify-content: space-between;
   align-items: end;
@@ -1039,7 +1040,29 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
   font: 900 clamp(11px, 2.3cqw, 15px)/1.1 var(--ui); text-shadow: 0 1px 2px #24160d;
 }
 @media (any-pointer: coarse) {
-  .move-stick:not(.floating) { visibility: hidden; }
+  .move-stick:not(.floating) {
+    opacity: .64;
+    border-color: #a58964;
+    background: radial-gradient(circle, #483927 45%, #2b241caa 46%);
+  }
+  .move-stick:not(.floating)::before {
+    content: '';
+    position: absolute;
+    inset: 12%;
+    border: 1px dashed #d9c094;
+    border-radius: 50%;
+  }
+}
+@media (max-height: 475px) and (orientation: landscape) {
+  #manual-controls { bottom: max(9px, env(safe-area-inset-bottom)); }
+  .move-stick { width: clamp(62px, 17cqh, 82px); }
+  .manual-actions { --skill-size: clamp(44px, 11vh, 54px); --attack-size: clamp(52px, 14vh, 65px); }
+  .attack-charge { bottom: calc(100% + 4px); }
+}
+@container (max-width: 360px) {
+  .manual-battle #controls { padding-inline: 5px; gap: 4px; }
+  .manual-battle #controls button { padding-inline: 5px; }
+  body.portrait.manual-battle .clock { top: max(93px, calc(16 * var(--u))); }
 }
 @container (max-width: 600px) {
   .match-row:has([data-v='manual1']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }

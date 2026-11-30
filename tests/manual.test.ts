@@ -1,5 +1,5 @@
 import { AttackHold } from '../src/ui/attackHold';
-import { ATTACK, CHARGE } from '../src/sim/manual';
+import { ATTACK, CHARGE, manualPlaybackDelay } from '../src/sim/manual';
 import { expect, it } from 'vitest';
 import { ROSTER } from '../src/data/roster';
 import { Sim } from '../src/sim/sim';
@@ -22,7 +22,9 @@ it('accepts only valid manual inputs and limits input frequency per seat', () =>
   expect(room.act(0, input, room.at - 1)).toBe(false);
   expect(room.act(0, { ...input, x: 99 }, room.at)).toBe(false);
   expect(room.act(0, input, room.at)).toBe(true);
-  expect(room.act(0, input, room.at + 1)).toBe(false);
+  expect(room.act(0, input, room.at + 1)).toBe(true);
+  expect(room.act(0, input, room.at + 2)).toBe(true);
+  expect(room.act(0, input, room.at + 3)).toBe(false);
   expect(room.act(1, input, room.at + 1)).toBe(true);
 });
 
@@ -158,4 +160,10 @@ it('holds a wound-up manual charge until the target enters the actual hit range'
   target.x = attacker.x + reach - 4;
   expect(sim.step()).toContainEqual({ type: 'chargeRelease', a: 0 });
   expect(attacker.stats.swings).toBe(1);
+});
+
+it('uses a shorter playback buffer on fast connections and keeps headroom for slower ones', () => {
+  expect(manualPlaybackDelay(10)).toBe(65);
+  expect(manualPlaybackDelay(180)).toBe(135);
+  expect(manualPlaybackDelay(800)).toBe(200);
 });
