@@ -1,5 +1,6 @@
 import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
+import { PvpChat } from './ui/pvpChat';
 import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
@@ -68,9 +69,9 @@ export interface MatchSpec {
   resultActions?: string;
 }
 
-const ROOM_RESULTS = '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="share">Share this fight</button><button data-act="pvpleave">Leave</button>';
+const ROOM_RESULTS = '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="share">Share this fight</button><button data-act="pvpchat">Chat</button><button data-act="pvpleave">Leave</button>';
 const DISPLAY_NAME_KEY = 'pvpDisplayName';
-const ROYALE_RESULTS = '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="pvpleave">Leave</button>';
+const ROYALE_RESULTS = '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="pvpchat">Chat</button><button data-act="pvpleave">Leave</button>';
 interface RoomRun {
   match: number;
   draft: number;
@@ -90,6 +91,7 @@ export class Game {
   scene = new Scene(this.juice);
   sfx = new Sfx();
   hud = new Hud();
+  chat!: PvpChat;
   private manualControls!: ManualControls;
   private lastManualInput: ManualInput = { x: 0, y: 0, buttons: 0 };
   private lastManualSent = -Infinity;
@@ -141,6 +143,7 @@ export class Game {
     await loadArt(); // real art where the pipeline has produced it; placeholders everywhere else
     await this.scene.init(stage, layout, portraitH);
     this.manualControls = new ManualControls(stage);
+    this.chat = new PvpChat(stage, () => this.manualControls.reset());
     this.cutscene = new Cutscene(stage);
     this.intro = new Intro(stage, () => this.skipIntro());
     this.draft = new DraftOverlay(stage);
@@ -203,6 +206,7 @@ export class Game {
 
   newFight(seed: number, simulation?: Sim) {
     this.seed = seed;
+    if (this.spec.kind === 'pvp') this.startChat();
     // team 0 = blue (left / top-left), team 1 = red; the picks are split down the middle
     const h = this.blueCount;
     this.sim = simulation ?? new Sim([this.picks.slice(0, h), this.picks.slice(h)], seed, this.simOpts());
@@ -355,6 +359,7 @@ export class Game {
     this.started = false;
     this.drafting = false;
     this.draft?.cancel();
+    this.chat?.reset();
     this.hideBuffs();
     this.paused = false;
     this.replaying = false;
@@ -650,6 +655,24 @@ export class Game {
     }
   }
 
+  private startChat() {
+    const room = this.roomLink;
+    if (room) {
+      room.onChat = (message) => this.chat.receive(message.name, message, message.team === room.view.team);
+      this.chat.start((content) => room.sendChat(content));
+      return;
+    }
+    const session = this.pvp.session;
+    if (!session) return;
+    session.onChat = (content) => this.chat.receive(session.oppName, content, false);
+    this.chat.start((content) => {
+      if (session.closed) return false;
+      session.send({ t: 'chat', ...content });
+      this.chat.receive(session.playerName, content, true);
+      return true;
+    });
+  }
+
   private applyRoom(view: RoomView, drawLobby: () => void) {
     const room = this.roomLink;
     if (!room) return;
@@ -821,6 +844,7 @@ export class Game {
       this.hud.callout('WAITING FOR OTHER PICKS');
       return;
     }
+    this.chat.close(false);
     document.body.classList.add('drafting');
     const team = view.team;
     const fighters = view.lineups![team].map((id) => byId(id)!);
@@ -853,6 +877,7 @@ export class Game {
   private showRoomResult(view: RoomView, run: RoomRun) {
     const result = view.result!;
     run.shownResult = true;
+    this.chat.close(false);
     this.introT = 0;
     this.intro.stop();
     this.sfx.mood('off');
@@ -1095,7 +1120,7 @@ export class Game {
         send: (t, n, reroll, id) => sess.send({ t: 'card', team: t, pick: n, reroll, id }),
       },
       onEnd: (sim) => void this.pvpFinish(sim, me),
-      resultActions: '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="share">Share this fight</button><button data-act="pvpleave">Leave</button>',
+      resultActions: '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="share">Share this fight</button><button data-act="pvpchat">Chat</button><button data-act="pvpleave">Leave</button>',
     };
     document.body.classList.add('pvp');
     this.start(seed);
@@ -1413,6 +1438,7 @@ export class Game {
       const first = offers();
       if (!first.length) return '';
       const names = spec.names ?? ['You', 'CPU'];
+      this.chat.close(false);
       const card: Card = await this.draft.pick({
         title: pick === 0 ? 'Choose your first card' : `Card pick ${pick + 1}`,
         subtitle: pick === 0 ? `Draft every ${spec.extra?.surgeEvery ?? GACHA.surgeEvery} seconds of combat. Both sides share the round’s rarity.` : `${Math.round(this.sim?.t ?? 0)}s · the fight is paused`,
@@ -1548,7 +1574,7 @@ export class Game {
     if (fighter) {
       const visible = this.started && !this.sim.over && (!room || room.view.phase === 'fight');
       const spectating = !!this.sim.opts.royale && fighter.state === 'ko';
-      const active = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
+      const active = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.chat.open && !this.panel.classList.contains('show');
       this.manualControls.show(visible, active && !spectating, spectating);
       if (active && !spectating) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
       for (const combatant of this.sim.fighters) {
@@ -1590,6 +1616,7 @@ export class Game {
       if (!this.manualBattle && this.endT < 0 && this.ko && !this.replaying && !this.replayed && this.juice.enabled && this.replayOn && this.sim.over && this.sim.tick === this.ko.tick) {
         this.startReplay();
       } else if (this.endT < 0) {
+        this.chat.close(false);
         this.replaying = false;
         this.scene.focus = null;
         document.body.classList.remove('replaying');

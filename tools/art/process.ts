@@ -231,6 +231,22 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       continue;
     }
 
+    if (id === 'emotes') {
+      const { sliceGrid } = await import('./props');
+      const sheets = [
+        { file: 'sheet.png', rows: 2, names: ['gg', 'hello', 'wow', 'laugh', 'sorry', 'cheer'] },
+        { file: 'taunts.png', rows: 1, names: ['slow', 'niceTry', 'all'] },
+      ];
+      for (const { file, rows, names } of sheets) {
+        const src = join(dir, file);
+        if (!existsSync(src)) continue;
+        const images = await sliceGrid(src, outDir, names, 3, rows, 'emotes', 128, { defringe: () => 'icon' });
+        const n = Object.keys(images).length;
+        report.files.push({ src, out: `${outDir}/ (${n} chat emotes)`, bgRemoved: 0, size: [128, 128], warnings: n < names.length ? [`only ${n} of ${names.length} chat emotes found`] : [] });
+      }
+      continue;
+    }
+
     if (id === 'cards') {
       const { sliceGrid } = await import('./props');
       const { CARD_ART_NAMES, EXPANSION_ART_SHEETS } = await import('./cardnames');

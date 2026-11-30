@@ -1,6 +1,6 @@
 import { MANUAL_DELAY_MS, manualPlaybackDelay } from '../sim/manual';
 import { ROOM_RULES } from './roomVersion';
-import { ROOM_WIRE_VERSION, type RoomAction, type RoomPacket, type RoomView } from './roomWire';
+import { chatContent, chatPhase, ROOM_WIRE_VERSION, type ChatContent, type RoomAction, type RoomPacket, type RoomView } from './roomWire';
 import { PVP_MODES, type PvpMode } from './pvpModes';
 
 export const roomService = import.meta.env.VITE_PVP_ROOM_URL?.trim();
@@ -80,6 +80,7 @@ export class RoomClient {
   view: RoomView;
   code: string;
   onState: (room: RoomView) => void = () => {};
+  onChat: (message: Extract<RoomPacket, { t: 'chat' }>) => void = () => {};
   onStatus: (message: string) => void = () => {};
   private offset: number;
   private playbackDelay = MANUAL_DELAY_MS;
@@ -141,6 +142,8 @@ export class RoomClient {
         this.playbackDelay = manualPlaybackDelay(Math.max(0, received - packet.sent));
       } else if (packet.t === 'input') {
         if (packet.match === this.view.match) this.view.inputs?.push(packet.input);
+      } else if (packet.t === 'chat') {
+        if (packet.match === this.view.match && chatContent(packet)) this.onChat(packet);
       } else if (packet.t === 'state') {
         this.accept(packet);
         this.onState(this.view);
@@ -185,6 +188,13 @@ export class RoomClient {
     if (action.t === 'unlock') this.pending.delete('lock');
     if (action.t !== 'start' && action.t !== 'input') this.pending.set(action.t === 'reroll' ? `reroll-${action.pick}-${action.reroll}` : action.t, action);
     this.sendRaw(action);
+  }
+
+  sendChat(value: ChatContent) {
+    const content = chatContent(value);
+    if (!content || !this.inputReady || !chatPhase(this.view.phase)) return false;
+    this.sendRaw({ t: 'chat', match: this.view.match, ...content });
+    return true;
   }
 
   private sendRaw(packet: object) {

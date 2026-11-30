@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { PVP_MODES, type PvpMode } from '../src/net/pvpModes';
 import { Room, type RoomState } from '../src/net/roomState';
 import type { ManualEvent } from '../src/sim/manual';
-import { normalizeDisplayName, ROOM_CODE, ROOM_WIRE_VERSION, type RoomAction, type RoomPacket } from '../src/net/roomWire';
+import { CHAT_INTERVAL_MS, chatContent, chatPhase, normalizeDisplayName, ROOM_CODE, ROOM_WIRE_VERSION, type RoomAction, type RoomPacket } from '../src/net/roomWire';
 import { ROOM_RULES } from '../src/net/roomVersion';
 import type { BattleSide } from '../src/sim/types';
 
@@ -39,7 +39,7 @@ async function createRoom(env: Env, action: 'create' | 'pair', params: URLSearch
   return new Response('Could not reserve a room. Try again.', { status: 503 });
 }
 
-interface RoomSocket { team: BattleSide; code: string; token?: string }
+interface RoomSocket { team: BattleSide; code: string; token?: string; lastChatAt?: number }
 
 export class PvpRoom extends DurableObject<Env> {
   private room?: Room;
@@ -103,15 +103,16 @@ export class PvpRoom extends DurableObject<Env> {
       await this.save();
     }
     const prior = this.ctx.getWebSockets().find((ws) => this.attachment(ws).team === team && ws.readyState === WebSocket.OPEN);
+    const lastChatAt = prior ? this.attachment(prior).lastChatAt : undefined;
     if (prior) prior.close(4001, 'Replaced by a newer connection');
-    const socket = openSocket(this.ctx, { team, code, token: room.seats[team]!.token } satisfies RoomSocket);
+    const socket = openSocket(this.ctx, { team, code, token: room.seats[team]!.token, lastChatAt } satisfies RoomSocket);
     this.broadcast(socket.server);
     return socket.response;
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string' || raw.length > 512 || !this.room) return;
-    let action: { t?: string; sent?: number };
+    let action: { t?: string; sent?: number; match?: number };
     try { action = JSON.parse(raw); } catch { return; }
     if (!action || typeof action.t !== 'string') return;
     if (action.t === 'ping' && Number.isFinite(action.sent)) {
@@ -120,6 +121,19 @@ export class PvpRoom extends DurableObject<Env> {
     }
     const room = this.room;
     const now = Date.now();
+    if (action.t === 'chat') {
+      const content = chatContent(action);
+      if (!content || action.match !== room.match || !chatPhase(room.phase) || !this.connected(ws, room)) return;
+      const sender = this.attachment(ws);
+      if (now - (sender.lastChatAt ?? -Infinity) < CHAT_INTERVAL_MS) return;
+      ws.serializeAttachment({ ...sender, lastChatAt: now });
+      for (const socket of this.ctx.getWebSockets()) {
+        if (this.connected(socket, room)) {
+          send(socket, { t: 'chat', match: room.match, team: sender.team, name: room.seats[sender.team]?.displayName ?? `Player ${sender.team + 1}`, ...content });
+        }
+      }
+      return;
+    }
     if (room.elapse(now)) await this.changed();
     if (this.room !== room || !this.connected(ws, room)) return;
     const { team } = this.attachment(ws);

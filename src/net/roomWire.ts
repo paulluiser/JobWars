@@ -7,6 +7,37 @@ import type { PvpMode } from './pvpModes';
 export const ROOM_WIRE_VERSION = 1;
 export const ROOM_CODE = /^[A-HJ-NP-Z2-9]{5}$/;
 export const MAX_DISPLAY_NAME_LENGTH = 24;
+export const CHAT_LIMIT = 120;
+export const CHAT_INTERVAL_MS = 1000;
+
+export function normalizeChat(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > CHAT_LIMIT ||
+    /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u.test(value)) return null;
+  const text = value.normalize('NFC').trim();
+  return text && text.length <= CHAT_LIMIT ? text : null;
+}
+
+export const CHAT_EMOTES = {
+  gg: 'Good game', hello: 'Hello', wow: 'Wow', laugh: 'Laugh', sorry: 'Sorry', cheer: 'Let’s go',
+  slow: 'Too slow', niceTry: 'Nice try', all: 'Is that all?',
+} as const;
+export type ChatEmote = keyof typeof CHAT_EMOTES;
+export type ChatContent = { text: string; emote?: never } | { emote: ChatEmote; text?: never };
+
+export function chatContent(value: unknown): ChatContent | null {
+  if (typeof value !== 'object' || !value) return null;
+  const { text, emote } = value as { text?: unknown; emote?: unknown };
+  if (text !== undefined && emote === undefined) {
+    const cleaned = normalizeChat(text);
+    return cleaned ? { text: cleaned } : null;
+  }
+  if (text === undefined && typeof emote === 'string' && Object.hasOwn(CHAT_EMOTES, emote)) {
+    return { emote: emote as ChatEmote };
+  }
+  return null;
+}
+
+export const chatPhase = (phase: Phase) => phase === 'fight' || phase === 'draft' || phase === 'result';
 
 export function normalizeDisplayName(value: unknown): string | null {
   if (typeof value !== 'string' || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u.test(value)) return null;
@@ -62,6 +93,7 @@ export type RoomAction =
   | { t: 'leave'; match: number };
 
 export type RoomPacket =
+  | ({ t: 'chat'; match: number; team: BattleSide; name: string } & ChatContent)
   | { t: 'input'; match: number; input: ManualEvent }
   | { t: 'state'; code: string; token?: string; now: number; room: RoomView }
   | { t: 'pong'; sent: number; now: number }

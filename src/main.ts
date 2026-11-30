@@ -131,6 +131,9 @@ function act(name: string, el?: HTMLElement | null) {
     case 'storymap':
       game.showStory();
       break;
+    case 'pvpchat':
+      if (el instanceof HTMLButtonElement) game.chat.togglePanel(el);
+      break;
     case 'pvprematch':
       game.pvpRematch();
       break;
@@ -187,6 +190,13 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keyup', (e) => { game.manualKey(e, false); });
 document.addEventListener('keydown', (e) => {
+  if (game.chat?.open) {
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      game.chat.close();
+    }
+    return;
+  }
   if ((e.target as HTMLElement).closest('input, textarea, select')) return;
   if (game.manualKey(e, true)) { e.preventDefault(); return; }
   if (e.repeat) return;

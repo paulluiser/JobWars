@@ -8,6 +8,7 @@ class TestSocket extends EventTarget {
   readyState = TestSocket.OPEN;
   sent: { t: string }[] = [];
   onclose?: (event: { code: number }) => void;
+  onmessage?: (event: MessageEvent<string>) => void;
 
   constructor(readonly url: URL) {
     super();
@@ -66,6 +67,37 @@ describe('room reconnect', () => {
     resumed.snapshot(room.view(0));
     await vi.advanceTimersByTimeAsync(0);
     expect(resumed.sent.map((action) => action.t)).toEqual(accepted ? ['ping', 'unlock'] : ['ping']);
+    client.close(false);
+  });
+
+  it('receives current-round chat and never replays it when reconnecting', async () => {
+    const { RoomClient } = await import('../src/net/roomClient');
+    const room = new Room('classic1', 1000);
+    room.sit(1000, 1000, 'blue');
+    room.sit(1000, 1000, 'red');
+    const open = RoomClient.open({ mode: 'classic1', mmr: 1000 }, new AbortController().signal, () => {});
+    const first = TestSocket.sockets[0];
+    room.act(0, { t: 'lock', match: 1, ids: ['chef'] }, 1000);
+    room.act(1, { t: 'lock', match: 1, ids: ['nurse'] }, 1000);
+    first.snapshot(room.view(0));
+    const client = await open;
+    const receive = vi.fn();
+    client.onChat = receive;
+    expect(client.sendChat({ emote: 'hello' })).toBe(true);
+    expect(first.sent.at(-1)).toEqual({ t: 'chat', match: 1, emote: 'hello' });
+
+    const chat = { t: 'chat', match: 1, team: 1, name: 'Rival', text: 'Good game!' } as const;
+    for (const packet of [{ ...chat, match: 0 }, { ...chat, text: '' }, chat]) {
+      first.onmessage?.(new MessageEvent('message', { data: JSON.stringify(packet) }));
+    }
+    expect(receive).toHaveBeenCalledExactlyOnceWith(chat);
+    first.close();
+    expect(client.sendChat({ text: 'Trying while disconnected' })).toBe(false);
+    await vi.advanceTimersByTimeAsync(400);
+    const resumed = TestSocket.sockets[1];
+    resumed.snapshot(room.view(0));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(resumed.sent.map(({ t }) => t)).toEqual(['ping']);
     client.close(false);
   });
 });

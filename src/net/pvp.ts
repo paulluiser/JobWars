@@ -4,7 +4,7 @@ import { CARD_BY_ID, GACHA } from '../data/cards';
 import { pvpIceConfig } from './ice';
 import { PVP_MODES, type PvpMode } from './pvpModes';
 import { ROOM_RULES } from './roomVersion';
-import { normalizeDisplayName } from './roomWire';
+import { CHAT_INTERVAL_MS, chatContent, normalizeDisplayName, type ChatContent } from './roomWire';
 export { PVP_MODES, type PvpMode } from './pvpModes';
 
 /**
@@ -26,6 +26,7 @@ export type Msg =
   | { t: 'start'; seed: number; lineups: [string[], string[]] }
   | { t: 'card'; team: number; pick: number; reroll: number; id: string }
   | { t: 'result'; winner: number; hash: string }
+  | ({ t: 'chat' } & ChatContent)
   | { t: 'rematch' }
   | { t: 'bye' };
 
@@ -48,6 +49,8 @@ function validMessage(value: unknown, mode: PvpMode): value is Msg {
     case 'result':
       return (m.winner === -1 || m.winner === 0 || m.winner === 1)
         && typeof m.hash === 'string' && m.hash.length <= 128;
+    case 'chat':
+      return !!chatContent(m);
     case 'unlock':
     case 'bye':
     case 'rematch':
@@ -73,11 +76,20 @@ export class PvpSession {
   private inbox: Msg[] = [];
   private established = false;
   closed = false;
+  onChat: ((content: ChatContent) => void) | null = null;
+  private lastChatAt = -Infinity;
   onClose: (() => void) | null = null;
 
   private constructor(private peers: Peer[], readonly conn: DataConnection, readonly host: boolean, private matchMode: PvpMode) {
     conn.on('data', (m) => {
       if (this.closed || !validMessage(m, this.mode)) return;
+      if (m.t === 'chat') {
+        const now = performance.now();
+        if (!this.onChat || now - this.lastChatAt < CHAT_INTERVAL_MS) return;
+        this.lastChatAt = now;
+        this.onChat(chatContent(m)!);
+        return;
+      }
       if (m.t === 'bye') return this.lost();
       if (m.t === 'rematch') {
         // The ordered channel has already delivered the previous round's pick messages.
