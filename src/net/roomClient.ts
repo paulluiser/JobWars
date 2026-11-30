@@ -130,6 +130,8 @@ export class RoomClient {
       const packet = JSON.parse(event.data) as RoomPacket;
       if (packet.t === 'pong') {
         this.offset = packet.now - (packet.sent + performance.now()) / 2;
+      } else if (packet.t === 'input') {
+        if (packet.match === this.view.match) this.view.inputs?.push(packet.input);
       } else if (packet.t === 'state') {
         this.accept(packet);
         this.onState(this.view);
@@ -172,7 +174,7 @@ export class RoomClient {
     if (this.ended) return;
     if (action.t === 'lock') this.pending.delete('unlock');
     if (action.t === 'unlock') this.pending.delete('lock');
-    if (action.t !== 'start') this.pending.set(action.t === 'reroll' ? `reroll-${action.pick}-${action.reroll}` : action.t, action);
+    if (action.t !== 'start' && action.t !== 'input') this.pending.set(action.t === 'reroll' ? `reroll-${action.pick}-${action.reroll}` : action.t, action);
     this.sendRaw(action);
   }
 

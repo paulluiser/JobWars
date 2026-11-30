@@ -2,8 +2,9 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { arenaArt, propTex, type ArenaArt } from './art';
 import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
-import { ARENA_H, ARENA_W } from '../sim/constants';
+import { ARENA_H, ARENA_W, TAG_SCALE } from '../sim/constants';
 import type { Sim } from '../sim/sim';
+import type { Fighter, Team } from '../sim/types';
 import { FighterView, ROYALE_FIGHTER_SCALE } from './fighterView';
 import { Fx } from './fx';
 import type { Juice } from './juice';
@@ -38,6 +39,7 @@ export class Scene {
   private overFx = new Container();
   private castLabels = new Container();
   private groundLayer!: Container;
+  private reachRings = [0, 1].map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
   views: FighterView[] = [];
   layout: Layout = 'landscape';
@@ -67,6 +69,10 @@ export class Scene {
     this.entities.sortableChildren = true;
     const groundFx = new Container();
     this.groundLayer = groundFx;
+    for (const { ring } of this.reachRings) {
+      ring.visible = false;
+      groundFx.addChild(ring);
+    }
     this.world.addChild(this.floor, groundFx, this.entities, this.overFx, this.castLabels);
     this.app.stage.addChild(this.world);
     this.fx = new Fx(this.app.renderer, groundFx, this.overFx, this.castLabels, () => {
@@ -76,6 +82,25 @@ export class Scene {
     this.arena = arenaArt();
     this.drawArena();
     this.snapCamera();
+  }
+
+  showAttackRange(team: Team, fighter: Fighter | undefined, foe: Fighter | undefined, active: boolean, inRange: boolean, alpha: number, dt: number) {
+    const cue = this.reachRings[team];
+    cue.opacity = fighter ? Math.max(0, Math.min(1, cue.opacity + (active ? 8 : -6) * dt)) : 0;
+    const { ring } = cue;
+    ring.visible = !!fighter && cue.opacity > 0;
+    if (!ring.visible || !fighter) return;
+
+    // Reach is measured from the attacker to the near edge of the opponent.
+    const radius = fighter.def.range + (foe?.def.radius ?? 0);
+    if (cue.radius !== radius || cue.inRange !== inRange) {
+      cue.radius = radius;
+      cue.inRange = inRange;
+      const color = team === 0 ? 0xbce8ff : 0xffb8a1;
+      ring.clear().circle(0, 0, radius).stroke({ color, width: 3, alpha: inRange ? 0.6 : 0.36 });
+    }
+    ring.position.set(fighter.px + (fighter.x - fighter.px) * alpha, fighter.py + (fighter.y - fighter.py) * alpha);
+    ring.alpha = cue.opacity;
   }
 
   get arenaId() {
@@ -190,7 +215,12 @@ export class Scene {
 
   setFighters(sim: Sim) {
     for (const v of this.views) v.root.destroy({ children: true });
-    const size = sim.opts.royale ? ROYALE_FIGHTER_SCALE : 1;
+    for (const cue of this.reachRings) {
+      cue.opacity = 0;
+      cue.ring.visible = false;
+    }
+    const tag = sim.fighters.some((fighter, i, fighters) => fighter.team === fighters[i - 1]?.team);
+    const size = sim.opts.royale ? ROYALE_FIGHTER_SCALE : tag ? TAG_SCALE : 1;
     this.views = sim.fighters.map((f) => new FighterView(f, this.fx, this.juice, size));
     for (const v of this.views) this.entities.addChild(v.root);
     this.fx.clear();

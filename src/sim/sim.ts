@@ -6,6 +6,7 @@ import {
   DEBUFFS, BUFFS, CC,
   type BattleSide, type Fighter, type FighterDef, type FighterState, type FxKind, type Hazard, type SimEvent, type StatusApply, type StatusKind,
 } from './types';
+import { ACTIVE, ATTACK, CHARGE, INPUT_BUFFER, INPUT_EXPIRY, SPECIAL, type ManualInput } from './manual';
 import { think } from '../ai/brain';
 import { TAG_BALANCE } from '../data/tagBalance';
 import { datan2, dcos, dexp, dhypot, dsin } from './dmath';
@@ -63,6 +64,7 @@ export function forTag(d: FighterDef): FighterDef {
 export interface SimOpts {
   /** Free-for-all with one fighter per side. */
   royale?: boolean;
+  manual?: readonly BattleSide[];
   /** cards each team starts with */
   cards?: readonly (readonly string[])[];
   /** max HP multiplier for everyone (Gacha fights run longer) */
@@ -85,6 +87,41 @@ export class Sim {
   readonly rng: Rng;
   readonly fighters: Fighter[] = [];
   hazards: Hazard[] = [];
+  private manual = new Map<BattleSide, { x: number; y: number; until: number; commands: number[] }>();
+
+  setManualInput(team: BattleSide, input: ManualInput) {
+    const state = this.manual.get(team) ?? { x: 0, y: 0, until: 0, commands: [0, 0, 0, 0] };
+    const magnitude = Math.max(1, dhypot(input.x, input.y));
+    state.x = input.x / magnitude;
+    state.y = input.y / magnitude;
+    state.until = this.tick + INPUT_EXPIRY;
+    [ATTACK, ACTIVE, SPECIAL, CHARGE].forEach((button, i) => {
+      if (input.buttons & button) state.commands[i] = this.tick + INPUT_BUFFER;
+    });
+    this.manual.set(team, state);
+  }
+
+  private manualTurn(f: Fighter) {
+    const state = this.manual.get(f.team);
+    if (!state) return;
+    const [attack, active, special, charge] = state.commands;
+    const can = (until: number) => until >= this.tick;
+    if (can(special) && f.special === 'ready' && f.state !== 'cast' && f.state !== 'stun' && !this.has(f, 'silence')) {
+      state.commands[2] = 0;
+      this.castSpecial(f);
+    } else if (this.actionable(f)) {
+      const kit = kitOf(f);
+      if (can(active) && f.activeCd <= 0 && !this.has(f, 'silence') && kit.active.canCast(this, f, this.foeOf(f))) {
+        state.commands[1] = 0;
+        this.castActive(f);
+      } else if ((can(attack) || can(charge)) && f.attackCd <= 0 && !this.has(f, 'disarm') && !this.has(f, 'charm') && !kit.noSwing?.(this, f)) {
+        state.commands[0] = 0;
+        state.commands[3] = 0;
+        if (can(charge)) this.startCharge(f);
+        else this.startAttack(f);
+      }
+    }
+  }
   t = 0;
   tick = 0;
   over = false;
@@ -111,6 +148,7 @@ export class Sim {
     const state = [
       this.tick, this.t, this.paused, this.surges, this.nextSurge, this.overtime,
       this.over, this.winner, this.rng.checkpoint(), this.seq, this.hazardId,
+      ...(this.opts.manual ? [[...this.manual].sort(([a], [b]) => a - b)] : []),
       this.timers.map(({ at, seq }) => [at, seq]), this.fighters, this.hazards,
     ];
     const data = JSON.stringify(state, (_key, value: unknown) => {
@@ -149,8 +187,10 @@ export class Sim {
         const f = this.makeFighter(def, team as BattleSide, x, y);
         if (opts.royale) f.face = spawnAngle - Math.PI;
         const a = this.rng.range(0, Math.PI * 2);
-        f.vx = dcos(a) * def.speed;
-        f.vy = dsin(a) * def.speed;
+        if (!opts.manual?.includes(f.team)) {
+          f.vx = dcos(a) * def.speed;
+          f.vy = dsin(a) * def.speed;
+        }
         this.fighters.push(f);
       });
     });
@@ -412,7 +452,8 @@ export class Sim {
       this.pickTarget(f);
       kitOf(f).tick?.(this, f);
       if (!this.alive(f)) continue;
-      think(this, f);
+      if (this.opts.manual?.includes(f.team)) this.manualTurn(f);
+      else think(this, f);
       this.updateState(f);
     }
     for (const f of this.fighters) if (this.alive(f)) this.move(f);
@@ -644,8 +685,7 @@ export class Sim {
     return f.def.speed * (stateMul[f.state] ?? 1) * mul * (kitOf(f).speedMul?.(this, f) ?? 1);
   }
 
-  private move(f: Fighter) {
-    // relax speed toward cruise speed, keeping the direction (knockback decays, slow-downs recover)
+  private relaxVelocity(f: Fighter) {
     let sp = dhypot(f.vx, f.vy);
     if (sp < 1) {
       const a = this.rng.range(0, Math.PI * 2);
@@ -657,7 +697,19 @@ export class Sim {
     const ns = sp + (this.cruise(f) - sp) * k;
     f.vx = (f.vx / sp) * ns;
     f.vy = (f.vy / sp) * ns;
+  }
 
+  private move(f: Fighter) {
+    if (this.opts.manual?.includes(f.team)) {
+      const state = this.manual.get(f.team);
+      const steering = state && state.until >= this.tick && !['stun', 'stagger'].includes(f.state);
+      const speed = this.cruise(f);
+      const blend = Math.min(1, (steering ? 11 : 8) * DT);
+      f.vx += ((steering ? state.x * speed : 0) - f.vx) * blend;
+      f.vy += ((steering ? state.y * speed : 0) - f.vy) * blend;
+    } else {
+      this.relaxVelocity(f);
+    }
     // charm pulls toward the caster; confuse jerks the heading around
     const charm = this.status(f, 'charm');
     if (charm) {

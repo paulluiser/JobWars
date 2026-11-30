@@ -132,7 +132,7 @@ export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: 
  *  - Tournament: click badges to enter them (or leave it to chance), pick the bracket size, start.
  * Simple/Detailed toggles the skill descriptions either way.
  */
-export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: SelectResult) => void, onMode?: (m: Mode) => void) {
+export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: SelectResult) => void, onMode?: (m: Mode) => void, manual = false) {
   let hintFlash = '';
   let skill: SkillKind = 'passive';
   const tabs = (Object.keys(MODE_LABEL) as Mode[]).map((m) =>
@@ -143,8 +143,8 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   panel.innerHTML = `<div class="select">
     <header class="select-top">
       <button class="back" data-sel="back" aria-label="Back to the main menu">‹ Menu</button>
-      <h2>CPU Battle</h2>
-      <nav class="modes" role="tablist" aria-label="Battle mode">${tabs}</nav>
+      <h2>${manual ? 'Manual vs CPU' : 'CPU Battle'}</h2>
+      ${manual ? '' : `<nav class="modes" role="tablist" aria-label="Battle mode">${tabs}</nav>`}
     </header>
     <div data-roster-setup></div>
     <div class="sel-body">
@@ -261,7 +261,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     update(dock, `<div class="setup-tools">${tourney
       ? '<button data-sel="tfill">Random fill</button><button data-sel="tclear">Clear</button>'
       : `<button data-sel="rand">Random</button><button data-sel="swap">Swap</button>
-        <button data-sel="gacha" class="gacha-toggle ${st.gacha ? 'on' : ''}" aria-pressed="${st.gacha}" title="Draft cards for Blue every ${GACHA.surgeEvery} seconds">Gacha ${st.gacha ? 'on' : 'off'}</button>
+        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle ${st.gacha ? 'on' : ''}" aria-pressed="${st.gacha}" title="Draft cards for Blue every ${GACHA.surgeEvery} seconds">Gacha ${st.gacha ? 'on' : 'off'}</button>`}
         <label class="arena-pick">Arena <select data-arena><option value="auto">Auto</option>
           ${Object.entries(ARENA_NAMES).map(([id, name]) => `<option value="${id}" ${st.arena === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}
         </select></label>`}</div>
@@ -341,7 +341,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
         case 'go':
           panel.onclick = null;
           if (st.mode === 'tourney') onGo({ mode: 'tourney', entrants: randomJobs(jobsNeeded(st), st.entrants), format: st.tFormat });
-          else onGo({ mode: st.mode, picks: st.picks.slice(), gacha: st.gacha, arena: st.arena });
+          else onGo({ mode: st.mode, picks: st.picks.slice(), gacha: !manual && st.gacha, arena: st.arena });
           return;
       }
     }

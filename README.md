@@ -65,6 +65,21 @@ for choices and checkpoints, and replays the match if reports disagree or a resu
 
 If `VITE_PVP_ROOM_URL` is unset, Job Wars uses its existing PeerJS transport.
 
+### Manual Duel
+
+Choose **Manual vs CPU** from the home screen for offline play, or **Player vs Player → Manual
+Duel** for unranked quick matching and invite lobbies. Touch the left half of the arena and drag to steer, or use WASD /
+arrow keys. Tap Attack or Space for a normal swing and hold for 600 ms to start charging.
+Use the other action icons or Q (Skill) and E (Special). Attacks and
+skills aim at the other fighter. Specials require full rage and a completed charge timer.
+
+Online manual duels require the Cloudflare room service. The room orders inputs, streams
+accepted changes to both clients, and verifies the result by replaying those inputs. A short
+playback delay absorbs delivery jitter, and held movement expires if updates stop. Manual
+fights send more messages than Classic or Gacha. Measure room traffic before sizing the free
+tier for concurrent manual matches.
+
+
 ### TURN relay for the PeerJS transport
 
 Job Wars uses PeerJS Cloud for signaling. WebRTC connects directly when the players’ networks

@@ -1,0 +1,111 @@
+import { AttackHold } from '../src/ui/attackHold';
+import { ATTACK, CHARGE } from '../src/sim/manual';
+import { expect, it } from 'vitest';
+import { Room } from '../src/net/roomState';
+import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
+
+function duel() {
+  const room = new Room('manual1', 0);
+  room.sit(1000, 0, 'blue');
+  room.sit(1000, 0, 'red');
+  room.act(0, { t: 'lock', match: 1, ids: ['chef'] }, 0);
+  room.act(1, { t: 'lock', match: 1, ids: ['builder'] }, 0);
+  return room;
+}
+
+it('accepts only valid manual inputs and limits input frequency per seat', () => {
+  const room = duel();
+  const input = { t: 'input', match: 1, x: 1, y: 0, buttons: 1 } as const;
+  expect(room.act(0, input, room.at - 1)).toBe(false);
+  expect(room.act(0, { ...input, x: 99 }, room.at)).toBe(false);
+  expect(room.act(0, input, room.at)).toBe(true);
+  expect(room.act(0, input, room.at + 1)).toBe(false);
+  expect(room.act(1, input, room.at + 1)).toBe(true);
+});
+
+it('replays the same inputs on both sides and returns to neutral after expiry', () => {
+  const room = duel();
+  const idle = roomSimulation(room);
+  const live = roomSimulation(room);
+  const replay = roomSimulation(room);
+  room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at);
+  stepRoom(idle, [], 180);
+  stepRoom(live, [], 15, undefined, room.inputs);
+  stepRoom(live, [], 180, undefined, room.inputs);
+  stepRoom(replay, [], 180, undefined, room.inputs);
+  expect(roomCheckpoint(live)).toBe(roomCheckpoint(replay));
+  expect(live.fighters[0].x).toBeGreaterThan(idle.fighters[0].x + 20);
+  expect(live.fighters[0].vx).toBeCloseTo(0);
+  expect(live.fighters[1].stats.swings).toBe(0);
+});
+
+it('uses button presses for attacks, rejects skill spam, and still enforces attack recovery', () => {
+  const room = duel();
+  const sim = roomSimulation(room);
+  const [fighter, rival] = sim.fighters;
+  rival.x = fighter.x + 80;
+  fighter.activeCd = 2;
+  fighter.attackCd = 0;
+  sim.setManualInput(0, { x: 0, y: 0, buttons: 7 });
+  for (let i = 0; i < 7; i++) {
+    sim.step();
+    sim.setManualInput(0, { x: 0, y: 0, buttons: 1 });
+  }
+  while (sim.tick < 120) sim.step();
+  expect(fighter.stats.swings).toBe(1);
+  expect(fighter.stats.actives).toBe(0);
+  expect(fighter.stats.specials).toBe(0);
+});
+
+it('rejects an early result report instead of trusting matching client claims', () => {
+  const room = duel();
+  const claim = { t: 'report', match: 1, tick: 1, hash: 'fabricated', winner: 0 } as const;
+  expect(room.act(0, claim, room.at + 100)).toBe(false);
+  expect(room.act(1, claim, room.at + 100)).toBe(false);
+  expect(room.phase).toBe('fight');
+});
+
+it('confirms the replayed result and clears input history on a unanimous rematch', () => {
+  const room = duel();
+  room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 1 }, room.at);
+  const sim = roomSimulation(room);
+  stepRoom(sim, [], room.boundary, undefined, room.inputs);
+  expect(sim.over).toBe(true);
+  const now = room.at + Math.ceil(sim.tick * 1000 / 60);
+  expect(room.act(0, { t: 'report', match: 1, tick: sim.tick, hash: 'client', winner: 0 }, now)).toBe(true);
+  expect(room.result).toEqual({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner });
+  room.act(0, { t: 'rematch', match: 1 }, now);
+  room.act(1, { t: 'rematch', match: 1 }, now);
+  expect(room.match).toBe(2);
+  expect(room.phase).toBe('picks');
+  expect(room.inputs).toEqual([]);
+});
+
+it('fires one normal attack on a tap and one charge after a 600 ms hold', () => {
+  const hold = new AttackHold();
+  hold.start(100);
+  expect(hold.update(699)).toBe(0);
+  expect(hold.release(699)).toBe(ATTACK);
+  hold.start(1000);
+  expect(hold.update(1599)).toBe(0);
+  expect(hold.update(1600)).toBe(CHARGE);
+  expect(hold.update(1800)).toBe(0);
+  expect(hold.release(1801)).toBe(0);
+  hold.start(2000);
+  expect(hold.release(2650)).toBe(CHARGE);
+  hold.start(3000);
+  hold.cancel();
+  expect(hold.release(3650)).toBe(0);
+});
+
+it('relays a charge command and starts the existing charge attack once', () => {
+  const room = duel();
+  const sim = roomSimulation(room);
+  const f = sim.fighters[0];
+  f.attackCd = 0;
+  expect(room.act(0, { t: 'input', match: 1, x: 0, y: 0, buttons: CHARGE }, room.at)).toBe(true);
+  stepRoom(sim, [], 9, undefined, room.inputs);
+  expect(f.state).toBe('charge');
+  expect(f.stats.charges).toBe(1);
+  expect(f.stats.swings).toBe(0);
+});

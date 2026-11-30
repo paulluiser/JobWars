@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { ROSTER } from '../src/data/roster';
 import { Game } from '../src/game';
 import { Hud } from '../src/ui/hud';
-import { FighterView, ROYALE_FIGHTER_SCALE } from '../src/render/fighterView';
+import { FighterView, ROYALE_FIGHTER_SCALE, VIS } from '../src/render/fighterView';
 import { Fx } from '../src/render/fx';
 import { Container, Text, Texture, type Renderer } from 'pixi.js';
 import { Juice } from '../src/render/juice';
@@ -185,4 +185,13 @@ it('gives both Royale specials compact fighter cues without opening overlapping 
   expect(cutscene.play).not.toHaveBeenCalled();
   expect(castPlate.mock.calls.map((args) => args.slice(-2))).toEqual([[0, true], [1, true]]);
   expect(hud.announce).toHaveBeenCalledTimes(2);
+});
+
+it('gives two fighters the same sprite size even when their collision radii differ', () => {
+  const sim = new Sim([[ROSTER[7]], [ROSTER[3]]], 42);
+  const [tank, support] = sim.fighters;
+  expect(tank.def.radius).not.toBe(support.def.radius);
+  const views = sim.fighters.map((fighter) => new FighterView(fighter, {} as Fx, new Juice()));
+  expect(views.map((view) => view.visualSize)).toEqual([VIS, VIS]);
+  for (const view of views) view.root.destroy({ children: true });
 });

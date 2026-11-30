@@ -1,3 +1,5 @@
+import { MANUAL_DELAY_MS, type ManualInput } from './sim/manual';
+import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
 import { DEFAULT_ARENA, isArenaId, resolveArena, storyArena, type ArenaChoice } from './data/arenas';
@@ -75,6 +77,7 @@ interface RoomRun {
   shownResult: boolean;
   fightBuilt: boolean;
   rematchPending?: boolean;
+  manualInputsSeen?: number;
 }
 
 const CLASSIC: MatchSpec = { kind: 'cpu', gacha: false, control: ['cpu', 'cpu'] };
@@ -84,6 +87,12 @@ export class Game {
   scene = new Scene(this.juice);
   sfx = new Sfx();
   hud = new Hud();
+  private manualControls!: ManualControls;
+  private lastManualInput: ManualInput = { x: 0, y: 0, buttons: 0 };
+  private lastManualSent = -Infinity;
+
+  get manualBattle() { return !!this.sim?.opts.manual; }
+  manualKey(event: KeyboardEvent, down: boolean) { return this.manualControls?.key(event, down); }
   cutscene!: Cutscene;
   cutMode: CutsceneMode = 'full';
   sim!: Sim;
@@ -128,6 +137,7 @@ export class Game {
   async init(stage: HTMLElement, layout: Layout, portraitH: number) {
     await loadArt(); // real art where the pipeline has produced it; placeholders everywhere else
     await this.scene.init(stage, layout, portraitH);
+    this.manualControls = new ManualControls(stage);
     this.cutscene = new Cutscene(stage);
     this.intro = new Intro(stage, () => this.skipIntro());
     this.draft = new DraftOverlay(stage);
@@ -197,6 +207,11 @@ export class Game {
     this.ended = false;
     document.body.classList.toggle('tag', !royale && this.picks.length > 2);
     document.body.classList.toggle('royale', royale);
+    document.body.classList.toggle('manual-battle', this.manualBattle);
+    this.manualControls?.show(false);
+    this.lastManualInput = { x: 0, y: 0, buttons: 0 };
+    this.lastManualSent = -Infinity;
+    if (this.manualBattle) this.speed = 1;
     document.body.classList.toggle('gacha', this.spec.gacha);
     this.hideBuffs();
     this.scene.setArena(resolveArena(this.spec.arena, this.sim.fighters.map((f) => f.def.id), seed));
@@ -350,7 +365,8 @@ export class Game {
     this.juice.hitstop = 0;
     this.juice.slowmoT = 0;
     this.juice.trauma = 0;
-    document.body.classList.remove('royale', 'replaying', 'drafting');
+    document.body.classList.remove('royale', 'replaying', 'drafting', 'manual-battle');
+    this.manualControls?.show(false);
     if (hadFight) {
       this.sim = new Sim([[ROSTER[7]], [ROSTER[16]]], 1);
       this.scene.setArena(DEFAULT_ARENA);
@@ -359,7 +375,7 @@ export class Game {
     }
   }
 
-  showSelect() {
+  showSelect(manual = false) {
     this.leaveMatch();
     this.spec = { kind: 'cpu', gacha: this.select.gacha && this.select.mode !== 'tourney', control: this.select.gacha && this.select.mode !== 'tourney' ? ['human', 'cpu'] : ['cpu', 'cpu'] };
     this.started = false;
@@ -372,13 +388,15 @@ export class Game {
     this.sfx.stopAll();
     this.sfx.mood('menu');
     this.cutscene?.stop();
-    renderSelect(this.panel, this.select, (r) => this.go(r), (m) => {
+    const selection = manual ? { ...this.select, picks: [...this.select.picks], slot: 0, gacha: false } : this.select;
+    if (manual) setMode(selection, 'duel');
+    renderSelect(this.panel, selection, (r) => this.go(r, manual), (m) => {
       this.mode = m;
       try { localStorage.setItem('mode', m); } catch {}
-    });
+    }, manual);
   }
 
-  private go(r: SelectResult) {
+  private go(r: SelectResult, manual = false) {
     if (r.mode === 'menu') return this.showMenu();
     if (r.mode === 'tourney') {
       const ids = r.entrants.map((d) => d.id);
@@ -391,6 +409,10 @@ export class Game {
     this.spec = r.gacha
       ? { kind: 'cpu', gacha: true, control: ['human', 'cpu'], names: ['You', 'CPU'], arena: r.arena }
       : { ...CLASSIC, arena: r.arena };
+    if (manual) this.spec = {
+      ...CLASSIC, arena: r.arena, extra: { manual: [0] }, localSide: 0, names: ['You', 'CPU'],
+      resultActions: '<button class="primary" data-act="new">Rematch</button><button data-act="select">Change fighters</button><button data-act="menu">Menu</button>',
+    };
     // a ?seed= link replays that exact fight once; after that every fight is fresh
     this.start(this.urlSeed ?? this.randomSeed());
     this.urlSeed = null;
@@ -425,10 +447,11 @@ export class Game {
     this.sfx.mood('menu');
     renderMenu(this.panel, loadProfile(), loadProgress(), (where) => {
       if (where === 'cpu') this.showSelect();
+      else if (where === 'manual') this.showSelect(true);
       else if (where === 'pvp') this.showPvp();
       else if (where === 'heroes') renderHeroLibrary(this.panel, this.select.detailed, () => {
         this.showMenu();
-        this.panel.querySelector<HTMLButtonElement>('.m-heroes')?.focus();
+        this.panel.querySelector<HTMLButtonElement>('[data-m="heroes"]')?.focus();
       });
       else this.showStory();
     });
@@ -439,7 +462,7 @@ export class Game {
     if (this.spec.kind === 'story' && this.level) return this.showLevel(this.level.id);
     if (this.spec.kind === 'pvp') return; // leave a PvP match from its results card
     if (this.tourney) return this.showBracket();
-    this.showSelect();
+    this.showSelect(this.manualBattle);
   }
 
   // ---------------- PvP ----------------
@@ -464,7 +487,7 @@ export class Game {
     const P = this.pvp;
     try { const m = localStorage.getItem('pvpMode') as PvpMode | null; if (m && m in PVP_MODES && !P.view.busy) P.view.mode = m; } catch {}
     try { P.view.playerName = localStorage.getItem(DISPLAY_NAME_KEY) ?? ''; } catch {}
-    if (!roomService && PVP_MODES[P.view.mode].royale) P.view.mode = 'classic1';
+    if (!roomService && (PVP_MODES[P.view.mode].royale || P.view.mode === 'manual1')) P.view.mode = 'classic1';
     P.view.profile = loadProfile();
     if (error) P.view.error = error;
     const draw = () => renderPvp(this.panel, P.view, (a, v) => void this.pvpAct(a, v, draw), !!roomService);
@@ -696,11 +719,11 @@ export class Game {
       this.spec = {
         kind: 'pvp', arena: view.arena, gacha: PVP_MODES[view.mode].gacha,
         control: ['remote', 'remote'], names: view.playerNames, localSide: view.team,
-        resultActions: royale ? ROYALE_RESULTS : ROOM_RESULTS,
+        resultActions: royale || view.mode === 'manual1' ? ROYALE_RESULTS : ROOM_RESULTS,
       };
       this.draftLog = view.log;
       this.started = true;
-      this.newFight(view.seed, royale ? roomSimulation(view) : undefined);
+      this.newFight(view.seed, royale || view.mode === 'manual1' ? roomSimulation(view) : undefined);
       document.body.classList.add('pvp');
       run.fightBuilt = true;
     }
@@ -811,13 +834,13 @@ export class Game {
     this.sfx.mood('off');
     if (this.sim.tick !== result.tick || roomCheckpoint(this.sim) !== result.hash) {
       this.sim = roomSimulation(view);
-      stepRoom(this.sim, view.log, result.tick);
+      stepRoom(this.sim, view.log, result.tick, undefined, view.inputs);
       this.scene.setFighters(this.sim);
       this.hud.setup(this.sim, TEAM_HEX, this.spec.localSide, this.spec.kind === 'pvp' ? this.spec.names : undefined);
     }
     const confirmed = this.sim.over && roomCheckpoint(this.sim) === result.hash;
     const royale = !!PVP_MODES[view.mode].royale;
-    const actions = royale ? ROYALE_RESULTS : ROOM_RESULTS;
+    const actions = royale || view.mode === 'manual1' ? ROYALE_RESULTS : ROOM_RESULTS;
     if (confirmed) {
       renderResults(this.panel, this.sim, TEAM_HEX, { actions, names: this.spec.names, localSide: view.team });
     } else {
@@ -828,7 +851,7 @@ export class Game {
       this.panel.querySelector('h1')!.textContent = label;
       this.panel.classList.add('show');
     }
-    if (royale) return; // invite-only free-for-all is unranked
+    if (royale || view.mode === 'manual1') return;
     const key = `jobwars-room-result-${this.roomLink?.code}-${view.seed}`;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -889,7 +912,31 @@ export class Game {
         this.beginFight();
       } else this.intro.stop();
     }
-    const target = view.phase === 'draft' ? view.tick : targetTick(view, current);
+    const manual = view.mode === 'manual1';
+    if (manual) {
+      const input = this.manualControls.sample();
+      const elapsed = current - this.lastManualSent;
+      const moving = input.x !== 0 || input.y !== 0;
+      if (elapsed >= 70 && (input.buttons || input.x !== this.lastManualInput.x ||
+        input.y !== this.lastManualInput.y || (moving && elapsed >= 220))) {
+        room.send({ t: 'input', match: view.match, ...input });
+        this.lastManualSent = current;
+        this.lastManualInput = input;
+        this.manualControls.consume();
+      }
+      const inputs = view.inputs ?? [];
+      const seen = run.manualInputsSeen ?? 0;
+      if (inputs.length > seen && inputs.slice(seen).some((event) => event.tick < this.sim.tick)) {
+        const correction = roomSimulation(view);
+        stepRoom(correction, view.log, this.sim.tick, undefined, inputs);
+        this.sim = correction;
+        this.scene.setFighters(correction);
+        this.hud.setup(correction, TEAM_HEX, view.team, view.playerNames);
+        run.report = '';
+      }
+      run.manualInputsSeen = inputs.length;
+    }
+    const target = view.phase === 'draft' ? view.tick : targetTick(view, current - (manual ? MANUAL_DELAY_MS : 0));
     const before = this.sim.tick;
     const catchUp = target - before > 12;
     stepRoom(this.sim, view.log, Math.min(target, before + 480), (events) => {
@@ -897,7 +944,7 @@ export class Game {
       else if (this.sim.opts.royale && target - this.sim.tick <= 3 / DT) {
         for (const event of events) if (event.type === 'ko') this.showElimination(event);
       }
-    });
+    }, view.inputs);
     if (this.sim.over || this.sim.paused) {
       const id = `${this.sim.tick}:${this.sim.over}`;
       if (run.report !== id) {
@@ -1434,6 +1481,10 @@ export class Game {
           while (this.acc >= DT && !this.sim.over) {
             this.acc -= DT;
             simDt += DT;
+            if (this.manualBattle) {
+              this.sim.setManualInput(0, this.manualControls.sample());
+              this.manualControls.consume();
+            }
             this.handle(this.sim.step());
             if (this.sim.paused) {
               // gacha surge: replays re-apply the recorded picks; live fights ask each side
@@ -1454,13 +1505,26 @@ export class Game {
     }
     const frozen = this.juice.hitstop > 0 || this.cutT > 0 || this.introT > 0;
     const alpha = room || frozen ? 1 : Math.min(1, this.acc / DT);
-    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0));
     const roomReady = !room || (
       this.roomRun?.fightBuilt && !this.roomRun.blocked && !this.roomRun.shownResult &&
       room.view.phase === 'fight' && room.clock() >= room.view.at
     );
     const battle = this.started && !this.sim.over && !this.sim.paused && !this.drafting && roomReady;
     this.hud.update(this.sim, dt, !!battle && this.introT <= 0 && !this.replaying);
+    const fighter = this.manualBattle ? this.sim.fighters.find((f) => f.team === (this.spec.localSide ?? 0)) : undefined;
+    if (fighter) {
+      const visible = this.started && !this.sim.over && (!room || room.view.phase === 'fight');
+      const enabled = !!battle && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
+      this.manualControls.show(visible, enabled);
+      if (visible) this.manualControls.update(fighter);
+      for (const combatant of this.sim.fighters) {
+        const attacking = combatant.state === 'windup' || combatant.state === 'charge';
+        const aiming = enabled && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
+        this.scene.showAttackRange(combatant.team as Team, combatant, this.sim.foeOf(combatant),
+          aiming, this.sim.targetInReach(combatant), alpha, dt);
+      }
+    }
+    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0));
     const audible = battle && !this.paused && this.introT <= 0;
     for (const f of this.sim.fighters)
       this.sfx.charge(f.idx, audible && !frozen && f.state === 'charge' ? Math.min(1, f.stateT / f.stateDur) : null);
@@ -1487,7 +1551,7 @@ export class Game {
 
     if (!room && this.endT >= 0 && this.cutT <= 0) {
       this.endT -= dt;
-      if (this.endT < 0 && this.ko && !this.replaying && !this.replayed && this.juice.enabled && this.replayOn && this.sim.over && this.sim.tick === this.ko.tick) {
+      if (!this.manualBattle && this.endT < 0 && this.ko && !this.replaying && !this.replayed && this.juice.enabled && this.replayOn && this.sim.over && this.sim.tick === this.ko.tick) {
         this.startReplay();
       } else if (this.endT < 0) {
         this.replaying = false;
@@ -1726,7 +1790,7 @@ export class Game {
             const casts = (this.specialCasts[e.a] = (this.specialCasts[e.a] ?? 0) + 1);
             const mode = this.replaying ? 'off' : this.cutMode === 'full' && casts > 1 ? 'short' : this.cutMode;
             this.sfx.special(a.def.id);
-            if (mode !== 'off' && !royale) {
+            if (mode !== 'off' && !royale && !this.manualBattle) {
               this.cutscene.play(a.def, a.team, mode);
               if (!this.roomLink) {
                 this.cutT = CUTSCENE_DUR[mode];

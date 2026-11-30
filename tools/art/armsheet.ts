@@ -3,13 +3,13 @@
 //   npx tsx tools/art/armsheet.ts out.png [angles=-1,0.5,1.9] [ids=a,b,c]
 import sharp, { type OverlayOptions } from 'sharp';
 import { readFileSync } from 'node:fs';
+import { armIsBehind, WEAPON_POSES, type WeaponPose } from '../../src/render/rigPose';
 
 const out = process.argv[2] ?? 'armsheet.png';
-const angles = (process.argv[3] ?? '-1,0.5,1.9').split(',').map(Number);
+const angles = process.argv[3]?.split(',').map(Number);
 const m = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
 const ids: string[] = process.argv[4] ? process.argv[4].split(',') : Object.keys(m.characters).filter((id) => m.characters[id].body);
 const S = 2.2;
-const BEHIND = Number(process.env.BEHIND ?? 0.7); // render scale (game px → sheet px)
 const CW = 460, CH = 400;
 
 const cells: OverlayOptions[] = [];
@@ -23,7 +23,10 @@ for (const [r, id] of ids.entries()) {
   const bh = Math.round(rig.height * S), bw = Math.round((bodyMeta.width! / bodyMeta.height!) * bh);
   const body = await sharp(`public/art/${c.body}`).resize(bw, bh).png().toBuffer();
   const ah = Math.round(rig.weaponLength * S), aw = Math.round((armMeta.width! / armMeta.height!) * ah);
-  for (const [k, ang] of angles.entries()) {
+  const pose: WeaponPose = rig.weaponPose ?? 'swing';
+  const { wind, rest, strike } = WEAPON_POSES[pose];
+  for (const [k, baseAngle] of (angles ?? [wind, rest, strike]).entries()) {
+    const ang = baseAngle + rig.weaponAngle;
     // rotate the arm around its pivot: pad so the pivot is the image centre, then rotate
     const px = pv.x * aw, py = pv.y * ah;
     const R = Math.ceil(Math.hypot(Math.max(px, aw - px), Math.max(py, ah - py)));
@@ -34,13 +37,13 @@ for (const [r, id] of ids.entries()) {
     const rm = await sharp(rot).metadata();
     const feetX = k * CW + CW / 2, feetY = r * CH + CH - 20;
     const sx = feetX + rig.shoulder.x * S, sy = feetY + rig.shoulder.y * S;
-    // same layering as the game: raised back (angle < BEHIND) goes behind the body
+    // Use the same angles and front/back layering as the game.
     const bodyCell = { input: body, left: Math.round(feetX - bw / 2), top: Math.round(feetY - bh) };
     const armCell = { input: rot, left: Math.round(sx - rm.width! / 2), top: Math.round(sy - rm.height! / 2) };
-    if (ang < BEHIND) cells.push(armCell, bodyCell);
+    if (armIsBehind(ang, pose)) cells.push(armCell, bodyCell);
     else cells.push(bodyCell, armCell);
   }
   cells.push({ input: Buffer.from(`<svg width="300" height="30"><text x="4" y="22" font-size="22" font-family="sans-serif" fill="#fff">${id}</text></svg>`), left: 0, top: r * CH });
 }
-await sharp({ create: { width: CW * angles.length, height: CH * ids.length, channels: 4, background: '#5a6070' } }).composite(cells).png().toFile(out);
+await sharp({ create: { width: CW * (angles?.length ?? 3), height: CH * ids.length, channels: 4, background: '#5a6070' } }).composite(cells).png().toFile(out);
 console.log(`wrote ${out}`);

@@ -919,3 +919,109 @@ body.portrait .royale-picks.hero-picker { grid-template-rows: auto auto; }
 }
 body.portrait .banner .player-label { display: block; }
 .result-player { font: 800 .9em var(--ui); overflow-wrap: anywhere; }
+
+/* Manual Duel uses the match HUD at the top and keeps thumb controls off centre. */
+.menu > .m-heroes { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; z-index: 2; }
+.menu > .m-heroes button { font-size: inherit; }
+@container (max-width: 400px) {
+  .menu > .m-heroes { max-width: 64%; }
+  .menu > .m-heroes button { padding-inline: 5px; }
+}
+.manual-battle #controls { align-items: start; inset: 0 0 auto; z-index: 3; padding-block: 5px; }
+.manual-battle #controls .fight-more,
+.manual-battle.pvp #controls .fight-group[aria-label='Playback'] { display: none; }
+body.portrait.manual-battle #hud { top: 44px; }
+body:not(.portrait).manual-battle .banner { top: max(46px, calc(8 * var(--u))); }
+.manual-battle #hud :is(.skills-row, #seed) { display: none; }
+body.portrait.manual-battle .clock { top: max(116px, calc(17.5 * var(--u))); }
+body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
+.manual-battle #controls [data-act='share'],
+.manual-battle #controls [data-act='speed'],
+.manual-battle #controls [data-act='buffs'],
+.manual-battle #controls [data-act='cutscene'] { display: none; }
+
+#manual-controls {
+  position: absolute;
+  z-index: 3;
+  inset: auto clamp(9px, 2.5cqw, 36px) clamp(16px, 3cqw, 34px);
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  pointer-events: none;
+}
+#manual-controls[hidden] { display: none; }
+#manual-controls[inert] { opacity: .5; }
+.manual-battle #stage { touch-action: none; }
+#manual-controls :is(.move-stick, button) { pointer-events: auto; touch-action: none; }
+.move-stick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(80px, 21cqw, 126px);
+  aspect-ratio: 1;
+  background: #33251dd9;
+  border: 2px solid #bf9f76;
+  border-radius: 50%;
+  cursor: grab;
+}
+.move-stick.floating { position: absolute; z-index: 1; margin: 0; translate: -50% -50%; pointer-events: none; }
+.move-stick i {
+  width: 43%;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+  translate: var(--stick-x, 0) var(--stick-y, 0);
+  pointer-events: none;
+}
+.manual-actions {
+  --skill-size: clamp(49px, 13cqw, 74px);
+  --attack-size: clamp(62px, 16cqw, 88px);
+  position: relative;
+  margin-left: auto;
+  width: calc(var(--skill-size) + var(--attack-size));
+  height: calc(var(--attack-size) + 1.5 * var(--skill-size));
+}
+.manual-actions button {
+  position: absolute;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  width: var(--skill-size);
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 2px solid #b69657;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #5d4930, #211b14 65%);
+  box-shadow: 0 3px 0 #17120f, inset 0 0 0 2px #30241c;
+}
+.manual-actions [data-command='2'] { top: 0; right: calc(.22 * var(--skill-size)); }
+.manual-actions [data-command='4'] { top: calc(.85 * var(--skill-size)); left: 0; }
+.manual-actions button.primary {
+  right: 0;
+  bottom: 0;
+  width: var(--attack-size);
+  border: 3px solid #e8b450;
+  background: radial-gradient(circle at 32% 22%, #79562e, #39291c 65%);
+  box-shadow: 0 4px 0 #241912, inset 0 0 0 3px #523821, 0 0 0 2px #352212;
+}
+.manual-actions button.primary.holding {
+  background: radial-gradient(circle, #624322 0 59%, transparent 61%),
+    conic-gradient(#ffdd78 0 var(--hold), #47311f var(--hold) 360deg);
+}
+.manual-actions :is(.action-icon, .attack-icon) { width: 100%; height: 100%; pointer-events: none; }
+.manual-actions .action-icon { display: block; overflow: hidden; border-radius: 50%; }
+.manual-actions .action-icon .skill-icon { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.manual-actions .attack-icon { width: 79%; height: 79%; object-fit: contain; }
+.manual-actions .cooldown .action-icon { filter: brightness(.52) saturate(.8); }
+.manual-actions small {
+  position: absolute; inset: auto 3px 4px; color: white; text-align: center;
+  font: 900 clamp(11px, 2.3cqw, 15px)/1.1 var(--ui); text-shadow: 0 1px 2px #24160d;
+}
+@media (any-pointer: coarse) {
+  .move-stick:not(.floating) { visibility: hidden; }
+}
+@container (max-width: 600px) {
+  .match-row:has([data-v='manual1']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

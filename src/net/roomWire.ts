@@ -1,3 +1,4 @@
+import type { ManualEvent, ManualInput } from '../sim/manual';
 import type { ArenaId } from '../data/arenas';
 import type { Pick } from '../modes/gacha';
 import type { BattleSide } from '../sim/types';
@@ -44,11 +45,13 @@ export interface RoomView {
   log: Pick[];
   rerolls: number;
   chosen: boolean;
+  inputs?: ManualEvent[];
   reported: number | null;
   result: Outcome | null;
   repair: Checkpoint | null;
 }
 export type RoomAction =
+  | ({ t: 'input'; match: number } & ManualInput)
   | { t: 'start'; match: number }
   | { t: 'lock'; match: number; ids: string[] }
   | { t: 'unlock'; match: number }
@@ -59,6 +62,7 @@ export type RoomAction =
   | { t: 'leave'; match: number };
 
 export type RoomPacket =
+  | { t: 'input'; match: number; input: ManualEvent }
   | { t: 'state'; code: string; token?: string; now: number; room: RoomView }
   | { t: 'pong'; sent: number; now: number }
   | { t: 'match'; code: string; token: string }

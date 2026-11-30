@@ -1,3 +1,4 @@
+import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
 import { ColorMatrixFilter, Container, Graphics, Sprite } from 'pixi.js';
 import { charArt, hasSprites } from './art';
 import { DEPTH } from './depth';
@@ -10,9 +11,6 @@ export const TEAM_COLORS = [0x3f9cff, 0xff5a46, 0x48c78e, 0xb68cff, 0xffc84c] as
 /** On-screen size multiplier for fighters (sim radius stays the same). */
 export const VIS = 1.15;
 export const ROYALE_FIGHTER_SCALE = 0.78;
-
-/** arm poses (radians from straight up, + = forward) and where the arm passes behind the body */
-const REST = 1.5, WIND = -0.5, STRIKE = 2.25, BEHIND = 0.7;
 
 /** a job's signature colour, readable on the arena (white coats use their accent) */
 export function castColor(d: { color: number; accent: number }) {
@@ -242,6 +240,7 @@ export class FighterView {
   /** true when the job has real body + weapon art (sprite rig) instead of the shape puppet */
   readonly sprites: boolean;
   private armRest = 0;
+  private weaponPose: WeaponPose = 'swing';
   /** distance from the shoulder pivot to the tool tip, in arm-local units */
   private tipLen = 60;
   /** puppet-local body height (feet → top of hat) */
@@ -258,7 +257,7 @@ export class FighterView {
   private eyes = new Graphics();
 
   private sx = 1; private sy = 1; private vsx = 0; private vsy = 0;
-  private armAngle = 0.6;
+  private armAngle: number = WEAPON_POSES.swing.rest;
   private walkT = 0;
   private flashT = 0;
   private jitterT = 0;
@@ -275,7 +274,7 @@ export class FighterView {
 
   constructor(readonly f: Fighter, private fx: Fx, private juice: Juice, scale = 1) {
     const d = f.def;
-    const s = this.visualSize = (d.radius / 32) * VIS * scale;
+    const s = this.visualSize = VIS * scale;
     this.root.addChild(this.shadow, this.castRing, this.ring, this.guardArc, this.glow, this.puppet, this.stars);
     this.castRing.scale.y = 0.34;
     this.castRing.blendMode = 'add';
@@ -312,13 +311,16 @@ export class FighterView {
     this.arm.addChild(weapon);
     this.arm.position.set(rig.shoulder.x, rig.shoulder.y);
     this.armRest = rig.weaponAngle;
+    this.weaponPose = rig.weaponPose ?? 'swing';
+    this.armAngle = WEAPON_POSES[this.weaponPose].rest;
+    this.arm.rotation = this.armAngle + this.armRest;
     // the tool tip is the top of the image, measured from the pivot
     this.tipLen = rig.weaponLength * (rig.pivot?.y ?? 1) * 0.96;
     this.bodyH = rig.height;
     // shoulder cap in the sleeve's own colour, under the arm: fills the joint at every angle
     const base = art.armBase;
     const k = rig.weaponLength / art.weapon!.height;
-    const r = Math.max(7, Math.min(16, ((base?.width ?? art.weapon!.width * 0.3) * k) / 2 + 1.5));
+    const r = Math.max(4, Math.min(9, ((base?.width ?? art.weapon!.width * 0.3) * k) / 2));
     this.cap.ellipse(0, 0, r, r * 0.95).fill(base?.color ?? 0xd8c8b0);
     this.cap.position.set(rig.shoulder.x, rig.shoulder.y);
     this.parts.push({ g: this.cap as unknown as Graphics, tint: 0xffffff });
@@ -442,13 +444,14 @@ export class FighterView {
 
     const st = f.state;
     const p = f.stateDur > 0 ? f.stateT / f.stateDur : 0;
-    if (st !== 'stun' && st !== 'stagger' && st !== 'ko') this.dir = Math.cos(f.face) >= 0 ? 1 : -1;
+    const facing = Math.cos(f.face);
+    const committed = st === 'windup' || st === 'charge' || st === 'cast' || (st === 'recover' && f.stateT < 0.07);
+    if (!committed && st !== 'stun' && st !== 'stagger' && st !== 'ko' && Math.abs(facing) > 0.18) {
+      this.dir = Math.sign(facing);
+    }
 
-    // ---- arm pose ----
-    // arm angle from straight up (+ = forward). Chibi heads are big, so the tool is held out in
-    // front (1.5), wound up behind the head (-0.5, drawn behind the body) and swung forward and
-    // down (2.25). It never sweeps across the face or through the legs. Previewed offline with
-    // tools/art/armsheet.ts.
+    // Tools stay pointed forward. Aiming and carried tools have a shorter arc than swung tools.
+    const { rest: REST, wind: WIND, strike: STRIKE } = WEAPON_POSES[this.weaponPose];
     let arm = REST + Math.sin(this.time * 3) * 0.05;
     let tsx = 1, tsy = 1, lean = 0, lift = 0;
     switch (st) {
@@ -503,11 +506,11 @@ export class FighterView {
     this.armAngle += (arm - this.armAngle) * armK;
     this.arm.rotation = this.armAngle + this.armRest;
     // raised back over the head, the arm goes behind the body (like a real far-side wind-up)
-    const behind = this.sprites && this.armAngle < BEHIND;
+    const behind = this.sprites && armIsBehind(this.arm.rotation, this.weaponPose);
     if (behind !== this.armBehind) {
       this.armBehind = behind;
       this.cap.visible = !behind;
-      this.puppet.setChildIndex(this.arm, behind ? 0 : this.puppet.children.length - 1);
+      this.puppet.setChildIndex(this.arm, behind ? 0 : this.puppet.getChildIndex(this.cap));
     }
 
     // ---- squash & stretch spring ----

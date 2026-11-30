@@ -1,3 +1,4 @@
+import type { ManualEvent } from '../sim/manual';
 import { byId } from '../data/roster';
 import { GACHA } from '../data/cards';
 import { gachaOpts, type Pick } from '../modes/gacha';
@@ -34,9 +35,10 @@ export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: st
   const cards = jobs.map((_, side) => match.log.filter((p) => p.pick === 0 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards) : {};
-  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale });
+  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual: match.mode === 'manual1' ? [0, 1] : undefined });
 }
 
+const inputCursors = new WeakMap<Sim, number>();
 const traces = new WeakMap<Sim, number>();
 const zeroTrace = 0x811c9dc5;
 
@@ -52,7 +54,7 @@ function recordEvents(sim: Sim, events: SimEvent[]) {
 }
 
 /** Advance exactly to the requested tick, stopping at any draft without every eligible pick. */
-export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present?: (events: SimEvent[]) => void) {
+export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present?: (events: SimEvent[]) => void, inputs: readonly ManualEvent[] = []) {
   while (!sim.over) {
     if (sim.paused) {
       const cards = log.filter((p) => p.pick === sim.surges);
@@ -70,6 +72,14 @@ export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present
     // Sim announces a surge before consuming the next tick.
     const atSurge = sim.surgeEvery && sim.tick === SURGE_TICKS[sim.surges];
     if (sim.tick >= target && !atSurge) return;
+    if (sim.opts.manual) {
+      let cursor = inputCursors.get(sim) ?? 0;
+      while (cursor < inputs.length && inputs[cursor].tick <= sim.tick) {
+        const input = inputs[cursor++];
+        sim.setManualInput(input.team, input);
+      }
+      inputCursors.set(sim, cursor);
+    }
     const events = sim.step();
     if (events.length) {
       recordEvents(sim, events);

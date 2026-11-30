@@ -14,6 +14,7 @@ export interface Rig {
   weaponLength: number;
   /** extra rest angle for the arm (radians) */
   weaponAngle: number;
+  weaponPose?: 'swing' | 'aim' | 'carry';
   /** where the shoulder is on the arm + tool image, as fractions (default: bottom centre) */
   pivot?: { x: number; y: number };
 }

@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { PVP_MODES, type PvpMode } from '../src/net/pvpModes';
 import { Room, type RoomState } from '../src/net/roomState';
+import type { ManualEvent } from '../src/sim/manual';
 import { normalizeDisplayName, ROOM_CODE, ROOM_WIRE_VERSION, type RoomAction, type RoomPacket } from '../src/net/roomWire';
 import { ROOM_RULES } from '../src/net/roomVersion';
 import type { BattleSide } from '../src/sim/types';
@@ -48,7 +49,12 @@ export class PvpRoom extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       const saved = ctx.storage.kv.get<RoomState>('room');
-      if (saved) this.room = Room.restore(saved);
+      if (saved) {
+        this.room = Room.restore(saved);
+        if (this.room.mode === 'manual1') {
+          this.room.inputs = Array.from(ctx.storage.kv.list<ManualEvent>({ prefix: `input:${this.room.match}:` }), ([, value]) => value);
+        }
+      }
       this.scheduled = await ctx.storage.getAlarm();
     });
   }
@@ -118,7 +124,20 @@ export class PvpRoom extends DurableObject<Env> {
     if (this.room !== room || !this.connected(ws, room)) return;
     const { team } = this.attachment(ws);
     const present = action.t === 'start' ? this.presence(room, this.ctx.getWebSockets()) : undefined;
+    const priorMatch = room.match;
     if (room.act(team, action as RoomAction, now, present)) {
+      if (action.t === 'input') {
+        const input = room.inputs.at(-1)!;
+        const index = String(room.inputs.length).padStart(5, '0');
+        this.ctx.storage.kv.put(`input:${room.match}:${index}`, input);
+        for (const socket of this.ctx.getWebSockets()) {
+          if (this.connected(socket, room)) send(socket, { t: 'input', match: room.match, input });
+        }
+        return;
+      }
+      if (room.mode === 'manual1' && room.match !== priorMatch) {
+        for (const [key] of this.ctx.storage.kv.list({ prefix: `input:${priorMatch}:` })) this.ctx.storage.kv.delete(key);
+      }
       if (action.t === 'leave' && room.phase !== 'closed') ws.close(1000, 'Left lobby');
       await this.changed();
     }
@@ -175,7 +194,7 @@ export class PvpRoom extends DurableObject<Env> {
   }
 
   private async save() {
-    this.ctx.storage.kv.put('room', { ...this.room! });
+    this.ctx.storage.kv.put('room', { ...this.room!, inputs: [] });
     await this.schedule();
   }
 

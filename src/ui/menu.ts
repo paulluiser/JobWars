@@ -54,7 +54,7 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
 
 // ---------------- main menu ----------------
 
-export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress, go: (where: 'pvp' | 'story' | 'cpu' | 'heroes') => void) {
+export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress, go: (where: 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual') => void) {
   const cleared = LEVELS.filter((l) => (story.stars[l.id] ?? 0) > 0).length;
   const portrait = document.body.classList.contains('portrait');
   const poster = posterUrl(portrait);
@@ -65,7 +65,7 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
     <div class="menu">
       <div class="m-bg">${poster ? `<div class="m-poster" style="background-image:url('${poster}')"></div>` : `<div class="m-crowd">${order.slice(0, 6).map((d, i) => `<span style="--i:${i}">${face(d, 'bust')}</span>`).join('')}</div>`}</div>
       <button class="m-settings" data-act="settings">Settings</button>
-      <button class="m-heroes" data-m="heroes">View all heroes</button>
+      <div class="m-heroes"><button data-m="heroes">View all heroes</button><button data-m="manual">Manual vs CPU</button></div>
       <div class="m-navigation">
         <div class="m-top">
           <div class="m-title"><span>JOB</span><span>WARS</span></div>
@@ -94,7 +94,7 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
       </div>
       <div class="m-feature" aria-label="Featured heroes">${order.map((d, i) => `<div class="mf" style="--i:${i};--hero-light:${hex(d.accent)}"><div class="mf-bust">${face(d, 'bust')}</div><div class="mf-tag"><b>${esc(d.displayName)}</b><span>${esc(d.name)} · ${esc(d.role)}</span></div></div>`).join('')}</div>
       <div class="m-foot"><span class="rank-chip" style="--rk:${r.color}">${rankEmblem(r.name)} ${r.name}</span><span>Esc: menu · B: cards · K: share · F: fighters</span></div>
-    </div>`, (t) => go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes'));
+    </div>`, (t) => go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual'));
   // cards lean toward the pointer
   for (const card of panel.querySelectorAll<HTMLElement>('.m-card')) {
     card.addEventListener('pointermove', (e) => {
@@ -199,6 +199,7 @@ function pvpHistory(profile: Profile) {
 }
 
 const matchFormats = [
+  { name: 'Manual Duel', modes: ['manual1', 'manual1'] },
   { name: 'Duel', modes: ['classic1', 'gacha1'] },
   { name: 'Tag Team', modes: ['classic2', 'gacha2'] },
   { name: 'Battle Royale', modes: ['royaleClassic', 'royaleGacha'] },
@@ -211,7 +212,7 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   const joining = joinField && joinField === document.activeElement;
   const editingName = panel.querySelector('#playername') === document.activeElement;
   const mode = PVP_MODES[v.mode];
-  const formats = matchFormats.filter(({ modes }) => roomHosted || !PVP_MODES[modes[0]].royale);
+  const formats = matchFormats.filter(({ modes }) => roomHosted || (modes[0] !== 'manual1' && !PVP_MODES[modes[0]].royale));
   const selected = formats.find(({ modes }) => modes[0] === v.mode || modes[1] === v.mode) ?? formats[0];
   const disabled = v.busy ? 'disabled' : '';
   const formatButtons = formats.map(({ name, modes }) =>
@@ -232,9 +233,9 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
             <h3 id="format-title">Match format</h3>
             <div class="match-modes">
               <div class="match-row" role="group" aria-label="Match format">${formatButtons}</div>
-              <div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>
+              ${v.mode === 'manual1' ? '' : `<div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>`}
             </div>
-            <p class="match-description">${mode.royale ? `${mode.blurb} Unranked.` : mode.gacha ? `Draft a card every ${GACHA.surgeEvery} seconds.` : 'Fighters battle without cards.'}</p>
+            <p class="match-description">${v.mode === 'manual1' ? mode.blurb : mode.royale ? `${mode.blurb} Unranked.` : mode.gacha ? `Draft a card every ${GACHA.surgeEvery} seconds.` : 'Fighters battle without cards.'}</p>
           </section>
         </div>
         <section class="match-actions" aria-labelledby="lobby-title">

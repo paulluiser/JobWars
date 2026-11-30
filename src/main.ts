@@ -83,6 +83,7 @@ function setPreference(key: keyof SettingsView, value: string) {
 function act(name: string, el?: HTMLElement | null) {
   switch (name) {
     case 'share':
+      if (game.manualBattle) break;
       game.sfx.share();
       void game.share(el ?? document.querySelector<HTMLElement>('#controls [data-act="share"]'));
       break;
@@ -95,6 +96,7 @@ function act(name: string, el?: HTMLElement | null) {
       else game.start(game.randomSeed());
       break;
     case 'replay':
+      if (game.manualBattle) break;
       if (game.spec.kind === 'pvp' || game.spec.kind === 'story') break;
       game.start(game.seed);
       break;
@@ -147,6 +149,7 @@ function act(name: string, el?: HTMLElement | null) {
       setBtn('pause', game.paused ? 'Resume' : 'Pause');
       break;
     case 'speed':
+      if (game.manualBattle) break;
       if (game.synchronizedPvp) break;
       game.speed = game.speed === 1 ? 2 : 1;
       setBtn('speed', `${game.speed}×`);
@@ -182,16 +185,19 @@ document.addEventListener('click', (e) => {
   if (el) act(el.dataset.act!, el);
 });
 
+document.addEventListener('keyup', (e) => { game.manualKey(e, false); });
 document.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
   if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+  if (game.manualKey(e, true)) { e.preventDefault(); return; }
+  if (e.repeat) return;
+  if (game.manualBattle && e.code === 'Space') return;
   if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement).closest('button, summary')) return;
   const map: Record<string, string> = { KeyR: 'new', KeyT: 'replay', Space: 'pause', KeyS: 'speed', KeyJ: 'juice', KeyM: 'sound', KeyL: 'layout', KeyC: 'cutscene', KeyF: 'select', KeyK: 'share', KeyB: 'buffs', Escape: 'menu' };
   if (e.code === 'Escape' && game.draft.open) return;
   if (e.code === 'Escape' && game.started && !game.sim.over) {
     // Esc mid-fight closes the card panel rather than quitting
     e.preventDefault();
-    act('buffs');
+    act(game.manualBattle ? game.synchronizedPvp ? 'menu' : 'pause' : 'buffs');
     return;
   }
   if (game.replaying && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) {

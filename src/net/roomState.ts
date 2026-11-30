@@ -1,3 +1,4 @@
+import { ACTIVE, ATTACK, CHARGE, SPECIAL, type ManualEvent } from '../sim/manual';
 import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
 import { GACHA } from '../data/cards';
 import { byId } from '../data/roster';
@@ -26,6 +27,9 @@ export class Room {
   pick = 0;
   expires: number;
   log: Pick[] = [];
+  inputs: ManualEvent[] = [];
+  private inputAt = [-Infinity, -Infinity];
+  private manualReportAt = [-Infinity, -Infinity];
   rerolls: number[];
   private eligible: BattleSide[] = [0, 1];
   private selections: (string | null)[];
@@ -83,6 +87,7 @@ export class Room {
       mine: this.locked[team] ?? [], ready: this.locked.map(Boolean),
       playerNames: this.seats.map((seat, i) => seat?.displayName ?? `Player ${i + 1}`),
       present, rematch, rivalMmr: this.rules.royale ? 1000 : this.seats[other(team as Team)]?.mmr ?? 1000,
+      ...(this.mode === 'manual1' ? { inputs: this.inputs } : {}),
       ...(this.rules.royale ? { occupied: this.seats.map(Boolean) } : {}),
       ...(this.rules.royale && phase === 'draft' ? { eligible: this.eligible } : {}),
       chosen: this.selections[team] !== null, reported: this.reports[team]?.tick ?? null, rerolls: this.rerolls[team], result, repair,
@@ -131,6 +136,17 @@ export class Room {
   act(team: BattleSide, action: RoomAction, now: number, present: readonly boolean[] = []): boolean {
     if (action.match !== this.match || this.phase === 'closed' || !this.seats[team]) return false;
     switch (action.t) {
+      case 'input': {
+        if (this.mode !== 'manual1' || this.phase !== 'fight' || now < this.at ||
+          (team !== 0 && team !== 1) || now - this.inputAt[team] < 40 ||
+          ![action.x, action.y].every((axis) => Number.isFinite(axis) && Math.abs(axis) <= 1) ||
+          !Number.isInteger(action.buttons) || action.buttons < 0 || action.buttons > (ATTACK | ACTIVE | SPECIAL | CHARGE)) return false;
+        const tick = Math.max(targetTick(this, now) + 1, this.inputs.at(-1)?.tick ?? 0);
+        if (tick >= this.boundary) return false;
+        this.inputAt[team] = now;
+        this.inputs.push({ tick, team, x: action.x, y: action.y, buttons: action.buttons });
+        return true;
+      }
       case 'start':
         if (!this.rules.royale || this.phase !== 'waiting' || team !== 0 || !this.hasEnoughSeats() ||
           !this.seats.every((seat, i) => !seat || (this.locked[i] && present[i]))) return false;
@@ -230,7 +246,7 @@ export class Room {
 
   private replay(tick: number) {
     const sim = roomSimulation(this);
-    stepRoom(sim, this.log, tick);
+    stepRoom(sim, this.log, tick, undefined, this.inputs);
     return sim;
   }
 
@@ -242,6 +258,16 @@ export class Room {
     if (winner === undefined && tick !== checkpoint) return false;
     if (winner !== undefined && winner !== -1 && (!Number.isInteger(winner) || !this.lineups[winner]?.length)) return false;
     if (this.phase === 'fight' && tick > targetTick(this, now + 500)) return false;
+    if (this.mode === 'manual1') {
+      if (winner === undefined || now - this.manualReportAt[team] < 750 ||
+        this.reports[team]?.tick === tick || tick > targetTick(this, now)) return false;
+      this.manualReportAt[team] = now;
+      this.reports[team] = { tick, hash, winner };
+      const sim = this.replay(tick);
+      if (!sim.over) return false;
+      this.finish({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, now);
+      return true;
+    }
     if (this.reports[team]) return false;
     this.reports[team] = { tick, hash, winner };
     if (this.rules.royale) {

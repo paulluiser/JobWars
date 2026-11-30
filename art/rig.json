@@ -2,8 +2,8 @@
   "chef": {
     "height": 132,
     "shoulder": {
-      "x": 17,
-      "y": -54
+      "x": 18,
+      "y": -60
     },
     "weaponLength": 80,
     "weaponAngle": 0,
@@ -28,15 +28,16 @@
   "fisher": {
     "height": 132,
     "shoulder": {
-      "x": 16,
-      "y": -57
+      "x": 17,
+      "y": -64
     },
     "weaponLength": 120,
-    "weaponAngle": 0,
+    "weaponAngle": -0.1,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "carry"
   },
   "arenas": {
     "market": {
@@ -103,30 +104,32 @@
       "y": -61
     },
     "weaponLength": 108,
-    "weaponAngle": 0,
+    "weaponAngle": -0.12,
     "pivot": {
       "x": 0.08,
       "y": 0.61
-    }
+    },
+    "weaponPose": "carry"
   },
   "accountant": {
     "height": 132,
     "shoulder": {
-      "x": 14,
-      "y": -60
+      "x": 17,
+      "y": -65
     },
     "weaponLength": 69,
-    "weaponAngle": 0,
+    "weaponAngle": -0.08,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "carry"
   },
   "artist": {
     "height": 132,
     "shoulder": {
-      "x": 18,
-      "y": -58
+      "x": 19,
+      "y": -65
     },
     "weaponLength": 76,
     "weaponAngle": 0,
@@ -203,41 +206,44 @@
   "doctor": {
     "height": 132,
     "shoulder": {
-      "x": 11,
-      "y": -67
+      "x": 15,
+      "y": -68
     },
     "weaponLength": 72,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "electrician": {
     "height": 132,
     "shoulder": {
-      "x": 11,
-      "y": -64
+      "x": 16,
+      "y": -65
     },
     "weaponLength": 72,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "engineer": {
     "height": 132,
     "shoulder": {
-      "x": 13,
-      "y": -64
+      "x": 15,
+      "y": -66
     },
     "weaponLength": 65,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "farmer": {
     "height": 132,
@@ -255,8 +261,8 @@
   "lawyer": {
     "height": 132,
     "shoulder": {
-      "x": 16,
-      "y": -62
+      "x": 18,
+      "y": -66
     },
     "weaponLength": 70,
     "weaponAngle": 0,
@@ -307,34 +313,36 @@
   "nurse": {
     "height": 132,
     "shoulder": {
-      "x": 9,
-      "y": -56
+      "x": 14,
+      "y": -64
     },
     "weaponLength": 70,
-    "weaponAngle": 0,
+    "weaponAngle": -0.05,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "pilot": {
     "height": 132,
     "shoulder": {
-      "x": 9,
-      "y": -62
+      "x": 17,
+      "y": -64
     },
     "weaponLength": 65,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "plumber": {
     "height": 132,
     "shoulder": {
-      "x": 13,
-      "y": -64
+      "x": 15,
+      "y": -65
     },
     "weaponLength": 68,
     "weaponAngle": 0,
@@ -346,72 +354,77 @@
   "police": {
     "height": 132,
     "shoulder": {
-      "x": 14,
-      "y": -60
+      "x": 17,
+      "y": -64
     },
     "weaponLength": 59,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "programmer": {
     "height": 132,
     "shoulder": {
-      "x": 17,
-      "y": -56
+      "x": 18,
+      "y": -61
     },
     "weaponLength": 70,
-    "weaponAngle": 0,
+    "weaponAngle": -0.06,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "carry"
   },
   "scientist": {
     "height": 132,
     "shoulder": {
       "x": 18,
-      "y": -60
+      "y": -64
     },
     "weaponLength": 74,
-    "weaponAngle": 0,
+    "weaponAngle": -0.12,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "carry"
   },
   "soldier": {
     "height": 132,
     "shoulder": {
-      "x": 14,
-      "y": -62
+      "x": 16,
+      "y": -64
     },
     "weaponLength": 74,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "tailor": {
     "height": 132,
     "shoulder": {
-      "x": 12,
-      "y": -68
+      "x": 14,
+      "y": -67
     },
     "weaponLength": 67,
     "weaponAngle": 0,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "teacher": {
     "height": 132,
     "shoulder": {
-      "x": 12,
+      "x": 15,
       "y": -66
     },
     "weaponLength": 61,
@@ -419,7 +432,8 @@
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   },
   "waiter": {
     "height": 132,
@@ -432,19 +446,21 @@
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "carry"
   },
   "welder": {
     "height": 132,
     "shoulder": {
-      "x": 8,
-      "y": -60
+      "x": 14,
+      "y": -63
     },
     "weaponLength": 68,
-    "weaponAngle": 0,
+    "weaponAngle": -0.08,
     "pivot": {
       "x": 0.5,
       "y": 0.9
-    }
+    },
+    "weaponPose": "aim"
   }
 }
