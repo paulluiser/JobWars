@@ -4,8 +4,8 @@ import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
 import { ARENA_H, ARENA_W, TAG_SCALE } from '../sim/constants';
 import type { Sim } from '../sim/sim';
-import type { Fighter, Team } from '../sim/types';
-import { FighterView, ROYALE_FIGHTER_SCALE } from './fighterView';
+import type { BattleSide, Fighter } from '../sim/types';
+import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS } from './fighterView';
 import { Fx } from './fx';
 import type { Juice } from './juice';
 
@@ -39,7 +39,7 @@ export class Scene {
   private overFx = new Container();
   private castLabels = new Container();
   private groundLayer!: Container;
-  private reachRings = [0, 1].map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
+  private reachRings = TEAM_COLORS.map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
   views: FighterView[] = [];
   layout: Layout = 'landscape';
@@ -84,7 +84,7 @@ export class Scene {
     this.snapCamera();
   }
 
-  showAttackRange(team: Team, fighter: Fighter | undefined, foe: Fighter | undefined, active: boolean, inRange: boolean, alpha: number, dt: number) {
+  showAttackRange(team: BattleSide, fighter: Fighter | undefined, foe: Fighter | undefined, active: boolean, inRange: boolean, alpha: number, dt: number) {
     const cue = this.reachRings[team];
     cue.opacity = fighter ? Math.max(0, Math.min(1, cue.opacity + (active ? 8 : -6) * dt)) : 0;
     const { ring } = cue;
@@ -96,7 +96,7 @@ export class Scene {
     if (cue.radius !== radius || cue.inRange !== inRange) {
       cue.radius = radius;
       cue.inRange = inRange;
-      const color = team === 0 ? 0xbce8ff : 0xffb8a1;
+      const color = team === 0 ? 0xbce8ff : team === 1 ? 0xffb8a1 : TEAM_COLORS[team];
       ring.clear().circle(0, 0, radius).stroke({ color, width: 3, alpha: inRange ? 0.6 : 0.36 });
     }
     ring.position.set(fighter.px + (fighter.x - fighter.px) * alpha, fighter.py + (fighter.y - fighter.py) * alpha);

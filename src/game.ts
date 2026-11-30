@@ -1520,13 +1520,14 @@ export class Game {
     const fighter = this.manualBattle ? this.sim.fighters.find((f) => f.team === (this.spec.localSide ?? 0)) : undefined;
     if (fighter) {
       const visible = this.started && !this.sim.over && (!room || room.view.phase === 'fight');
-      const enabled = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
-      this.manualControls.show(visible, enabled);
-      if (enabled) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
+      const spectating = !!this.sim.opts.royale && fighter.state === 'ko';
+      const active = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
+      this.manualControls.show(visible, active && !spectating, spectating);
+      if (active && !spectating) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
       for (const combatant of this.sim.fighters) {
         const attacking = combatant.state === 'windup' || combatant.state === 'charge';
-        const aiming = enabled && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
-        this.scene.showAttackRange(combatant.team as Team, combatant, this.sim.foeOf(combatant),
+        const aiming = active && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
+        this.scene.showAttackRange(combatant.team, combatant, this.sim.foeOf(combatant),
           aiming, this.sim.targetInReach(combatant), alpha, dt);
       }
     }

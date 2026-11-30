@@ -200,6 +200,7 @@ function pvpHistory(profile: Profile) {
 
 const matchFormats = [
   { name: 'Manual Duel', modes: ['manual1', 'manualGacha'] },
+  { name: 'Manual Battle Royale', modes: ['manualRoyale', 'manualRoyaleGacha'] },
   { name: 'Duel', modes: ['classic1', 'gacha1'] },
   { name: 'Tag Team', modes: ['classic2', 'gacha2'] },
   { name: 'Battle Royale', modes: ['royaleClassic', 'royaleGacha'] },

@@ -4,7 +4,7 @@ import { GACHA } from '../data/cards';
 import { gachaOpts, type Pick } from '../modes/gacha';
 import { DT, TICK_RATE, TIME_LIMIT } from '../sim/constants';
 import { Sim } from '../sim/sim';
-import type { SimEvent } from '../sim/types';
+import type { BattleSide, SimEvent } from '../sim/types';
 import { PVP_MODES, type PvpMode } from './pvpModes';
 
 function ticksAt(times: number[]): number[] {
@@ -35,7 +35,8 @@ export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: st
   const cards = jobs.map((_, side) => match.log.filter((p) => p.pick === 0 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards) : {};
-  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual: rules.manual ? [0, 1] : undefined, manualSpeed: rules.manual ? 1.08 : undefined });
+  const manual = rules.manual ? jobs.flatMap((team, side) => team.length ? [side as BattleSide] : []) : undefined;
+  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined });
 }
 
 const inputCursors = new WeakMap<Sim, number>();

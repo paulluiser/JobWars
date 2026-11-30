@@ -76,7 +76,11 @@ is in reach after the windup, so close the gap before the charged hit expires.
 Use the other action icons or Q (Skill) and E (Special). Attacks and
 skills aim at the other fighter. Specials require full rage and a completed charge timer.
 
-Online manual duels require the Cloudflare room service. The room orders inputs, streams
+Choose **Player vs Player → Manual Battle Royale** to host a 3–5 player free-for-all with
+Classic or Gacha rules. Every player steers their own fighter and attacks target the nearest
+rival. Eliminated players spectate while the survivors continue fighting and drafting.
+
+Online manual modes require the Cloudflare room service. The room orders inputs, streams
 accepted changes to both clients, and verifies the result by replaying those inputs. A connection-adjusted
 playback delay absorbs delivery jitter, and held movement expires if updates stop. Manual
 fights send more messages than Classic or Gacha. Measure room traffic before sizing the free

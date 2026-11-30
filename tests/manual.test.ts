@@ -1,3 +1,4 @@
+import type { BattleSide } from '../src/sim/types';
 import { AttackHold } from '../src/ui/attackHold';
 import { ATTACK, CHARGE, manualPlaybackDelay } from '../src/sim/manual';
 import { expect, it } from 'vitest';
@@ -166,4 +167,54 @@ it('uses a shorter playback buffer on fast connections and keeps headroom for sl
   expect(manualPlaybackDelay(10)).toBe(65);
   expect(manualPlaybackDelay(180)).toBe(135);
   expect(manualPlaybackDelay(800)).toBe(200);
+});
+
+function manualRoyale(mode: PvpMode, sides: readonly BattleSide[]) {
+  const room = new Room(mode, 0);
+  const present = Array.from({ length: 5 }, (_, i) => sides.includes(i as BattleSide));
+  for (let i = 0; i < 5; i++) room.sit(1000, 0, String(i));
+  for (const side of [1, 2, 3, 4] as const) {
+    if (!sides.includes(side)) room.act(side, { t: 'leave', match: 1 }, 0);
+  }
+  for (const side of sides) room.act(side, { t: 'lock', match: 1, ids: ['chef'] }, 0);
+  expect(room.act(0, { t: 'start', match: 1 }, 0, present)).toBe(true);
+  return room;
+}
+
+it('uses all five manual seats and confirms a winner before a Royale rematch', () => {
+  const room = manualRoyale('manualRoyale', [0, 1, 2, 3, 4]);
+  for (const team of [0, 1, 2, 3, 4] as const) {
+    expect(room.act(team, { t: 'input', match: 1, x: 1, y: 0, buttons: ATTACK }, room.at + 800)).toBe(true);
+  }
+  const sim = roomSimulation(room);
+  expect(sim.opts.manual).toEqual([0, 1, 2, 3, 4]);
+  const starts = sim.fighters.map((fighter) => fighter.x);
+  stepRoom(sim, [], 55, undefined, room.inputs);
+  expect(sim.fighters.map((fighter, i) => fighter.x > starts[i])).toEqual([true, true, true, true, true]);
+  stepRoom(sim, [], room.boundary, undefined, room.inputs);
+  expect(sim.over).toBe(true);
+  expect(room.act(4, { t: 'report', match: 1, tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, room.alarmAt - 1)).toBe(true);
+  for (const team of [0, 1, 2, 3, 4] as const) expect(room.act(team, { t: 'rematch', match: 1 }, room.at)).toBe(true);
+  expect(room.inputs).toEqual([]);
+  expect(room.phase).toBe('waiting');
+  expect(room.match).toBe(2);
+});
+
+it('keeps sparse seat numbers and synchronized input across Manual Royale Gacha drafts', () => {
+  const room = manualRoyale('manualRoyaleGacha', [0, 2, 4]);
+  expect(room.phase).toBe('draft');
+  expect(room.view(4).eligible).toEqual([0, 2, 4]);
+  room.elapse(room.alarmAt);
+  expect(room.act(4, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at + 800)).toBe(true);
+  room.elapse(room.alarmAt);
+  expect(room.phase).toBe('draft');
+  expect(room.view(4).eligible).toEqual([0, 2, 4]);
+  room.elapse(room.alarmAt);
+  const left = roomSimulation(room.view(0));
+  const right = roomSimulation(room.view(4));
+  for (const sim of [left, right]) stepRoom(sim, room.log, room.tick + 60, undefined, room.inputs);
+  expect(left.fighters.map((fighter) => fighter.team)).toEqual([0, 2, 4]);
+  expect(left.fighters.find((fighter) => fighter.team === 4)?.stats.charges).toBe(1);
+  expect(left.fighters.every((fighter) => fighter.cards.length === 2)).toBe(true);
+  expect(roomCheckpoint(left)).toBe(roomCheckpoint(right));
 });

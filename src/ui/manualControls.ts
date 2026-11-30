@@ -32,6 +32,7 @@ export class ManualControls {
     this.root.id = 'manual-controls';
     this.root.hidden = true;
     this.root.innerHTML = `
+      <span class="manual-spectator" role="status">Eliminated · Spectating</span>
       <div class="move-stick" aria-hidden="true"><i></i></div>
       <div class="manual-actions" role="group" aria-label="Combat actions">
         <div class="attack-charge" hidden></div>
@@ -146,11 +147,13 @@ export class ManualControls {
     return true;
   }
 
-  show(visible: boolean, enabled = visible) {
+  show(visible: boolean, enabled = visible, spectating = false) {
+    this.root.classList.toggle('spectating', spectating);
     if (this.root.hidden === visible) this.root.hidden = !visible;
+    const inert = !enabled && !spectating;
+    if (this.root.inert !== inert) this.root.inert = inert;
     if (this.enabled === enabled) return;
     this.enabled = enabled;
-    this.root.inert = !enabled;
     if (!enabled) this.reset();
   }
 

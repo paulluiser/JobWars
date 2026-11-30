@@ -930,8 +930,17 @@ body.portrait .banner .player-label { display: block; }
 .manual-battle #controls { align-items: start; inset: 0 0 auto; z-index: 3; padding-block: 5px; }
 .manual-battle #controls .fight-more,
 .manual-battle.pvp #controls .fight-group[aria-label='Playback'] { display: none; }
-body.portrait.manual-battle #hud { top: 44px; }
-body:not(.portrait).manual-battle .banner { top: max(46px, calc(8 * var(--u))); }
+body.portrait.manual-battle #hud, body.manual-battle.royale #hud { top: 44px; }
+body.portrait.manual-battle.royale .clock { top: 107px; }
+body.manual-battle.royale #elimination-feed { bottom: clamp(145px, 28%, 210px); }
+.manual-spectator { display: none; }
+#manual-controls.spectating { opacity: 1; }
+#manual-controls.spectating :is(.move-stick, .manual-actions) { display: none; }
+#manual-controls.spectating .manual-spectator {
+  display: block; padding: 5px 9px; border: 1px solid #a58964; border-radius: 6px;
+  background: #2e2118ed; color: #fff0df; font: 800 13px var(--ui);
+}
+body:not(.portrait, .royale).manual-battle .banner { top: max(46px, calc(8 * var(--u))); }
 .manual-battle #hud :is(.skills-row, #seed) { display: none; }
 body.portrait.manual-battle .clock { top: max(116px, calc(17.5 * var(--u))); }
 body.manual-battle.pvp #controls [data-act='pause'] { display: none; }

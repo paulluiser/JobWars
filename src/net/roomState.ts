@@ -28,8 +28,8 @@ export class Room {
   expires: number;
   log: Pick[] = [];
   inputs: ManualEvent[] = [];
-  private inputRate = [0, 1].map(() => ({ at: 0, credit: 3 }));
-  private manualReportAt = [-Infinity, -Infinity];
+  private inputRate: { at: number; credit: number }[];
+  private manualReportAt: number[];
   rerolls: number[];
   private eligible: BattleSide[] = [0, 1];
   private selections: (string | null)[];
@@ -43,6 +43,8 @@ export class Room {
     this.expires = now + ROOM_IDLE_MS;
     const count = this.rules.royale ? 5 : 2;
     this.seats = Array(count).fill(null);
+    this.inputRate = this.seats.map(() => ({ at: 0, credit: 3 }));
+    this.manualReportAt = Array(count).fill(-Infinity);
     this.locked = Array(count).fill(null);
     this.rerolls = Array(count).fill(0);
     this.selections = Array(count).fill(null);
@@ -138,7 +140,6 @@ export class Room {
     switch (action.t) {
       case 'input': {
         if (!this.rules.manual || this.phase !== 'fight' || now < this.at ||
-          (team !== 0 && team !== 1) ||
           ![action.x, action.y].every((axis) => Number.isFinite(axis) && Math.abs(axis) <= 1) ||
           !Number.isInteger(action.buttons) || action.buttons < 0 || action.buttons > (ATTACK | ACTIVE | SPECIAL | CHARGE)) return false;
         const tick = Math.max(targetTick(this, now) + 1, this.inputs.at(-1)?.tick ?? 0);

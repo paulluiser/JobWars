@@ -1,3 +1,5 @@
+import type { BattleSide } from './types';
+
 export const ATTACK = 1;
 export const ACTIVE = 2;
 export const SPECIAL = 4;
@@ -9,4 +11,4 @@ export const MANUAL_INPUT_INTERVAL_MS = 40;
 export const manualPlaybackDelay = (roundTripMs: number) => Math.max(65, Math.min(200, roundTripMs / 2 + 45));
 
 export interface ManualInput { x: number; y: number; buttons: number }
-export interface ManualEvent extends ManualInput { team: 0 | 1; tick: number }
+export interface ManualEvent extends ManualInput { team: BattleSide; tick: number }
