@@ -1010,6 +1010,25 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
   background: radial-gradient(circle, #624322 0 59%, transparent 61%),
     conic-gradient(#ffdd78 0 var(--hold), #47311f var(--hold) 360deg);
 }
+.manual-actions button.primary.charge-windup {
+  border-color: #ffe09a;
+  background: radial-gradient(circle, #624322 0 59%, transparent 61%),
+    conic-gradient(#ffe090 0 var(--windup), #47311f var(--windup) 360deg);
+}
+.attack-charge {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  padding: 4px 8px;
+  border: 1px solid #aa8551;
+  border-radius: 6px;
+  background: #2e2118ef;
+  color: #ffebc9;
+  font: 800 clamp(11px, 1.1cqw, 15px)/1.15 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.attack-charge.ready { color: #ffdf8f; border-color: #ffdf8f; }
 .manual-actions :is(.action-icon, .attack-icon) { width: 100%; height: 100%; pointer-events: none; }
 .manual-actions .action-icon { display: block; overflow: hidden; border-radius: 50%; }
 .manual-actions .action-icon .skill-icon { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }

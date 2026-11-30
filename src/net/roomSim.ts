@@ -35,7 +35,7 @@ export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: st
   const cards = jobs.map((_, side) => match.log.filter((p) => p.pick === 0 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards) : {};
-  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual: match.mode === 'manual1' ? [0, 1] : undefined });
+  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual: rules.manual ? [0, 1] : undefined, manualSpeed: rules.manual ? 1.08 : undefined });
 }
 
 const inputCursors = new WeakMap<Sim, number>();
@@ -67,6 +67,7 @@ export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present
           present?.(events);
         }
       }
+      sim.clearManualInputs();
       sim.resume();
     }
     // Sim announces a surge before consuming the next tick.

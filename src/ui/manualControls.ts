@@ -1,5 +1,5 @@
 import { ACTIVE, ATTACK, SPECIAL, type ManualInput } from '../sim/manual';
-import { AttackHold } from './attackHold';
+import { AttackHold, CHARGE_HOLD_MS } from './attackHold';
 import { skillIcon } from './skillArt';
 import type { Fighter } from '../sim/types';
 
@@ -21,6 +21,8 @@ export class ManualControls {
   private attackPointer: number | null = null;
   private attackKey = false;
   private attack: HTMLButtonElement;
+  private chargeCue: HTMLElement;
+  private releasedUntil = 0;
   private job = '';
   private enabled = false;
   private active: HTMLButtonElement;
@@ -32,6 +34,7 @@ export class ManualControls {
     this.root.innerHTML = `
       <div class="move-stick" aria-hidden="true"><i></i></div>
       <div class="manual-actions" role="group" aria-label="Combat actions">
+        <div class="attack-charge" hidden></div>
         <button type="button" data-command="${ACTIVE}" aria-label="Active skill (Q)"><span class="action-icon"></span><small></small></button>
         <button type="button" data-command="${SPECIAL}" aria-label="Special move (E)"><span class="action-icon"></span><small></small></button>
         <button type="button" class="primary" data-command="${ATTACK}" aria-label="Attack. Hold to charge (Space)" title="Attack · hold to charge (Space)">
@@ -42,6 +45,7 @@ export class ManualControls {
     this.active = this.root.querySelector(`[data-command="${ACTIVE}"]`)!;
     this.special = this.root.querySelector(`[data-command="${SPECIAL}"]`)!;
     this.attack = this.root.querySelector(`[data-command="${ATTACK}"]`)!;
+    this.chargeCue = this.root.querySelector('.attack-charge')!;
     stage.append(this.root);
 
     stage.addEventListener('pointermove', (event) => {
@@ -175,7 +179,23 @@ export class ManualControls {
 
   consume() { this.buttons = 0; }
 
-  update(fighter: Fighter) {
+  chargeReleased() { this.releasedUntil = performance.now() + 350; }
+
+  update(fighter: Fighter, inRange: boolean) {
+    const progress = this.hold.progress(performance.now());
+    const charging = fighter.state === 'charge';
+    const seconds = charging ? Math.max(0, fighter.stateDur - fighter.stateT) : (1 - progress) * CHARGE_HOLD_MS / 1000;
+    const ready = charging && seconds <= 0;
+    const released = performance.now() < this.releasedUntil;
+    const label = released ? 'Heavy strike' : ready ? inRange ? 'Strike!' : 'Charged · close in'
+      : charging ? `Windup ${(Math.ceil(seconds * 10) / 10).toFixed(1)}s`
+      : progress === 1 ? 'Charge input sent'
+      : progress > 0.12 ? `Hold ${(Math.ceil(seconds * 10) / 10).toFixed(1)}s` : '';
+    this.chargeCue.hidden = !label;
+    if (this.chargeCue.textContent !== label) this.chargeCue.textContent = label;
+    this.chargeCue.classList.toggle('ready', ready || released);
+    this.attack.classList.toggle('charge-windup', charging);
+    if (charging) this.attack.style.setProperty('--windup', `${Math.min(1, fighter.stateT / fighter.stateDur) * 360}deg`);
     if (this.job !== fighter.def.id) {
       this.job = fighter.def.id;
       for (const [button, kind, key] of [[this.active, 'active', 'Q'], [this.special, 'special', 'E']] as const) {
@@ -213,7 +233,9 @@ export class ManualControls {
     this.attackKey = false;
     this.attackPointer = null;
     this.hold.cancel();
-    this.attack.classList.remove('holding');
+    this.attack.classList.remove('holding', 'charge-windup');
+    this.chargeCue.hidden = true;
+    this.releasedUntil = 0;
     this.releaseStick();
     this.consume();
   }

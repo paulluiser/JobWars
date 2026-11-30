@@ -87,7 +87,7 @@ export class Room {
       mine: this.locked[team] ?? [], ready: this.locked.map(Boolean),
       playerNames: this.seats.map((seat, i) => seat?.displayName ?? `Player ${i + 1}`),
       present, rematch, rivalMmr: this.rules.royale ? 1000 : this.seats[other(team as Team)]?.mmr ?? 1000,
-      ...(this.mode === 'manual1' ? { inputs: this.inputs } : {}),
+      ...(this.rules.manual ? { inputs: this.inputs } : {}),
       ...(this.rules.royale ? { occupied: this.seats.map(Boolean) } : {}),
       ...(this.rules.royale && phase === 'draft' ? { eligible: this.eligible } : {}),
       chosen: this.selections[team] !== null, reported: this.reports[team]?.tick ?? null, rerolls: this.rerolls[team], result, repair,
@@ -137,7 +137,7 @@ export class Room {
     if (action.match !== this.match || this.phase === 'closed' || !this.seats[team]) return false;
     switch (action.t) {
       case 'input': {
-        if (this.mode !== 'manual1' || this.phase !== 'fight' || now < this.at ||
+        if (!this.rules.manual || this.phase !== 'fight' || now < this.at ||
           (team !== 0 && team !== 1) || now - this.inputAt[team] < 40 ||
           ![action.x, action.y].every((axis) => Number.isFinite(axis) && Math.abs(axis) <= 1) ||
           !Number.isInteger(action.buttons) || action.buttons < 0 || action.buttons > (ATTACK | ACTIVE | SPECIAL | CHARGE)) return false;
@@ -258,8 +258,8 @@ export class Room {
     if (winner === undefined && tick !== checkpoint) return false;
     if (winner !== undefined && winner !== -1 && (!Number.isInteger(winner) || !this.lineups[winner]?.length)) return false;
     if (this.phase === 'fight' && tick > targetTick(this, now + 500)) return false;
-    if (this.mode === 'manual1') {
-      if (winner === undefined || now - this.manualReportAt[team] < 750 ||
+    if (this.rules.manual) {
+      if (this.phase !== 'fight' || winner === undefined || now - this.manualReportAt[team] < 750 ||
         this.reports[team]?.tick === tick || tick > targetTick(this, now)) return false;
       this.manualReportAt[team] = now;
       this.reports[team] = { tick, hash, winner };

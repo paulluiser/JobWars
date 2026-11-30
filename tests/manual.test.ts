@@ -1,11 +1,14 @@
 import { AttackHold } from '../src/ui/attackHold';
 import { ATTACK, CHARGE } from '../src/sim/manual';
 import { expect, it } from 'vitest';
+import { ROSTER } from '../src/data/roster';
+import { Sim } from '../src/sim/sim';
+import type { PvpMode } from '../src/net/pvpModes';
 import { Room } from '../src/net/roomState';
 import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
 
-function duel() {
-  const room = new Room('manual1', 0);
+function duel(mode: PvpMode = 'manual1') {
+  const room = new Room(mode, 0);
   room.sit(1000, 0, 'blue');
   room.sit(1000, 0, 'red');
   room.act(0, { t: 'lock', match: 1, ids: ['chef'] }, 0);
@@ -108,4 +111,51 @@ it('relays a charge command and starts the existing charge attack once', () => {
   expect(f.state).toBe('charge');
   expect(f.stats.charges).toBe(1);
   expect(f.stats.swings).toBe(0);
+});
+
+it('drafts before and during a manual Gacha duel and resumes with synchronized movement', () => {
+  const room = duel('manualGacha');
+  expect(room.phase).toBe('draft');
+  expect(room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at - 1)).toBe(false);
+  room.elapse(room.alarmAt);
+  expect(room.phase).toBe('fight');
+  expect(room.log).toHaveLength(2);
+  expect(room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at)).toBe(true);
+  room.elapse(room.alarmAt);
+  expect(room.phase).toBe('draft');
+  expect(room.pick).toBe(1);
+  room.elapse(room.alarmAt);
+  const a = roomSimulation(room);
+  const b = roomSimulation(room);
+  stepRoom(a, room.log, room.tick, undefined, room.inputs);
+  expect(room.act(1, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at)).toBe(true);
+  stepRoom(a, room.log, room.tick + 60, undefined, room.inputs);
+  stepRoom(b, room.log, room.tick + 60, undefined, room.inputs);
+  expect(a.fighters[1].cards).toHaveLength(2);
+  expect(a.fighters[1].stats.charges).toBe(1);
+  expect(roomCheckpoint(a)).toBe(roomCheckpoint(b));
+});
+
+it('raises online Manual Duel steering speed by eight percent', () => {
+  const a = roomSimulation(duel());
+  const b = new Sim([[ROSTER[0]], [ROSTER[7]]], a.seed, { manual: [0, 1] });
+  for (const sim of [a, b]) {
+    sim.setManualInput(0, { x: 1, y: 0, buttons: 0 });
+    for (let i = 0; i < 20; i++) sim.step();
+  }
+  expect(a.fighters[0].vx / b.fighters[0].vx).toBeCloseTo(1.08);
+});
+
+it('holds a wound-up manual charge until the target enters the actual hit range', () => {
+  const sim = roomSimulation(duel());
+  const [attacker, target] = sim.fighters;
+  const reach = attacker.def.range + target.def.radius;
+  target.x = attacker.x + reach + 4;
+  target.y = attacker.y;
+  sim.setState(attacker, 'charge', 0.5);
+  attacker.stateT = 0.5;
+  expect(sim.step().some((event) => event.type === 'chargeRelease')).toBe(false);
+  target.x = attacker.x + reach - 4;
+  expect(sim.step()).toContainEqual({ type: 'chargeRelease', a: 0 });
+  expect(attacker.stats.swings).toBe(1);
 });

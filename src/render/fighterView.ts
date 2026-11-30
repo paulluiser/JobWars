@@ -464,10 +464,12 @@ export class FighterView {
         else arm = STRIKE - (STRIKE - REST) * ease((f.stateT - 0.07) / Math.max(0.05, f.stateDur - 0.07));
         lean = 0.12 * (1 - p);
         break;
-      case 'charge':
-        arm = WIND - 0.1 + Math.sin(this.time * 60) * 0.06 * p;
-        tsx = 1.08 + 0.04 * p; tsy = 0.9 - 0.04 * p; lean = -0.14;
+      case 'charge': {
+        const windup = ease(Math.min(1, p));
+        arm = REST + (WIND - 0.1 - REST) * windup + Math.sin(this.time * 60) * 0.06 * windup;
+        tsx = 1 + 0.12 * windup; tsy = 1 - 0.14 * windup; lean = -0.18 * windup;
         break;
+      }
       case 'stagger':
         arm = 0.9; lean = -0.18;
         break;
@@ -593,9 +595,10 @@ export class FighterView {
     // ---- charge glow ----
     this.glow.clear();
     if (st === 'charge') {
-      const pulse = 0.5 + 0.5 * Math.sin(this.time * (14 + 30 * p));
-      this.glow.circle(0, -55 * s, (42 + 26 * p) * s).fill({ color: f.def.color, alpha: 0.18 + 0.3 * p * pulse });
-      this.glow.circle(0, -55 * s, (24 + 14 * p) * s).fill({ color: 0xfff2c4, alpha: 0.12 + 0.35 * p });
+      const c = Math.min(1, p);
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * (14 + 30 * c));
+      this.glow.circle(0, -55 * s, (42 + 26 * c) * s).fill({ color: f.def.color, alpha: 0.18 + 0.3 * c * pulse });
+      this.glow.circle(0, -55 * s, (24 + 14 * c) * s).fill({ color: 0xfff2c4, alpha: 0.12 + 0.35 * c });
       if (juice.enabled && Math.random() < 0.5) {
         const a = Math.random() * Math.PI * 2;
         const r = 80 * s;

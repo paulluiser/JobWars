@@ -51,7 +51,7 @@ export class PvpRoom extends DurableObject<Env> {
       const saved = ctx.storage.kv.get<RoomState>('room');
       if (saved) {
         this.room = Room.restore(saved);
-        if (this.room.mode === 'manual1') {
+        if (PVP_MODES[this.room.mode].manual) {
           this.room.inputs = Array.from(ctx.storage.kv.list<ManualEvent>({ prefix: `input:${this.room.match}:` }), ([, value]) => value);
         }
       }
@@ -135,7 +135,7 @@ export class PvpRoom extends DurableObject<Env> {
         }
         return;
       }
-      if (room.mode === 'manual1' && room.match !== priorMatch) {
+      if (PVP_MODES[room.mode].manual && room.match !== priorMatch) {
         for (const [key] of this.ctx.storage.kv.list({ prefix: `input:${priorMatch}:` })) this.ctx.storage.kv.delete(key);
       }
       if (action.t === 'leave' && room.phase !== 'closed') ws.close(1000, 'Left lobby');

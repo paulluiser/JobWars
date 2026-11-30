@@ -487,7 +487,7 @@ export class Game {
     const P = this.pvp;
     try { const m = localStorage.getItem('pvpMode') as PvpMode | null; if (m && m in PVP_MODES && !P.view.busy) P.view.mode = m; } catch {}
     try { P.view.playerName = localStorage.getItem(DISPLAY_NAME_KEY) ?? ''; } catch {}
-    if (!roomService && (PVP_MODES[P.view.mode].royale || P.view.mode === 'manual1')) P.view.mode = 'classic1';
+    if (!roomService && (PVP_MODES[P.view.mode].royale || PVP_MODES[P.view.mode].manual)) P.view.mode = 'classic1';
     P.view.profile = loadProfile();
     if (error) P.view.error = error;
     const draw = () => renderPvp(this.panel, P.view, (a, v) => void this.pvpAct(a, v, draw), !!roomService);
@@ -719,11 +719,11 @@ export class Game {
       this.spec = {
         kind: 'pvp', arena: view.arena, gacha: PVP_MODES[view.mode].gacha,
         control: ['remote', 'remote'], names: view.playerNames, localSide: view.team,
-        resultActions: royale || view.mode === 'manual1' ? ROYALE_RESULTS : ROOM_RESULTS,
+        resultActions: royale || PVP_MODES[view.mode].manual ? ROYALE_RESULTS : ROOM_RESULTS,
       };
       this.draftLog = view.log;
       this.started = true;
-      this.newFight(view.seed, royale || view.mode === 'manual1' ? roomSimulation(view) : undefined);
+      this.newFight(view.seed, royale || PVP_MODES[view.mode].manual ? roomSimulation(view) : undefined);
       document.body.classList.add('pvp');
       run.fightBuilt = true;
     }
@@ -840,7 +840,7 @@ export class Game {
     }
     const confirmed = this.sim.over && roomCheckpoint(this.sim) === result.hash;
     const royale = !!PVP_MODES[view.mode].royale;
-    const actions = royale || view.mode === 'manual1' ? ROYALE_RESULTS : ROOM_RESULTS;
+    const actions = royale || PVP_MODES[view.mode].manual ? ROYALE_RESULTS : ROOM_RESULTS;
     if (confirmed) {
       renderResults(this.panel, this.sim, TEAM_HEX, { actions, names: this.spec.names, localSide: view.team });
     } else {
@@ -851,7 +851,7 @@ export class Game {
       this.panel.querySelector('h1')!.textContent = label;
       this.panel.classList.add('show');
     }
-    if (royale || view.mode === 'manual1') return;
+    if (royale || PVP_MODES[view.mode].manual) return;
     const key = `jobwars-room-result-${this.roomLink?.code}-${view.seed}`;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -912,8 +912,12 @@ export class Game {
         this.beginFight();
       } else this.intro.stop();
     }
-    const manual = view.mode === 'manual1';
-    if (manual) {
+    const manual = PVP_MODES[view.mode].manual;
+    if (manual && view.phase !== 'fight') {
+      this.lastManualInput = { x: 0, y: 0, buttons: 0 };
+      this.manualControls.consume();
+    }
+    if (manual && view.phase === 'fight') {
       const input = this.manualControls.sample();
       const elapsed = current - this.lastManualSent;
       const moving = input.x !== 0 || input.y !== 0;
@@ -945,7 +949,7 @@ export class Game {
         for (const event of events) if (event.type === 'ko') this.showElimination(event);
       }
     }, view.inputs);
-    if (this.sim.over || this.sim.paused) {
+    if (this.sim.over || (this.sim.paused && !manual)) {
       const id = `${this.sim.tick}:${this.sim.over}`;
       if (run.report !== id) {
         run.report = id;
@@ -1516,7 +1520,7 @@ export class Game {
       const visible = this.started && !this.sim.over && (!room || room.view.phase === 'fight');
       const enabled = !!battle && !this.paused && this.introT <= 0 && !this.panel.classList.contains('show');
       this.manualControls.show(visible, enabled);
-      if (visible) this.manualControls.update(fighter);
+      if (enabled) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
       for (const combatant of this.sim.fighters) {
         const attacking = combatant.state === 'windup' || combatant.state === 'charge';
         const aiming = enabled && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
@@ -1707,12 +1711,20 @@ export class Game {
           const a = F[e.a];
           this.sfx.chargeStart();
           if (on) fx.ring(a.x, a.y, a.def.color, 90, 0.4, 5);
+          if (this.manualBattle && on) fx.castBurst(a.x, a.y, 0xffdc83, false);
           break;
         }
         case 'chargeRelease': {
           const a = F[e.a];
-          j.addTrauma(0.12);
-          if (on) fx.dust(a.x, a.y, 6, Math.cos(a.face), Math.sin(a.face));
+          j.addTrauma(this.manualBattle ? 0.27 : 0.12);
+          if (this.manualBattle) {
+            view(e.a).squash(8, -5);
+            if (a.team === (this.spec.localSide ?? 0)) this.manualControls.chargeReleased();
+          }
+          if (on) {
+            fx.dust(a.x, a.y, this.manualBattle ? 11 : 6, Math.cos(a.face), Math.sin(a.face));
+            if (this.manualBattle) fx.ring(a.x, a.y, 0xffcf73, 115, 0.35, 7);
+          }
           break;
         }
         case 'wallSlam': {

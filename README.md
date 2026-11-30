@@ -68,8 +68,11 @@ If `VITE_PVP_ROOM_URL` is unset, Job Wars uses its existing PeerJS transport.
 ### Manual Duel
 
 Choose **Manual vs CPU** from the home screen for offline play, or **Player vs Player → Manual
-Duel** for unranked quick matching and invite lobbies. Touch the left half of the arena and drag to steer, or use WASD /
+Duel** for unranked quick matching and invite lobbies. Choose **Classic** for standard combat
+or **Gacha** for an opening card pick and further drafts every 15 seconds of combat. Touch the left half of the arena and drag to steer, or use WASD /
 arrow keys. Tap Attack or Space for a normal swing and hold for 600 ms to start charging.
+The charge indicator counts down the windup. The blow releases automatically when the opponent
+is in reach after the windup, so close the gap before the charged hit expires.
 Use the other action icons or Q (Skill) and E (Special). Attacks and
 skills aim at the other fighter. Specials require full rage and a completed charge timer.
 

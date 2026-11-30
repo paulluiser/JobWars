@@ -81,7 +81,7 @@ it('keeps combat audio quiet during a room restart countdown', () => {
 
 it('rings the fight bell only when a room resumes after reconnecting to a draft', () => {
   const { game, sfx, intro } = battle();
-  const view = { phase: 'draft', at: 0, log: [], tick: 0, boundary: 100 };
+  const view = { mode: 'gacha1', phase: 'draft', at: 0, log: [], tick: 0, boundary: 100 };
   game.roomLink = { view, clock: () => 8000 };
   game.roomRun = { fightBuilt: true };
   game.introT = 2.3;

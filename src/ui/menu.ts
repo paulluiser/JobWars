@@ -199,7 +199,7 @@ function pvpHistory(profile: Profile) {
 }
 
 const matchFormats = [
-  { name: 'Manual Duel', modes: ['manual1', 'manual1'] },
+  { name: 'Manual Duel', modes: ['manual1', 'manualGacha'] },
   { name: 'Duel', modes: ['classic1', 'gacha1'] },
   { name: 'Tag Team', modes: ['classic2', 'gacha2'] },
   { name: 'Battle Royale', modes: ['royaleClassic', 'royaleGacha'] },
@@ -212,7 +212,7 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   const joining = joinField && joinField === document.activeElement;
   const editingName = panel.querySelector('#playername') === document.activeElement;
   const mode = PVP_MODES[v.mode];
-  const formats = matchFormats.filter(({ modes }) => roomHosted || (modes[0] !== 'manual1' && !PVP_MODES[modes[0]].royale));
+  const formats = matchFormats.filter(({ modes }) => roomHosted || (!PVP_MODES[modes[0]].manual && !PVP_MODES[modes[0]].royale));
   const selected = formats.find(({ modes }) => modes[0] === v.mode || modes[1] === v.mode) ?? formats[0];
   const disabled = v.busy ? 'disabled' : '';
   const formatButtons = formats.map(({ name, modes }) =>
@@ -233,9 +233,9 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
             <h3 id="format-title">Match format</h3>
             <div class="match-modes">
               <div class="match-row" role="group" aria-label="Match format">${formatButtons}</div>
-              ${v.mode === 'manual1' ? '' : `<div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>`}
+              <div class="match-row" role="group" aria-label="Match rules">${ruleButtons}</div>
             </div>
-            <p class="match-description">${v.mode === 'manual1' ? mode.blurb : mode.royale ? `${mode.blurb} Unranked.` : mode.gacha ? `Draft a card every ${GACHA.surgeEvery} seconds.` : 'Fighters battle without cards.'}</p>
+            <p class="match-description">${mode.manual ? mode.blurb : mode.royale ? `${mode.blurb} Unranked.` : mode.gacha ? `Draft a card every ${GACHA.surgeEvery} seconds.` : 'Fighters battle without cards.'}</p>
           </section>
         </div>
         <section class="match-actions" aria-labelledby="lobby-title">

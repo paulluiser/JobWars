@@ -65,6 +65,7 @@ export interface SimOpts {
   /** Free-for-all with one fighter per side. */
   royale?: boolean;
   manual?: readonly BattleSide[];
+  manualSpeed?: number;
   /** cards each team starts with */
   cards?: readonly (readonly string[])[];
   /** max HP multiplier for everyone (Gacha fights run longer) */
@@ -88,6 +89,8 @@ export class Sim {
   readonly fighters: Fighter[] = [];
   hazards: Hazard[] = [];
   private manual = new Map<BattleSide, { x: number; y: number; until: number; commands: number[] }>();
+
+  clearManualInputs() { this.manual.clear(); }
 
   setManualInput(team: BattleSide, input: ManualInput) {
     const state = this.manual.get(team) ?? { x: 0, y: 0, until: 0, commands: [0, 0, 0, 0] };
@@ -620,7 +623,7 @@ export class Sim {
         break;
       case 'charge':
         // fully charged: hold the blow until the bounce brings the foe into reach (or it fizzles)
-        if (f.stateT >= f.stateDur && (this.targetInReach(f, 1.1) || f.stateT >= f.stateDur + C.chargeHold)) {
+        if (f.stateT >= f.stateDur && (this.targetInReach(f, this.opts.manual?.includes(f.team) ? 1 : 1.1) || f.stateT >= f.stateDur + C.chargeHold)) {
           this.emit({ type: 'chargeRelease', a: f.idx });
           this.strike(f, true);
           if (f.state === 'charge') this.setState(f, 'recover', C.heavyRecover);
@@ -703,7 +706,7 @@ export class Sim {
     if (this.opts.manual?.includes(f.team)) {
       const state = this.manual.get(f.team);
       const steering = state && state.until >= this.tick && !['stun', 'stagger'].includes(f.state);
-      const speed = this.cruise(f);
+      const speed = this.cruise(f) * (this.opts.manualSpeed ?? 1);
       const blend = Math.min(1, (steering ? 11 : 8) * DT);
       f.vx += ((steering ? state.x * speed : 0) - f.vx) * blend;
       f.vy += ((steering ? state.y * speed : 0) - f.vy) * blend;
