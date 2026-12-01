@@ -7,6 +7,8 @@ import { uiArtUrl } from '../render/art';
 import { rankOf, type RatingChange } from '../modes/mmr';
 import './matchReport.css';
 import { icon } from './icons';
+import { tierBadge, tierOf } from './tiers';
+import { bindFilterBar, emptyFilter, filterBarHtml, type RosterFilter } from './rosterFilter';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
 import { cardIcon } from './cards';
@@ -68,7 +70,8 @@ export interface SelectState {
   slot: number;
   focus: FighterDef;
   detailed: boolean;
-  role?: Role | 'All' | 'Premium';
+  /** roster filter (tier and role), kept while the screen is reopened */
+  filter?: RosterFilter;
   /** tournament: chosen entrants (the rest are drawn at random), bracket size and format */
   entrants: FighterDef[];
   tSize: number;
@@ -83,7 +86,6 @@ export type SelectResult =
   | { mode: 'duel' | 'tag'; picks: FighterDef[]; gacha: boolean; arena: ArenaChoice }
   | { mode: 'tourney'; entrants: FighterDef[]; format: Format };
 
-const ROLES: (Role | 'All' | 'Premium')[] = ['All', 'Premium', 'Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support', 'Controller'];
 /** n different jobs at random, keeping the ones in `keep` */
 export function randomJobs(n: number, keep: FighterDef[] = []): FighterDef[] {
   const out = keep.slice(0, n);
@@ -121,7 +123,7 @@ export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: 
     <div class="spotlight-art">${face(focus, 'bust')}</div>
     <div class="spotlight-name">
       <h3 class="d-name">${esc(focus.displayName)}</h3>
-      <div class="d-identity">${esc(focus.name)} <span class="d-role">${focus.role}</span>${focus.premium ? '<span class="d-premium">Premium</span>' : ''}</div>
+      <div class="d-identity">${esc(focus.name)} <span class="d-role">${focus.role}</span>${tierBadge(focus, 'd-tier')}</div>
       <p class="d-quirk">${esc(focus.quirk)}</p>
     </div>
   </div>
@@ -134,7 +136,7 @@ export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: 
         <button data-sel="detailed" class="${detailed ? 'on' : ''}" aria-pressed="${detailed}">Detailed</button>
       </div>
       ${ability(skill)}
-      <details class="profile-stats"><summary>Fighter stats</summary><p class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</p>${statBars(focus)}</details>
+      <details class="profile-stats"><summary>Fighter stats</summary>${focus.premium ? '' : `<p class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</p>`}${statBars(focus)}</details>
     </div></details>
   </div>`;
 
@@ -160,7 +162,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   let skill: SkillKind = 'passive';
   const tabs = (Object.keys(MODE_LABEL) as Mode[]).map((m) =>
     `<button data-mode="${m}" role="tab">${MODE_LABEL[m]}</button>`).join('');
-  const filters = ROLES.map((role) => `<button type="button" class="role-chip" data-role="${role}" aria-pressed="false">${role}</button>`).join('');
+  st.filter ??= emptyFilter();
 
   panel.innerHTML = `<div class="select picker-screen">
     <header class="select-top">
@@ -172,12 +174,12 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       <div data-roster-setup></div>
       <div class="sel-body">
         <div class="pick-col">
-          <div class="picker-filter"><h3>Roster <small>${ROSTER.length} fighters</small></h3><div class="role-chips" role="group" aria-label="Filter by role">${filters}</div></div>
+          ${filterBarHtml(ROSTER, st.filter)}
           <div class="grid" role="region" aria-label="Fighters" tabindex="0">
-          ${ROSTER.map((d) => `<button class="badge${d.premium ? ' premium-fighter' : ''}" data-pick="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
-            aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}">
+          ${ROSTER.map((d) => `<button class="badge" data-pick="${d.id}" data-fighter="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
+            aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}, ${tierOf(d)} tier">
             <span class="strap"></span>
-            <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span>
+            <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}${tierBadge(d)}</span>
             <span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}</span>
             <span class="marks" aria-hidden="true"></span>
           </button>`).join('')}
@@ -195,8 +197,8 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   const detail = screen.querySelector<HTMLElement>('.detail')!;
   const dock = screen.querySelector<HTMLElement>('[data-roster-actions]')!;
   const modeButtons = screen.querySelectorAll<HTMLButtonElement>('[data-mode]');
-  const roleChips = screen.querySelectorAll<HTMLButtonElement>('[data-role]');
   const badges = screen.querySelectorAll<HTMLButtonElement>('[data-pick]');
+  bindFilterBar(screen.querySelector<HTMLElement>('[data-roster-filter]')!, screen.querySelector<HTMLElement>('.pick-col .grid')!, ROSTER, st.filter);
   const regions = new Map<HTMLElement, string>();
   const update = (region: HTMLElement, html: string) => {
     if (regions.get(region) === html) return;
@@ -218,17 +220,14 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     const { picks, slot, focus, detailed, mode } = st;
     const tag = mode === 'tag';
     const tourney = mode === 'tourney';
-    const role = st.role ?? 'All';
     screen.className = `select picker-screen mode-${mode}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;
     for (const btn of modeButtons) {
       const active = btn.dataset.mode === mode;
       btn.classList.toggle('on', active);
       btn.setAttribute('aria-selected', String(active));
     }
-    for (const chip of roleChips) chip.setAttribute('aria-pressed', String(chip.dataset.role === role));
     badges.forEach((button, index) => {
       const d = ROSTER[index];
-      button.hidden = role !== 'All' && (role === 'Premium' ? !d.premium : role !== d.role);
       button.classList.toggle('focus', focus.id === d.id);
       button.setAttribute('aria-pressed', String(tourney ? st.entrants.includes(d) : picks.includes(d)));
       const marks = button.querySelector<HTMLElement>('.marks')!;
@@ -301,13 +300,10 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   };
 
   panel.onclick = (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sel],[data-pick],[data-role],[data-mode],[data-slot],[data-tsize],[data-tformat],[data-unenter],[data-inspect]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sel],[data-pick],[data-mode],[data-slot],[data-tsize],[data-tformat],[data-unenter],[data-inspect]');
     if (!target || !screen.contains(target)) return;
     const d = target.dataset;
-    if (d.role) {
-      st.role = d.role as SelectState['role'];
-      screen.querySelector<HTMLElement>('.pick-col .grid')!.scrollTop = 0;
-    } else if (d.mode) {
+    if (d.mode) {
       setMode(st, d.mode as Mode);
       onMode?.(st.mode);
     } else if (d.slot !== undefined) {

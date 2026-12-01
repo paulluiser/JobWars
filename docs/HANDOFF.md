@@ -1,8 +1,8 @@
 # Job Wars: Handoff Document
 
-_Last updated: 2026-12-01. Describes the current workspace, including the picker and match report changes pending deployment._
+_Last updated: 2026-12-01. Describes `main` after the UI revision (shared screen system), hero tiers and the roster filter pill. These are frontend-only changes: the room rules fingerprint is unchanged, so the Worker needs no redeploy for them._
 
-Job Wars is a browser arena game with 50 named fighters across 30 standard jobs and 20 premium jobs. Auto battles
+Job Wars is a browser arena game with 50 named fighters: 15 B tier, 15 A tier and 20 S tier (tier ladder B, A, S, SR, SSR, UR). Auto battles
 use momentum, wall bounces and job-themed moves. In manual modes players steer, attack and use skills directly.
 Gacha adds card drafts to supported formats. Vercel hosts the Vite, PixiJS and TypeScript frontend. Cloudflare
 Workers and Durable Objects provide the room service for online play.
@@ -46,8 +46,8 @@ reference.
 | MMR and ranks | Browser-local Elo for ranked auto Duel and Tag Team. Reports show applied rating movement. |
 | Art | 50 fighters, 7 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
 | Audio | Oculus Audio Pack 01 SFX (CC BY 4.0) and procedural music. No voice lines. |
-| UI | Shared screen frame (full-viewport menus, one header, segmented controls, SVG utility icons). Responsive picker with lineup, spotlight and chip-filtered roster. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
-| Verification | Latest recorded run passed 175 Vitest tests. Playwright checked picker and report layouts across phone, tablet and desktop viewports. |
+| UI | Shared screen frame (full-viewport menus, one header, segmented controls, SVG utility icons). Responsive picker with lineup, spotlight and a roster filtered by one Tier/Role pill. Hero tiers B–UR shown as letters over full-bleed avatars. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
+| Verification | Latest recorded run passed 180 Vitest tests across 24 files. A Playwright truncation check covering 15 screens at 7 viewports (360×740 to 1920×1080) found no clipped text or elements. |
 | Deployment | Vercel frontend and Cloudflare Worker. See §12 for environment settings and release steps. |
 
 ---
@@ -109,6 +109,8 @@ workers/pvp.ts          Cloudflare Worker entry point, Durable Object queue and 
   render/               PixiJS: scene/camera/arena, fighter puppets & sprite rigs, fx, juice, art loader
   ui/                   DOM screens: menu, select, draft, cards, bracket, story/pvp screens, HUD, intro,
                         title, cutscene, base styles and feature stylesheets (picker, report, HUD, chat)
+                        system.css (shared screen frame, loaded last), icons.ts (SVG utility icons),
+                        tiers.ts (hero tier labels), rosterFilter.ts (Tier/Role filter pill)
   audio/                sfx.ts (bus + procedural), samples.ts (recorded clip player), sfxmap.ts, music.ts
   tools/rig.ts          rig tuner page logic
 tools/                  Node scripts: balance tuners/stats, art pipeline, sound build, prompt generators
@@ -398,18 +400,23 @@ rules below and `docs/UI_AUDIT.md`). Put new cross-screen rules there rather tha
 3. Two button heights: 40 px (`--sys-btn`) and 34 px compact (`--sys-btn-sm`). One yellow primary per screen.
 4. One segmented control (`.seg-control`) for tabs, PvP views and rules, and every Settings option.
    Rosters filter with `.role-chip` buttons, not selects.
-5. Utility icons come from `icon()` in `src/ui/icons.ts`. Style them as `svg.ui-icon`: the legacy
+5. Tiers show as a gradient letter with an ink outline, laid over the corner of the full-bleed avatar
+   (no box): B bronze, A silver, S gold, SR amethyst, SSR crimson-gold, UR animated prismatic. The
+   spotlight shows the same letter beside the role.
+   The internal `premium` flag only drives art and effect plumbing; never show it to players.
+6. Utility icons come from `icon()` in `src/ui/icons.ts`. Style them as `svg.ui-icon`: the legacy
    `.portrait svg` rule matches every SVG once `body.portrait` is set.
-6. Seeds are never shown (HUD, bracket, report). Rematch lives under More during a live fight.
-7. In portrait the arena is anchored under the HUD; `Scene` publishes `--arena-bottom` and the fight
+7. Seeds are never shown (HUD, bracket, report). Rematch lives under More during a live fight.
+8. In portrait the arena is anchored under the HUD; `Scene` publishes `--arena-bottom` and the fight
    controls sit just below it (manual modes keep the bottom for the joystick).
 
 **Character selection rules** (`screens.ts`, `menu.ts`, `picker.css`):
 
 1. Center the selected, opponent, hidden and empty slots above the content. On narrow screens wrap larger
    lineups instead of making the slots scroll. Preserve PvP pick privacy.
-2. Give the fighter roster its own scroll region. Each tile shows a centered portrait, character name and
-   job. Provide a filter and keep the lineup and match controls in place while the roster scrolls.
+2. Give the fighter roster its own scroll region. Each tile shows a centered portrait, character name,
+   job and tier badge. Filter with the shared pill (`src/ui/rosterFilter.ts`): one header line with
+   Tier and Role groups in a popover. Keep the lineup and match controls in place while the roster scrolls.
 3. Use the existing headbust, fighter name, job and dedicated skill icons in the spotlight. Skill icons
    open the relevant ability. Keep descriptions and full stats available through collapsible sections.
 4. Keep the header and actions compact, consistently sized and clear of the roster and artwork. In Story
@@ -547,7 +554,7 @@ kept) and stray edge fragments dropped. Rigs: `art/rig.json` (hand-fixed for all
 
 ## 14. Testing
 
-`npm test` runs the Vitest suite. The latest verified run passed 175 tests across 23 files. Selected suites:
+`npm test` runs the Vitest suite. The latest verified run passed 180 tests across 24 files. Selected suites:
 
 | Suite | Covers |
 |---|---|
@@ -559,6 +566,7 @@ kept) and stray edge fragments dropped. Rigs: `art/rig.json` (hand-fixed for all
 | `tests/art.test.ts` | pipeline: background removal, trim, folder matching, sheet slicing, auto-rig |
 | `tests/rooms.test.ts`, `tests/roomClient.test.ts`, `tests/manual.test.ts` | room lifecycle, input, reconnect and replay synchronization |
 | `tests/chat.test.ts`, `tests/mmr-report.test.ts`, `tests/overtime-rage.test.ts` | chat payloads, applied MMR at the rating floor, overtime and rage |
+| `tests/tiers.test.ts` | tier ladder, 15 B / 15 A / 20 S split, Story starters are B, combined tier and role filtering |
 
 Playwright was used for local visual and interaction checks. The implemented picker was checked in 17 states
 across eight Chromium viewports from 320×568 to 2560×1080. The report was checked at six sizes with unranked,
@@ -651,7 +659,8 @@ level options), card synergies display, a codex of all 132 cards, collection tra
 | Decision | Choice |
 |---|---|
 | Genre | Momentum-driven auto battles plus direct-control manual modes |
-| Roster | 30 standard jobs and 20 premium jobs. Story uses the recruited standard roster. |
+| Roster | 50 jobs in tiers: 15 B, 15 A, 20 S. Ladder B, A, S, SR, SSR, UR; SR and above are reserved. Story uses the recruited B and A heroes. |
+| Hero tiers | A rarity label only: no stat or balance effect. S heroes will be paid characters in future releases but are never labelled "Premium"; they show tier and class like everyone else. Tier data lives in `src/ui/tiers.ts`, outside the rules fingerprint. |
 | Visual style | Original hand-painted chibi RPG (Zenonia 4 as a quality bar only); workplace ID-badge UI |
 | Art source | Generated manually in ChatGPT from prompt packs; processed by our pipeline |
 | Layouts | Landscape 16:9 and portrait (device shape) |

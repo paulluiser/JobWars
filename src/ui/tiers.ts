@@ -1,0 +1,41 @@
+import type { FighterDef } from '../sim/types';
+
+/**
+ * Hero tiers are a rarity label for presentation and collection only: they never change stats or
+ * balance. They live in the UI layer on purpose, so they stay out of the room rules fingerprint
+ * (tools/room-version.mjs hashes src/sim, src/data and src/ai).
+ *
+ * Ladder, lowest to highest: B, A, S, SR, SSR, UR. S is the lineup that will become paid heroes in
+ * future releases (`premium` in the data); SR, SSR and UR are reserved for later heroes. The game never
+ * labels anyone "Premium"; it shows tier and class like everyone else.
+ */
+export type Tier = 'B' | 'A' | 'S' | 'SR' | 'SSR' | 'UR';
+export const TIERS: readonly Tier[] = ['B', 'A', 'S', 'SR', 'SSR', 'UR'];
+
+/** standard heroes with straightforward kits; the Story starters and chapter 1 recruits are all B */
+const B_TIER = new Set([
+  'chef', 'firefighter', 'nurse', 'courier', 'waiter', 'police', 'merchant', 'cleaner',
+  'athlete', 'soldier', 'fisher', 'welder', 'electrician', 'barber', 'doctor',
+]);
+
+/** standard heroes with arena-changing or trickier mechanics */
+const A_TIER = new Set([
+  'builder', 'plumber', 'miner', 'farmer', 'mechanic', 'engineer', 'pilot', 'tailor',
+  'scientist', 'teacher', 'programmer', 'accountant', 'lawyer', 'artist', 'musician',
+]);
+
+export function tierOf(fighter: FighterDef): Tier {
+  if (fighter.premium) return 'S';
+  if (A_TIER.has(fighter.id)) return 'A';
+  if (B_TIER.has(fighter.id)) return 'B';
+  return 'B';
+}
+
+export const B_TIER_IDS: ReadonlySet<string> = B_TIER;
+export const A_TIER_IDS: ReadonlySet<string> = A_TIER;
+
+/** the tier letter: plain styled text laid over the avatar (or beside the role in the spotlight), no box */
+export const tierBadge = (fighter: FighterDef, cls = 'tier-mark') => {
+  const tier = tierOf(fighter);
+  return `<b class="${cls} tier-${tier.toLowerCase()}" title="${tier} tier" aria-hidden="true">${tier}</b>`;
+};

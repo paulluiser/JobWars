@@ -16,7 +16,7 @@ it('gives every special a distinct positive charge time', () => {
   expect(new Set(times).size).toBe(ROSTER.length);
 });
 
-it('adds 20 premium jobs with 60 skill names distinct from the original roster', () => {
+it('adds 20 S tier jobs with 60 skill names distinct from the original roster', () => {
   const premium = ROSTER.filter((fighter) => fighter.premium);
   const standard = ROSTER.filter((fighter) => !fighter.premium);
   const names = (fighters: typeof ROSTER) => fighters.flatMap((fighter) =>
