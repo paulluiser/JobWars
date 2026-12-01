@@ -85,3 +85,36 @@ Row 4 — more districts and menu icons:
 19. Star: a big shiny golden star with a sparkle
 20. Lock: a sturdy brass padlock
 ```
+
+---
+
+## 4. UI icon sheet (4 columns × 4 rows), optional
+
+The game currently draws these utility icons as ink-and-paper SVGs (`src/ui/icons.ts`). This sheet is the
+painted replacement. The ingest step does not map it yet: once the sheet exists, add a 4 × 4 grid order like
+`UI_NAMES` in `tools/art/process.ts` (names `icon-back`, `icon-settings`, …) and have `icon()` prefer
+`uiArtUrl('icon-<name>')` when it is present.
+
+```
+Match the art style of the attached images exactly: original hand-painted 2D game art for a mobile action RPG, clean dark warm-brown outlines (#2a1d14), cel shading with 2–3 tones plus a soft rim light, light from the top-left, saturated warm colours, painted texture (not flat vector, not 3D, not pixel art).
+
+Make ONE sprite sheet of 16 small game UI button icons in a strict grid of 4 columns × 4 rows. Each icon sits alone, centred in its own square cell, fills about 70% of the cell, faces the viewer, and never touches another icon. Transparent background (PNG). No text, no letters, no numbers, no grid lines, no shadows. Very bold, simple silhouettes that stay readable at 20 pixels.
+
+Cells are numbered left to right, top to bottom.
+1. Back: a chunky left-pointing arrow made of a bent wooden sign plank
+2. Settings: a brass gear cog with a paper-white centre
+3. All heroes: two small ID badge cards side by side, one blue, one orange
+4. Manual controls: a lavender game controller with a red and a blue button
+5. Random: a cream six-sided die showing five dots
+6. Swap: two curved arrows chasing each other in a circle
+7. Sound: a yellow loudspeaker with two sound waves
+8. Combat effects: a yellow impact star burst
+9. Cutscenes: a film clapperboard, cream with dark stripes
+10. Layout: a phone and a small blue tablet overlapping
+11. Descriptions: a cream clipboard with three text lines
+12. Info: a round cream badge with a small "i"-shaped dot and stem drawn as a shape, not a letter
+13. Pause: two cream rounded bars
+14. Play: a yellow triangle
+15. More: three round dots in a row
+16. Cards: two playing cards fanned, one purple, one yellow
+```

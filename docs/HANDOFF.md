@@ -46,7 +46,7 @@ reference.
 | MMR and ranks | Browser-local Elo for ranked auto Duel and Tag Team. Reports show applied rating movement. |
 | Art | 50 fighters, 7 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
 | Audio | Oculus Audio Pack 01 SFX (CC BY 4.0) and procedural music. No voice lines. |
-| UI | Responsive picker with roster, lineup and hero spotlight. Match report has no visible seed and uses portraits, card art and ranked insignia. |
+| UI | Shared screen frame (full-viewport menus, one header, segmented controls, SVG utility icons). Responsive picker with lineup, spotlight and chip-filtered roster. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
 | Verification | Latest recorded run passed 175 Vitest tests. Playwright checked picker and report layouts across phone, tablet and desktop viewports. |
 | Deployment | Vercel frontend and Cloudflare Worker. See §12 for environment settings and release steps. |
 
@@ -367,6 +367,8 @@ sample sizes, so differences under ~5 % are not actionable.
 
 The UI is framework-free. `src/ui/styles.css` defines shared styles. `workshop.css`, `roster.css`, `picker.css`,
 `matchReport.css`, `battleHud.css` and `pvpChat.css` cover their respective screens and interactions.
+`src/ui/system.css` is imported last from `main.ts` and owns the shared screen frame (see the screen system
+rules below and `docs/UI_AUDIT.md`). Put new cross-screen rules there rather than in a feature sheet.
 
 - **Theme**: "workplace ID badge" paper UI on dark slate. Cards and panels are paper (`--paper` #f2efe6) with a
   dark warm-brown ink outline (`--ink` #2a1d14), a coloured strap on top, and a faint dotted paper texture.
@@ -386,6 +388,21 @@ The UI is framework-free. `src/ui/styles.css` defines shared styles. `workshop.c
 - **Accessibility present**: `aria-pressed` on toggles, `role=tablist` on mode tabs, `aria-live` on the boot loader,
   keyboard shortcuts for primary controls, `prefers-reduced-motion` honoured by menus/title.
   **Missing**: see §16.
+
+**Screen system rules** (`system.css`, `icons.ts`, audit in `docs/UI_AUDIT.md`):
+
+1. Menu screens (`#panel.wide`) are fixed to the full viewport and are their own size container, so `cqw`
+   inside them means the panel width. Only the combat canvas keeps the stage aspect ratio.
+2. Every screen header is: icon back button (`backButton()` in `menu.ts`; the label hides below 560 px),
+   paper-coloured title, then one optional right-hand item. Tournament uses the same header with Quit.
+3. Two button heights: 40 px (`--sys-btn`) and 34 px compact (`--sys-btn-sm`). One yellow primary per screen.
+4. One segmented control (`.seg-control`) for tabs, PvP views and rules, and every Settings option.
+   Rosters filter with `.role-chip` buttons, not selects.
+5. Utility icons come from `icon()` in `src/ui/icons.ts`. Style them as `svg.ui-icon`: the legacy
+   `.portrait svg` rule matches every SVG once `body.portrait` is set.
+6. Seeds are never shown (HUD, bracket, report). Rematch lives under More during a live fight.
+7. In portrait the arena is anchored under the HUD; `Scene` publishes `--arena-bottom` and the fight
+   controls sit just below it (manual modes keep the bottom for the joystick).
 
 **Character selection rules** (`screens.ts`, `menu.ts`, `picker.css`):
 

@@ -1,0 +1,418 @@
+/*
+ * Screen system (docs/UI_AUDIT.md). Loaded last, so it owns the shared frame every screen uses:
+ * full-viewport menus, one header, one segmented control, two button sizes, and the per-screen
+ * revisions that build on them. Older feature sheets keep their details; anything here wins.
+ */
+
+:root {
+  --gold: #ffd23f;
+  --sys-dark: #2a1e16;
+  --sys-dark-line: #826549;
+  --sys-muted: #c9b597;
+  --sys-btn: 40px;
+  --sys-btn-sm: 34px;
+}
+
+/* ---------- 1. menus use the whole viewport; only combat keeps the stage aspect ---------- */
+#panel.wide {
+  position: fixed;
+  inset: 0;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr); /* never let a scroller's content widen the screen */
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+#panel.wide:has(> .desk-screen) { padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+
+/* ---------- 2. focus: programmatic focus on headings never draws a ring ---------- */
+:is(h1, h2, h3, [role='dialog'] [id$='-title'])[tabindex='-1']:focus,
+#draft-title:focus { outline: none; }
+
+/* ---------- 3. shared header ---------- */
+:is(.desk-head, .select-top) { min-height: var(--sys-btn); gap: 10px; }
+.picker-screen :is(.select-top, .desk-head) h2,
+:is(.desk-head, .select-top) h2 {
+  color: var(--paper);
+  font: 400 clamp(21px, 2.5cqw, 34px)/1.05 var(--display);
+  margin: 0;
+  min-width: 0;
+}
+button.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: var(--sys-btn);
+  min-height: var(--sys-btn);
+  padding: 0 13px 0 8px;
+  font: 400 15px/1 var(--display);
+  flex: none;
+}
+.picker-screen :is(.select-top, .desk-head) button.back { min-height: var(--sys-btn); padding: 0 13px 0 8px; }
+.desk-head .back::before { content: none; }
+/* svg.ui-icon beats the old `.portrait svg` rule, which matches every svg once body is .portrait */
+svg.ui-icon { width: 20px; height: 20px; flex: none; display: block; }
+@container (max-width: 560px) {
+  button.back, .picker-screen :is(.select-top, .desk-head) button.back { width: var(--sys-btn); padding: 0; }
+  button.back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ---------- 4. segmented control (tabs, settings, PvP views and rules) ---------- */
+.seg-control, .select-top .modes {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e8dcc7;
+  border: 1px solid #b9a284;
+}
+:is(.seg-control, .select-top .modes) button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--sys-btn-sm);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: #6c5843;
+  font: 400 14px/1 var(--display);
+  white-space: nowrap;
+  translate: none;
+}
+:is(.seg-control, .select-top .modes) button:hover { background: #f6eedf; }
+:is(.seg-control, .select-top .modes) :is(button[aria-pressed='true'], button[aria-selected='true'], button.on) {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.select-top .modes { background: var(--sys-dark); border-color: var(--sys-dark-line); }
+.select-top .modes { min-width: 0; flex: 0 1 380px; }
+.select-top .modes button { padding: 0 8px; }
+.select-top .modes button { color: var(--sys-muted); }
+.select-top .modes button:hover { background: #3c2c20; }
+
+/* ---------- 5. role / series chips ---------- */
+.picker-filter { flex-wrap: nowrap; gap: 8px; min-width: 0; }
+.picker-screen .picker-filter h3 { flex: none; }
+.picker-filter h3 small { margin-left: 6px; font: 800 11px/1 var(--ui); color: var(--sys-muted); }
+.role-chips {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 1px;
+}
+.role-chips::-webkit-scrollbar { display: none; }
+.picker-screen button.role-chip {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sys-dark-line);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sys-muted);
+  font: 800 12px/1 var(--ui);
+  translate: none;
+}
+.picker-screen button.role-chip:hover { background: #3c2c20; }
+.picker-screen button.role-chip[aria-pressed='true'] { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+@container (max-width: 700px) {
+  .picker-filter { flex-wrap: wrap; }
+  .role-chips { flex: 1 1 100%; gap: 4px; }
+  .picker-screen button.role-chip { min-height: 26px; padding: 0 8px; font-size: 11px; }
+}
+
+/* ---------- 6. main menu: modes lead, the featured fighter supports ---------- */
+.menu {
+  grid-template-columns: minmax(300px, 38%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(10px, 1.6cqw, 28px) clamp(14px, 2.4cqw, 40px);
+}
+/* the navigation is display:contents on phones, so its children need their own layer above .m-bg */
+.m-navigation > *, .m-bar { position: relative; z-index: 1; }
+.m-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.m-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--sys-btn);
+  padding: 4px 13px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--sys-dark-line);
+  background: rgba(36, 26, 19, .88);
+  color: var(--paper);
+  font: 800 13px/1 var(--ui);
+}
+.m-profile .rk-emb { width: 30px; height: 30px; }
+.m-profile b { color: var(--gold); font: 400 16px/1 var(--display); }
+button.icon-btn { display: grid; place-items: center; width: var(--sys-btn); height: var(--sys-btn); min-height: 0; padding: 0; }
+button.icon-btn .ui-icon { width: 22px; height: 22px; }
+.m-navigation { justify-content: center; gap: clamp(12px, 1.6cqw, 26px); }
+.menu .m-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon name go' 'icon desc go' 'icon meta go';
+  column-gap: clamp(10px, 1.1cqw, 16px);
+  row-gap: 3px;
+  min-height: 0;
+  padding: clamp(10px, 1cqw, 16px) clamp(10px, 1.1cqw, 16px) clamp(10px, 1cqw, 16px) clamp(10px, 1cqw, 14px);
+  border: 2px solid var(--ink);
+  border-left: 6px solid var(--mode-ink);
+  border-radius: 13px;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.menu .m-icon { grid-area: icon; width: clamp(48px, 5cqw, 76px); align-self: center; }
+.menu .m-name { grid-area: name; font-size: clamp(18px, 1.8cqw, 26px); }
+.menu .m-desc { grid-area: desc; font: 700 clamp(12px, 1cqw, 15px)/1.3 var(--ui); color: #5d4a38; }
+.menu .m-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 4px; font: 800 clamp(10px, .82cqw, 12px)/1 var(--ui); }
+.menu .m-meta > span { padding: 3px 6px; border-radius: 5px; background: #ece2cf; }
+.m-go {
+  grid-area: go;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--gold);
+  font: 400 20px/1 var(--display);
+  padding-bottom: 2px;
+}
+.m-tools { grid-column: auto; display: flex; gap: 8px; }
+.m-tools button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--sys-btn);
+  padding: 0 12px;
+  font: 400 14px/1 var(--display);
+}
+.m-tools button:last-child { margin-left: 0; }
+.m-tools .ui-icon { width: 22px; height: 22px; }
+body.portrait .menu { grid-template-rows: auto auto minmax(60px, 1fr) auto auto; gap: 10px; }
+body.portrait .m-bar { grid-row: 1; }
+body.portrait .m-navigation .m-top { grid-row: 2; }
+body.portrait .m-navigation .m-sub { display: block; text-align: center; }
+body.portrait .m-feature { grid-row: 3; }
+body.portrait .menu .m-cards { grid-row: 4; }
+body.portrait .m-tools { grid-row: 5; }
+body.portrait .menu .m-card { padding-block: 10px; }
+body.portrait .menu .m-desc { display: none; }
+body.portrait .menu .m-card.pvp .m-desc { display: block; }
+body.portrait .menu .m-meta > span + span + span { display: none; }
+body.portrait .menu .m-card.cpu .m-meta > span:first-child { display: none; }
+body.portrait .menu .m-icon { width: 52px; }
+body.portrait .menu .m-icon { grid-row: auto; }
+body.portrait .mf-tag { padding: 3px 12px; }
+body.portrait .mf-tag b { font-size: clamp(18px, 5cqw, 28px); }
+@media (max-height: 700px) {
+  body.portrait .menu .m-card.pvp .m-desc { display: none; }
+}
+@media (max-height: 520px) {
+  body:not(.portrait) .menu { gap: 8px 18px; }
+  body:not(.portrait) .m-navigation { gap: 8px; justify-content: flex-start; }
+  body:not(.portrait) .menu .m-desc, body:not(.portrait) .m-navigation .m-sub { display: none; }
+  body:not(.portrait) .menu .m-card { grid-template-areas: 'icon name go' 'icon meta go'; padding-block: 6px; box-shadow: 0 3px 0 var(--ink); }
+  body:not(.portrait) .menu .m-icon { width: 38px; }
+  body:not(.portrait) .menu .m-name { font-size: 17px; }
+  body:not(.portrait) .menu .m-meta > span + span + span { display: none; }
+  body:not(.portrait) .m-go { width: 26px; height: 26px; font-size: 16px; }
+  body:not(.portrait) .m-navigation .m-title { font-size: clamp(30px, 4.6cqw, 52px); }
+  body:not(.portrait) .m-tools button { min-height: var(--sys-btn-sm); }
+}
+
+/* ---------- 7. settings ---------- */
+.settings.desk-screen { width: min(100%, 760px); height: 100%; max-height: 100%; }
+.settings-body { flex: 1; min-height: 0; display: grid; align-content: start; gap: 10px; overflow: auto; overscroll-behavior: contain; }
+.settings-sheet { padding: 2px clamp(12px, 1.6cqw, 22px); overflow: visible; }
+.settings-sheet > h3 { margin: 12px 0 2px; font: 800 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--desk-text); }
+.settings .setting-row {
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, auto);
+  gap: 4px 12px;
+  padding: 11px 0;
+}
+.settings .setting-row + .setting-row { border-top: 1px solid var(--desk-line); }
+.settings .setting-row > .ui-icon { width: 26px; height: 26px; }
+.setting-copy b { font: 400 16px/1.1 var(--display); }
+.setting-copy small { font: 700 12.5px/1.3 var(--ui); }
+.settings .seg-control { min-width: 200px; }
+.settings-about { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px clamp(12px, 1.6cqw, 22px); color: var(--desk-text); font: 700 12.5px/1.4 var(--ui); }
+.settings-about a { color: inherit; }
+@container (max-width: 600px) {
+  .settings .setting-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .settings .setting-row > .ui-icon { grid-row: span 2; align-self: start; }
+  .settings .seg-control { grid-column: 2; min-width: 0; margin-top: 4px; }
+}
+
+/* ---------- 8. character select family ---------- */
+/* names wrap between words and are never cut: tiles are sized so the longest single word fits */
+.picker-screen :is(.badge .bname, .badge .brole) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; word-break: normal; hyphens: none; max-width: 100%; text-align: center; }
+.picker-screen :is(.slot-name, .slot-role) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; }
+.picker-screen .roster-footer { flex: none; }
+.picker-screen.select .sel-foot,
+.picker-screen .brief-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+.picker-screen.select .setup-tools { display: flex; flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; align-items: center; gap: 6px; }
+.picker-screen.select .setup-start { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: 10px; margin: 0; }
+.picker-screen :is(.sel-foot, .brief-footer) button { min-height: var(--sys-btn-sm); padding: 0 11px; font: 400 14px/1 var(--display); }
+.picker-screen :is(.sel-foot, .brief-footer) button.primary { min-height: var(--sys-btn); padding: 0 20px; font-size: 18px; }
+.picker-screen .sel-foot button.tool { display: inline-flex; align-items: center; gap: 6px; }
+.picker-screen .sel-foot button[data-sel='tfill'] { display: inline-flex; align-items: center; gap: 6px; }
+.gacha-toggle { display: inline-flex; align-items: center; gap: 7px; }
+.picker-screen .sel-foot .gacha-toggle { background: transparent; color: var(--paper); border: 1px solid var(--sys-dark-line); box-shadow: none; padding: 0 10px 0 6px; }
+.gacha-toggle i { position: relative; width: 30px; height: 18px; border-radius: 999px; border: 1.5px solid var(--ink); background: #5b4635; transition: background .15s; }
+.gacha-toggle i::after { content: ''; position: absolute; top: 1px; left: 1px; width: 13px; height: 13px; border-radius: 50%; background: var(--paper); transition: translate .15s; }
+.gacha-toggle[aria-checked='true'] i { background: #7fc46f; }
+.gacha-toggle[aria-checked='true'] i::after { translate: 12px 0; }
+.picker-screen .arena-pick { display: flex; align-items: center; gap: 6px; flex: 1 1 140px; min-width: 0; max-width: 260px; font: 800 12px/1 var(--ui); color: var(--sys-muted); }
+.picker-screen .arena-pick select { flex: 1; min-width: 0; min-height: var(--sys-btn-sm); border-radius: 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 800 13px var(--ui); padding: 0 6px; }
+.picker-screen .setup-start .hint { font: 800 11px/1.2 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--sys-muted); }
+@container (max-width: 610px) {
+  .picker-screen .sel-foot button.tool { width: var(--sys-btn-sm); padding: 0; justify-content: center; }
+  .picker-screen .sel-foot button.tool span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .picker-screen .arena-pick > span { display: none; }
+  .picker-screen .setup-start .hint { display: none; }
+}
+@container (max-width: 410px) {
+  .picker-screen.select .sel-foot { display: flex; padding: 5px; gap: 5px; }
+  .picker-screen.select .setup-tools { display: flex; }
+  .picker-screen.select .setup-tools > button { grid-row: auto; }
+  .picker-screen.select .setup-start { grid-column: auto; }
+  .picker-screen :is(.sel-foot, .brief-footer) button.primary { padding: 0 14px; font-size: 16px; }
+  .picker-screen .sel-foot .gacha-toggle { padding: 0 7px 0 5px; }
+}
+/* the roster tile, consistent across every picker */
+.picker-screen .grid .badge { gap: 2px; padding: 5px 3px 6px; }
+@container (max-width: 610px) {
+  body.portrait .picker-screen .grid { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+  body.portrait .picker-screen .grid .face { width: min(100%, 52px); }
+  body.portrait .picker-screen .badge .bname { font-size: 12px; }
+  body.portrait .picker-screen .badge .brole { font-size: 10px; }
+}
+/* Story level: the briefing sits under the lineup */
+.level > .level-rules { flex: none; background: var(--paper); color: var(--ink); }
+.level > .level-rules > summary { font: 800 13px/1.45 var(--ui); }
+.level .roster-pane .grid { align-content: start; }
+
+/* ---------- 9. PvP lobby ---------- */
+.match-modes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+.desk-sheet button.match-format {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 52px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1.5px solid #c4ad8d;
+  border-radius: 10px;
+  background: #ece2cf;
+  box-shadow: none;
+  white-space: normal;
+}
+.desk-sheet button.match-format b { font: 400 15px/1.05 var(--display); }
+.desk-sheet button.match-format small { font: 800 11px/1.2 var(--ui); color: var(--desk-text); }
+.desk-sheet button.match-format[aria-pressed='true'] { background: #fff4c9; border-color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+.match-rule { margin-top: 9px; }
+.pvp-views.seg-control { align-self: flex-start; min-width: min(100%, 300px); background: var(--sys-dark); border-color: var(--sys-dark-line); }
+.pvp-views.seg-control button { color: var(--sys-muted); }
+.pvp-views.seg-control button:hover { background: #3c2c20; }
+.pvp.desk-screen { height: auto; }
+
+/* ---------- 10. Story map ---------- */
+.story .districts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.story.desk-screen, .story .story-desk, .story .story-route { min-width: 0; max-width: 100%; }
+.story .desk-sheet .district { min-height: 44px; padding: 4px 8px 4px 6px; border-radius: 9px; white-space: normal; }
+.story .district .ch-emb { width: 28px; height: 28px; }
+.story .district b, .story .district small { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
+@container (max-width: 420px) { .story .districts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .story .district b { font-size: 12px; } }
+
+/* ---------- 11. tournament bracket ---------- */
+.bracket { gap: 10px; }
+.bracket .b-head { justify-content: flex-start; align-items: center; }
+.bracket .b-title { color: var(--paper); -webkit-text-stroke: 0; font: 400 clamp(21px, 2.5cqw, 34px)/1.05 var(--display); }
+.bracket .b-sub { margin-left: auto; font: 800 12px/1 var(--ui); color: var(--gold); opacity: 1; }
+.bracket .b-board { scroll-snap-type: x proximity; }
+.bracket .bcol { flex: 1 0 auto; min-width: max(138px, 12cqw); scroll-snap-align: start; }
+.bracket .bcol.champ-col { min-width: max(110px, 10cqw); }
+.bracket .bmatches { justify-content: space-around; }
+.bracket .sel-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; }
+.bracket .sel-foot .hint { flex: 1 1 180px; display: grid; gap: 3px; color: var(--paper); font: 400 15px/1.15 var(--display); }
+.bracket .sel-foot .hint small { font: 800 10.5px/1 var(--ui); letter-spacing: .07em; text-transform: uppercase; color: var(--sys-muted); }
+.bracket .b-skips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bracket .sel-foot button { min-height: var(--sys-btn-sm); font: 400 13px/1 var(--display); padding: 0 10px; }
+.bracket .sel-foot button.primary { min-height: var(--sys-btn); padding: 0 20px; font-size: 17px; }
+@container (max-width: 560px) {
+  .bracket .sel-foot .hint { flex: 1 1 0; }
+  .bracket .b-skips { order: 3; flex: 1 1 100%; flex-wrap: nowrap; }
+  .bracket .b-skips button { flex: 1 1 0; min-width: 0; padding: 0 6px; font-size: 12px; }
+}
+
+/* ---------- 12. fight ---------- */
+body.portrait:not(.manual-battle) #controls { top: calc(var(--arena-bottom, 86%) + 8px); bottom: auto; }
+#stage:has(> #panel.show:not(.wide)) #controls { visibility: hidden; }
+#seed:empty { display: none; }
+
+/* ---------- 13. card draft ---------- */
+body:not(.portrait) .cardface p { font-size: max(12px, calc(var(--u) * 0.95)); }
+body:not(.portrait) .cf-name { font-size: max(15px, calc(var(--u) * 1.7)); }
+.dr-sub { font-size: max(12px, calc(var(--u) * 0.9)); }
+
+/* Tag Team portrait: four ID cards share the top strip. Cooldowns already float over each
+   fighter, so the cards drop their skill row instead of overlapping the card below. */
+body.portrait.tag #hud .banner .skills-row { display: none; }
+body.portrait.tag #hud :is(#b2, #b3) { top: clamp(68px, 17.5cqw, 94px); }
+
+/* Tablets in portrait get the desktop picker: roster and spotlight side by side */
+@container (min-width: 611px) {
+  body.portrait .picker-screen.select .sel-body,
+  body.portrait .picker-screen :is(.hero-picker, .sel-body) { grid-template: minmax(0, 1fr) / minmax(0, 1.3fr) minmax(0, 1fr); }
+  body.portrait .picker-screen .fighter-profile { grid-row: auto; align-self: start; }
+  body.portrait .picker-screen .spotlight { min-height: clamp(220px, 34dvh, 420px); }
+}
+.picker-screen .arena-pick { min-width: 120px; }
+@container (max-width: 900px) {
+  .picker-screen .setup-start .hint { display: none; }
+}
+.settings .settings-sheet, .settings .settings-about { width: 100%; max-width: none; margin: 0; justify-self: stretch; }
+.settings .seg-control button { flex: 1 1 auto; padding: 0 10px; }
+/* headers always sit in the same place: sheet screens align to the top, not the middle */
+#panel.wide > .desk-screen { margin: 0 auto auto; align-self: start; }
+.bracket .sel-foot .hint { text-align: left; justify-items: start; }
+/* the draft and overtime chips sit under the clock without crossing into the ID cards */
+body.portrait #next-draft, body.portrait #overtime-indicator { max-width: 20cqw; white-space: normal; text-align: center; font-size: 10px; }
+.menu .m-meta > span { white-space: nowrap; }
+/* settings: header and sheets share one column (the legacy sheet centred the header separately) */
+.settings.desk-screen { width: min(100%, 760px); padding: 0; align-items: stretch; justify-content: flex-start; }
+.settings .desk-head { width: 100%; }
+#panel .picker-screen.select .sel-foot .setup-start { flex: none; width: auto; justify-content: flex-end; }
+#panel .picker-screen.select .sel-foot .setup-tools { flex: 1 1 auto; width: auto; }
+body.portrait .menu .m-cards, body.portrait .m-tools { width: 100%; max-width: 560px; justify-self: center; }
+.menu .m-card { align-content: center; }
+.bracket .b-board { justify-content: center; overflow: hidden; }
+.bracket .bcol, .bracket .bcol.champ-col { flex: 1 1 0; min-width: 0; max-width: 260px; }
+.bracket .bn { overflow-wrap: normal; word-break: normal; }
+@container (max-width: 560px) { .bracket .b-board { gap: 5px; padding: 3px; } .bracket .bround { font-size: 9px; letter-spacing: 0; } .bracket .bn { font-size: 11px; } .bracket .bm { padding: 2px 3px; } .bracket .bf { width: 14px; } }
+
+/* HUD ID cards: job and role wrap instead of ending in an ellipsis */
+#hud .banner :is(.title, .name) { white-space: normal; overflow: visible; text-overflow: clip; }
+/* the remaining legacy ellipses: wrap instead */
+.ent span, .bracket .bn, .banner .player-label, #pvp-chat-preview :is(strong, span) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+#hud .banner .skill-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; }
+#hud .banner .skill-name { display: block; -webkit-line-clamp: unset; }
+@container (max-width: 610px) {
+  body.portrait .picker-screen .badge .brole { font-size: 9.5px; letter-spacing: -.01em; }
+  body.portrait .picker-screen .grid .badge { padding-inline: 2px; }
+}
+/* long single-word jobs (Choreographer, Photographer) scale to the tile instead of overflowing it */
+.picker-screen .grid .badge { container-type: inline-size; }
+#panel .picker-screen .grid .badge .brole { font-size: clamp(9px, 10.5cqi, 12px); }
+#panel .picker-screen .grid .badge .bname { font-size: clamp(12px, 15cqi, 16px); }
+/* tiles never get narrower than the longest job word needs at the minimum label size */
+#panel .picker-screen :is(.mini-grid, .pick-col .grid) { grid-template-columns: repeat(auto-fill, minmax(max(76px, min(9cqw, 104px)), 1fr)); }

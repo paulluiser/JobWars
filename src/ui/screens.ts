@@ -6,6 +6,7 @@ import { face } from './face';
 import { uiArtUrl } from '../render/art';
 import { rankOf, type RatingChange } from '../modes/mmr';
 import './matchReport.css';
+import { icon } from './icons';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
 import { cardIcon } from './cards';
@@ -159,11 +160,11 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   let skill: SkillKind = 'passive';
   const tabs = (Object.keys(MODE_LABEL) as Mode[]).map((m) =>
     `<button data-mode="${m}" role="tab">${MODE_LABEL[m]}</button>`).join('');
-  const filters = ROLES.map((role) => `<option>${role}</option>`).join('');
+  const filters = ROLES.map((role) => `<button type="button" class="role-chip" data-role="${role}" aria-pressed="false">${role}</button>`).join('');
 
   panel.innerHTML = `<div class="select picker-screen">
     <header class="select-top">
-      <button class="back" data-sel="back" aria-label="Back to the main menu">‹ Menu</button>
+      <button class="back" data-sel="back" aria-label="Back to the main menu">${icon('back')}<span>Menu</span></button>
       <h2>${manual ? 'Manual vs CPU' : 'CPU Battle'}</h2>
       ${manual ? manualGuide() : `<nav class="modes" role="tablist" aria-label="Battle mode">${tabs}</nav>`}
     </header>
@@ -171,7 +172,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       <div data-roster-setup></div>
       <div class="sel-body">
         <div class="pick-col">
-          <div class="picker-filter"><h3>Fighter roster</h3><label>Role <select data-role-filter aria-label="Filter by role">${filters}</select></label></div>
+          <div class="picker-filter"><h3>Roster <small>${ROSTER.length} fighters</small></h3><div class="role-chips" role="group" aria-label="Filter by role">${filters}</div></div>
           <div class="grid" role="region" aria-label="Fighters" tabindex="0">
           ${ROSTER.map((d) => `<button class="badge${d.premium ? ' premium-fighter' : ''}" data-pick="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
             aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}">
@@ -187,7 +188,6 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     </div>
     <footer class="roster-footer">
       <div class="sel-foot" data-roster-actions></div>
-      <div class="credits">Sound effects from <a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">Oculus Audio Pack 01</a> by Oculus VR, LLC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</div>
     </footer>
   </div>`;
   const screen = panel.firstElementChild as HTMLElement;
@@ -195,7 +195,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   const detail = screen.querySelector<HTMLElement>('.detail')!;
   const dock = screen.querySelector<HTMLElement>('[data-roster-actions]')!;
   const modeButtons = screen.querySelectorAll<HTMLButtonElement>('[data-mode]');
-  const filter = screen.querySelector<HTMLSelectElement>('[data-role-filter]')!;
+  const roleChips = screen.querySelectorAll<HTMLButtonElement>('[data-role]');
   const badges = screen.querySelectorAll<HTMLButtonElement>('[data-pick]');
   const regions = new Map<HTMLElement, string>();
   const update = (region: HTMLElement, html: string) => {
@@ -225,7 +225,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       btn.classList.toggle('on', active);
       btn.setAttribute('aria-selected', String(active));
     }
-    filter.value = role;
+    for (const chip of roleChips) chip.setAttribute('aria-pressed', String(chip.dataset.role === role));
     badges.forEach((button, index) => {
       const d = ROSTER[index];
       button.hidden = role !== 'All' && (role === 'Premium' ? !d.premium : role !== d.role);
@@ -283,10 +283,10 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       ? `${st.entrants.length}/${need} selected${st.entrants.length < need ? ' · Empty slots fill at random' : ''}`
       : `Picking for ${position}`);
     update(dock, `<div class="setup-tools">${tourney
-      ? '<button data-sel="tfill">Random fill</button><button data-sel="tclear">Clear</button>'
-      : `<button data-sel="rand">Random</button><button data-sel="swap">Swap</button>
-        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle ${st.gacha ? 'on' : ''}" aria-pressed="${st.gacha}" title="Draft cards for Blue every ${GACHA.surgeEvery} seconds">Gacha ${st.gacha ? 'on' : 'off'}</button>`}
-        <label class="arena-pick">Arena <select data-arena><option value="auto">Auto</option>
+      ? `<button data-sel="tfill">${icon('random')}<span>Random fill</span></button><button data-sel="tclear">Clear</button>`
+      : `<button data-sel="rand" class="tool" aria-label="Random fighters" title="Random fighters">${icon('random')}<span>Random</span></button><button data-sel="swap" class="tool" aria-label="Swap sides" title="Swap sides">${icon('swap')}<span>Swap</span></button>
+        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle" role="switch" aria-checked="${st.gacha}" title="Draft cards for Blue every ${GACHA.surgeEvery} seconds"><i aria-hidden="true"></i>Gacha</button>`}
+        <label class="arena-pick"><span>Arena</span><select data-arena aria-label="Arena"><option value="auto">Auto</option>
           ${Object.entries(ARENA_NAMES).map(([id, name]) => `<option value="${id}" ${st.arena === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}
         </select></label>`}</div>
       <div class="setup-start"><span class="hint" role="status"></span><button class="primary big" data-sel="go">${tourney ? 'Start tournament' : 'Fight!'}</button></div>`);
@@ -297,11 +297,6 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
 
   screen.onchange = (event) => {
     const select = event.target as HTMLSelectElement;
-    if (select === filter) {
-      st.role = filter.value as SelectState['role'];
-      screen.querySelector<HTMLElement>('.pick-col .grid')!.scrollTop = 0;
-      draw();
-    }
     if (select.matches('[data-arena]') && (select.value === 'auto' || isArenaId(select.value))) st.arena = select.value;
   };
 
@@ -309,7 +304,10 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sel],[data-pick],[data-role],[data-mode],[data-slot],[data-tsize],[data-tformat],[data-unenter],[data-inspect]');
     if (!target || !screen.contains(target)) return;
     const d = target.dataset;
-    if (d.mode) {
+    if (d.role) {
+      st.role = d.role as SelectState['role'];
+      screen.querySelector<HTMLElement>('.pick-col .grid')!.scrollTop = 0;
+    } else if (d.mode) {
       setMode(st, d.mode as Mode);
       onMode?.(st.mode);
     } else if (d.slot !== undefined) {

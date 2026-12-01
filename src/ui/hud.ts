@@ -230,7 +230,7 @@ export class Hud {
       this.banners = sim.fighters.map((f) => new Banner($(`#b${f.team + 2 * seen[f.team]++}`), f, teamColors[f.team], label(f.team)));
     }
     for (let i = 0; i < 4; i++) $(`#b${i}`).hidden = !this.banners.some((b) => b.el.id === `b${i}`);
-    this.seedEl.textContent = `Seed ${sim.seed}`;
+    this.seedEl.textContent = ''; // seeds stay internal (replays, share links)
     this.overtime.hidden = true;
     this.overtime.textContent = `Overtime · −${OVERTIME_HP_DRAIN * 100}% max HP/s`;
     this.nextDraft.hidden = true;

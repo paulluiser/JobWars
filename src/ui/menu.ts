@@ -10,6 +10,11 @@ import type { FighterDef, Role } from '../sim/types';
 import { face } from './face';
 import { cardIcon } from './cards';
 import { posterUrl, uiArtUrl } from '../render/art';
+import { icon, type IconName } from './icons';
+
+/** the shared header back button: an arrow icon, with the label shown when there is room */
+export const backButton = (m: string, label: string, aria = label) =>
+  `<button class="back" data-m="${m}" aria-label="${aria}">${icon('back')}<span>${label}</span></button>`;
 import './workshop.css';
 import './picker.css';
 
@@ -25,10 +30,6 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const byId = (id: string) => ROSTER.find((d) => d.id === id)!;
 const stars = (n: number, of = 3) => `<span class="stars" aria-label="${n} of ${of} stars">${'★'.repeat(n)}<i>${'★'.repeat(of - n)}</i></span>`;
-const rankBadge = (mmr: number) => {
-  const r = rankOf(mmr);
-  return `<span class="rank" style="--rk:${r.color}">${rankEmblem(r.name)}${r.name} <b>${mmr}</b></span>`;
-};
 
 function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => void) {
   const focused = document.activeElement;
@@ -77,11 +78,10 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
   show(panel, `
     <div class="menu">
       <div class="m-bg">${poster ? `<div class="m-poster" style="background-image:url('${poster}')"></div>` : `<div class="m-crowd">${order.slice(0, 6).map((d, i) => `<span style="--i:${i}">${face(d, 'bust')}</span>`).join('')}</div>`}</div>
-      <nav class="m-tools" aria-label="Game tools">
-        <button data-m="heroes">All heroes</button>
-        <button data-m="manual">Manual vs CPU</button>
-        <button data-act="settings">Settings</button>
-      </nav>
+      <header class="m-bar">
+        <span class="m-profile" title="PvP rank">${rankEmblem(rankOf(profile.mmr).name)}<span>${rankOf(profile.mmr).name}</span><b>${ratingNumber.format(profile.mmr)}</b></span>
+        <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+      </header>
       <div class="m-navigation">
         <div class="m-top">
           <div class="m-title"><span>JOB</span><span>WARS</span></div>
@@ -91,22 +91,29 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
           <button class="m-card pvp" data-m="pvp" style="--i:0">
             <span class="m-strap"></span>${emblem('mode-pvp', '⚔️', 'm-icon')}
             <span class="m-name">Player vs Player</span>
-            <span class="m-desc">Manual or auto combat in Classic and Gacha.</span>
-            <span class="m-meta">${rankBadge(profile.mmr)} · ${profile.wins}W ${profile.losses}L</span>
+            <span class="m-desc">Ranked auto battles, manual duels and Royale lobbies.</span>
+            <span class="m-meta"><span>${profile.wins}W ${profile.losses}L</span><span>Duel · Tag · Royale</span></span>
+            <span class="m-go" aria-hidden="true">›</span>
           </button>
           <button class="m-card story" data-m="story" style="--i:1">
             <span class="m-strap"></span>${emblem('mode-story', '📖', 'm-icon')}
             <span class="m-name">Story Mode</span>
             <span class="m-desc">Fight through Metro City and recruit your crew.</span>
-            <span class="m-meta">${cleared}/${LEVELS.length} cleared · ★ ${totalStars(story)}/${LEVELS.length * 3} · ${recruited}/${crew.length} recruited</span>
+            <span class="m-meta"><span>${cleared}/${LEVELS.length} cleared</span><span>★ ${totalStars(story)}/${LEVELS.length * 3}</span><span>${recruited}/${crew.length} crew</span></span>
+            <span class="m-go" aria-hidden="true">›</span>
           </button>
           <button class="m-card cpu" data-m="cpu" style="--i:2">
             <span class="m-strap"></span>${emblem('mode-cpu', '🤖', 'm-icon')}
             <span class="m-name">CPU Battle</span>
             <span class="m-desc">1v1, Tag Team and Tournaments against the CPU.</span>
-            <span class="m-meta">${emblem('trophy', '🏆', 'mini-emb')} All ${ROSTER.length} fighters</span>
+            <span class="m-meta"><span>All ${ROSTER.length} fighters</span><span>1v1 · Tag · Tournament</span></span>
+            <span class="m-go" aria-hidden="true">›</span>
           </button>
         </div>
+        <nav class="m-tools" aria-label="More ways to play">
+          <button data-m="heroes">${icon('heroes')}<span>All heroes</span></button>
+          <button data-m="manual">${icon('manual')}<span>Manual vs CPU</span></button>
+        </nav>
       </div>
       <div class="m-feature" aria-label="Featured heroes">${order.map((d, i) => `<div class="mf" style="--i:${i};--hero-light:${hex(d.accent)}"><div class="mf-bust">${face(d, 'bust')}</div><div class="mf-tag"><b>${esc(d.displayName)}</b><span>${esc(d.name)} · ${esc(d.role)}</span></div></div>`).join('')}</div>
     </div>`, (t) => go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual'));
@@ -134,23 +141,28 @@ export type SettingsView = {
 };
 
 export function renderSettings(panel: HTMLElement, settings: SettingsView, back: () => void) {
-  const poster = posterUrl(document.body.classList.contains('portrait'));
-  const setting = (key: keyof SettingsView, label: string, description: string, options: [string, string][]) => `
-    <label class="setting-row">
-      <span><b>${label}</b><small>${description}</small></span>
-      <select data-pref="${key}" aria-label="${label}">${options.map(([value, name]) => `<option value="${value}" ${settings[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>
-    </label>`;
+  const setting = (key: keyof SettingsView, glyph: IconName, label: string, description: string, options: [string, string][]) => `
+    <div class="setting-row" role="group" aria-labelledby="pref-${key}">
+      ${icon(glyph)}
+      <span class="setting-copy"><b id="pref-${key}">${label}</b><small>${description}</small></span>
+      <span class="seg-control">${options.map(([value, name]) =>
+        `<button type="button" data-pref="${key}" data-v="${value}" aria-pressed="${settings[key] === value}">${name}</button>`).join('')}</span>
+    </div>`;
   const toggles: [string, string][] = [['on', 'On'], ['off', 'Off']];
   show(panel, `
     <section class="settings desk-screen">
-      <div class="settings-backdrop" aria-hidden="true" ${poster ? `style="--settings-art:url('${poster}')"` : ''}></div>
-      <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2 tabindex="-1">Settings</h2></header>
-      <div class="desk-sheet settings-sheet">
-        ${setting('sound', 'Sound', 'Music and sound effects.', toggles)}
-        ${setting('juice', 'Combat effects', 'Screen shake, hit effects and slow motion.', toggles)}
-        ${setting('cutscene', 'Cutscenes', 'Special move camera sequences.', [['full', 'Full'], ['short', 'Short'], ['off', 'Off']])}
-        ${setting('layout', 'Layout', 'Auto follows the shape of your screen.', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']])}
-        ${setting('details', 'Card and skill descriptions', 'Choose short summaries or exact effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
+      <header class="desk-head">${backButton('back', 'Menu', 'Back to the menu')}<h2 tabindex="-1">Settings</h2></header>
+      <div class="settings-body">
+        <section class="desk-sheet settings-sheet" aria-labelledby="set-av"><h3 id="set-av">Audio and video</h3>
+          ${setting('sound', 'sound', 'Sound', 'Music and sound effects.', toggles)}
+          ${setting('juice', 'effects', 'Combat effects', 'Screen shake, hit flashes and slow motion.', toggles)}
+          ${setting('cutscene', 'cutscene', 'Cutscenes', 'Special move camera sequences.', [['full', 'Full'], ['short', 'Short'], ['off', 'Off']])}
+        </section>
+        <section class="desk-sheet settings-sheet" aria-labelledby="set-play"><h3 id="set-play">Gameplay</h3>
+          ${setting('layout', 'layout', 'Layout', 'Auto follows the shape of your screen.', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']])}
+          ${setting('details', 'details', 'Descriptions', 'Short summaries or exact card and skill effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
+        </section>
+        <p class="desk-sheet settings-about">${icon('info')}<span>Sound effects from <a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">Oculus Audio Pack 01</a> by Oculus VR, LLC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</span></p>
       </div>
     </section>`, back);
   panel.querySelector('h2')?.focus();
@@ -235,15 +247,16 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   const mode = PVP_MODES[v.mode];
   const formats = matchFormats.filter(({ modes }) => roomHosted || (!PVP_MODES[modes[0]].manual && !PVP_MODES[modes[0]].royale));
   const disabled = v.busy ? 'disabled' : '';
-  const formatRows = formats.map(({ name, size, modes }) => `
-    <div class="match-row" role="group" aria-label="${name}">
-      <span class="match-label"><b>${name}</b><small>${size}</small></span>
-      ${modes.map((id, index) => {
-        const rule = index === 0 ? 'Classic' : 'Gacha';
-        return `<button class="match-mode" data-m="mode" data-v="${id}"
-          aria-label="${name} ${rule}" aria-pressed="${v.mode === id}" ${disabled}>${rule}</button>`;
-      }).join('')}
-    </div>`).join('');
+  const current = formats.find(({ modes }) => (modes as readonly PvpMode[]).includes(v.mode)) ?? formats[0];
+  const gachaRule = current.modes[1] === v.mode;
+  const formatRows = formats.map(({ name, size, modes }) => {
+    const picked = current.modes === modes;
+    const ranked = !PVP_MODES[modes[0]].manual && !PVP_MODES[modes[0]].royale;
+    return `<button class="match-format" data-m="mode" data-v="${gachaRule ? modes[1] : modes[0]}" aria-pressed="${picked}" ${disabled}>
+      <b>${name}</b><small>${size}${ranked ? ' · Ranked' : ''}</small></button>`;
+  }).join('');
+  const ruleToggle = `<div class="seg-control match-rule" role="group" aria-label="Rules">${current.modes.map((id, index) =>
+    `<button type="button" data-m="mode" data-v="${id}" aria-pressed="${v.mode === id}" ${disabled}>${index === 0 ? 'Classic' : 'Gacha'}</button>`).join('')}</div>`;
   const matchDetails = [
     mode.manual ? 'Manual controls' : 'Auto combat',
     mode.manual || mode.royale ? 'Unranked' : 'Ranked',
@@ -251,9 +264,9 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   ].join(' · ');
   show(panel, `
     <section class="pvp desk-screen" data-view="${showingHistory ? 'history' : 'play'}">
-      <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>Player vs Player</h2></header>
+      <header class="desk-head">${backButton('back', 'Menu', 'Back to the menu')}<h2>Player vs Player</h2></header>
       ${pvpRating(v.profile)}
-      <div class="pvp-views" role="group" aria-label="PvP view">
+      <div class="pvp-views seg-control" role="group" aria-label="PvP view">
         <button data-m="play" aria-pressed="${!showingHistory}" aria-controls="pvp-play">Play</button>
         <button data-m="history" aria-pressed="${showingHistory}" aria-controls="pvp-history" ${v.busy ? 'disabled' : ''}>Match history</button>
       </div>
@@ -262,6 +275,7 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
           <section aria-labelledby="format-title">
             <h3 id="format-title">Match format</h3>
             <div class="match-modes">${formatRows}</div>
+            ${ruleToggle}
             <p class="match-description" role="status">${matchDetails}</p>
           </section>
         </div>
@@ -355,9 +369,9 @@ function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: H
   if (fighters.some((fighter) => fighter.premium)) groups.push(['standard', 'Standard'], ['premium', 'Premium']);
   for (const role of new Set(fighters.map((fighter) => fighter.role))) groups.push([role, role]);
   return `<section class="roster-pane" aria-label="Fighter roster">
-    <div class="picker-filter"><h3>Fighter roster</h3>
-      <label>Roster <select data-series aria-label="Filter roster">${groups.map(([key, label]) =>
-        `<option value="${key}" ${key === series ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    <div class="picker-filter"><h3>Roster <small>${fighters.length} fighters</small></h3>
+      <div class="role-chips" role="group" aria-label="Filter roster">${groups.map(([key, label]) =>
+        `<button type="button" class="role-chip" data-series="${key}" aria-pressed="${key === series}">${label === 'All fighters' ? 'All' : label}</button>`).join('')}</div>
     </div>${extra}
     <div class="grid mini-grid roster-scroll" role="region" aria-label="Fighters" tabindex="0">${fighters.map((fighter) => crewButton(
       fighter, selected.includes(fighter), locked, !matchesRoster(fighter, series),
@@ -366,12 +380,14 @@ function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: H
 }
 
 function bindRosterSeries(panel: HTMLElement, preview: HeroPreview) {
-  const filter = panel.querySelector<HTMLSelectElement>('select[data-series]');
+  const chips = panel.querySelector<HTMLElement>('.roster-pane .role-chips');
   const roster = panel.querySelector<HTMLElement>('.roster-scroll');
-  filter?.addEventListener('change', () => {
-    if (!roster) return;
-    const series = filter.value as RosterFilter;
+  chips?.addEventListener('click', (event) => {
+    const chip = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-series]');
+    if (!roster || !chip) return;
+    const series = chip.dataset.series as RosterFilter;
     preview.series = series;
+    for (const other of chips.querySelectorAll('button[data-series]')) other.setAttribute('aria-pressed', String(other === chip));
     for (const entry of roster.querySelectorAll<HTMLButtonElement>('[data-roster-series]')) {
       entry.hidden = series !== 'all' && entry.dataset.rosterSeries !== series && entry.dataset.fighterRole !== series;
     }
@@ -384,7 +400,7 @@ export function renderHeroLibrary(panel: HTMLElement, detailed: boolean, back: (
   const draw = () => {
     show(panel, `
       <section class="hero-index desk-screen picker-screen">
-        <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>All heroes</h2><span class="roster-total">${ROSTER.length} fighters</span></header>
+        <header class="desk-head">${backButton('back', 'Menu', 'Back to the menu')}<h2>All heroes</h2></header>
         <div class="desk-sheet hero-picker">
           ${rosterPane(preview.fighter ? [preview.fighter] : [], false, preview)}
           ${previewHtml(preview)}
@@ -409,7 +425,7 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
   show(panel, `
     <section class="royale-lobby desk-screen picker-screen">
       <header class="desk-head">
-        <button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}
+        ${backButton('leave', 'Leave', 'Leave the lobby')}<h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}
       </header>
       <section class="royale-seats picker-lineup">
         <div class="lobby-code">Invite code <b>${esc(code)}</b><button data-m="copycode">Copy</button></div>
@@ -448,7 +464,7 @@ export function renderPvpPick(panel: HTMLElement, opts: {
     ? fighterSlot(opts.picks[i]) : `<span class="pslot empty">Open slot</span>`).join('');
   show(panel, `
     <section class="pvp-pick desk-screen picker-screen">
-      <header class="desk-head"><button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}</header>
+      <header class="desk-head">${backButton('leave', 'Leave', 'Leave the lobby')}<h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}</header>
       <div class="pick-status picker-lineup"><div><b>${esc(opts.myName)} (you)</b><div class="pp-slots">${slots}</div></div><div><b>${esc(opts.oppName)}</b><div class="pp-slots">${Array.from({ length: opts.need }, () => '<span class="pslot empty">Hidden</span>').join('')}</div></div>
         <span role="status">${opts.oppReady ? `${esc(opts.oppName)} is ready`
           : opts.ready ? `<i class="spin" aria-hidden="true"></i> Waiting for ${esc(opts.oppName)} to lock in…`
@@ -499,7 +515,7 @@ export function renderStoryMap(panel: HTMLElement, p: Progress, chapter: number,
   const roster = recruited.map((d) => `<span class="rs" title="${esc(d.displayName)} · ${esc(d.name)}">${face(d, 'icon')}</span>`).join('');
   show(panel, `
     <section class="story desk-screen">
-      <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>Story Mode</h2><span class="story-total">★ ${totalStars(p)}/${LEVELS.length * 3}</span></header>
+      <header class="desk-head">${backButton('back', 'Menu', 'Back to the menu')}<h2>Story Mode</h2><span class="story-total">★ ${totalStars(p)}/${LEVELS.length * 3}</span></header>
       <div class="desk-sheet story-desk">
         <nav class="districts" aria-label="Story chapters">${tabs}</nav>
         <div class="story-route">
@@ -539,10 +555,11 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
    </div></details>`;
   show(panel, `
     <section class="level desk-screen picker-screen">
-      <header class="desk-head"><button class="back" data-m="map" aria-label="Map">Map</button><h2>${esc(l.title)}</h2><span class="brief-score">${l.id} ${stars(best)}</span></header>
+      <header class="desk-head">${backButton('map', 'Map', 'Back to the story map')}<h2>${esc(l.title)}</h2><span class="brief-score">${l.id} ${stars(best)}</span></header>
       <div class="pp-slots picker-lineup">${slots}${l.partner ? fighterSlot(byId(l.partner), 'guest') : ''}<span class="vs-mini">VS</span>${l.enemies.map((id) => fighterSlot(byId(id), 'enemy')).join('')}</div>
+      ${briefing}
       <div class="desk-sheet hero-picker">
-        ${rosterPane(picks, false, preview, crew, briefing)}
+        ${rosterPane(picks, false, preview, crew)}
         ${previewHtml(preview)}
       </div>
       <div class="brief-footer"><span>${picks.length}/${need} selected</span>

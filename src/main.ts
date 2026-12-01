@@ -2,6 +2,7 @@ import { Game } from './game';
 import { portraitHeightFor, type Layout } from './render/scene';
 import { onArtProgress } from './render/art';
 import { renderSettings, type SettingsView } from './ui/menu';
+import './ui/system.css'; // last: the shared screen frame overrides the feature sheets
 
 const game = new Game();
 const stage = document.getElementById('stage')!;
@@ -76,8 +77,9 @@ function setPreference(key: keyof SettingsView, value: string) {
       break;
   }
   try { localStorage.setItem(storageKey, stored); } catch {}
-  const select = panelEl.querySelector<HTMLSelectElement>(`[data-pref="${key}"]`);
-  if (select) select.value = value;
+  for (const option of panelEl.querySelectorAll<HTMLButtonElement>(`button[data-pref="${key}"]`)) {
+    option.setAttribute('aria-pressed', String(option.dataset.v === value));
+  }
 }
 
 function act(name: string, el?: HTMLElement | null) {
@@ -184,6 +186,8 @@ document.addEventListener('click', (e) => {
     game.sfx.init();
     game.sfx.ui(b.matches('[data-sel="go"], [data-b="watch"], [data-b="again"]') ? 'go' : b.matches('[data-mode], [data-tformat], [data-tsize]') ? 'tab' : 'click');
   }
+  const pref = t.closest<HTMLButtonElement>('button[data-pref]');
+  if (pref && panelEl.contains(pref)) setPreference(pref.dataset.pref as keyof SettingsView, pref.dataset.v!);
   const el = t.closest<HTMLElement>('[data-act]');
   if (el) act(el.dataset.act!, el);
 });

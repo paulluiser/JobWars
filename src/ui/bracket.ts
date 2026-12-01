@@ -2,6 +2,7 @@ import type { FighterDef } from '../sim/types';
 import { champion, nextMatch, roundName, type Entry, type Match, type Tournament } from '../modes/tournament';
 import { face } from './face';
 import { uiArtUrl } from '../render/art';
+import { icon } from './icons';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -58,11 +59,10 @@ export function renderBracket(panel: HTMLElement, t: Tournament, byId: (id: stri
     ? `<button data-b="quit">Back to menu</button>
        <span class="hint"></span>
        <button class="primary big" data-b="again">New tournament</button>`
-    : `<button data-b="quit">Quit</button>
-       <button data-b="skipAll">Skip to the end</button>
-       <button data-b="skipRound">Skip this round</button>
-       <span class="hint">${roundName(t, next!.r)}: ${nextLabel}</span>
-       <button data-b="skip">Skip match</button>
+    : `<span class="hint"><small>Up next · ${roundName(t, next!.r)}</small>${nextLabel}</span>
+       <div class="b-skips"><button data-b="skip">Skip match</button>
+       <button data-b="skipRound">Skip round</button>
+       <button data-b="skipAll">Skip to the end</button></div>
        <button class="primary big" data-b="watch">Watch match</button>`;
 
   const champBanner = champ
@@ -74,7 +74,7 @@ export function renderBracket(panel: HTMLElement, t: Tournament, byId: (id: stri
 
   panel.innerHTML = `
     <div class="bracket size-${t.rounds[0].length * 2} ${t.format}">
-      <div class="b-head"><span class="b-title">Tournament</span><span class="b-sub">${t.format === 'tag' ? 'Tag Team' : '1v1'} · ${t.rounds[0].length * 2} ${t.format === 'tag' ? 'teams' : 'jobs'} · seed ${t.seed}</span></div>
+      <header class="b-head desk-head"><button class="back" data-b="quit" aria-label="${champ ? 'Back to the menu' : 'Quit the tournament'}">${icon('back')}<span>${champ ? 'Menu' : 'Quit'}</span></button><h2 class="b-title">Tournament</h2><span class="b-sub">${t.format === 'tag' ? 'Tag Team' : '1v1'} · ${t.rounds[0].length * 2} ${t.format === 'tag' ? 'teams' : 'fighters'}</span></header>
       ${champBanner}
       <div class="b-board" tabindex="0" role="region" aria-label="Tournament rounds">${cols}${champCol}</div>
       <div class="sel-foot">${foot}</div>

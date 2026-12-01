@@ -18,9 +18,10 @@ export type Layout = 'landscape' | 'portrait';
  * Portrait is 1080 wide and as tall as the device allows (9:16 up to ~9:19.5 phones).
  */
 export function layoutDims(layout: Layout, portraitH = 1920) {
-  if (layout === 'landscape') return { w: 1920, h: 1080, arena: { x: 470, y: 125, w: 980, h: 850 } };
+  if (layout === 'landscape') return { w: 1920, h: 1080, arena: { x: 470, y: 140, w: 980, h: 835 } }; // y clears the round clock
   const h = Math.round(portraitH);
-  return { w: 1080, h, arena: { x: 30, y: 330, w: 1020, h: h - 330 - 270 } };
+  // top inset clears the ID cards and the round clock above them
+  return { w: 1080, h, arena: { x: 30, y: 390, w: 1020, h: h - 390 - 270 } };
 }
 
 /** Portrait logical height for a viewport of this shape. */
@@ -140,11 +141,17 @@ export class Scene {
       cy = -art.floor.y * H + H / 2;
     }
     const zoom = Math.min(L.arena.w / worldW, L.arena.h / (worldH * DEPTH.k));
-    return { zoom, cx, cy, worldW, worldH, aw: L.arena.w, ah: L.arena.h, sx: L.arena.x + L.arena.w / 2, sy: L.arena.y + L.arena.h / 2 };
+    // portrait phones are taller than the square box: keep it right under the HUD and leave the spare
+    // height below it (controls, manual joystick) instead of splitting it into two dead bands
+    const ah = this.layout === 'portrait' ? Math.min(L.arena.h, worldH * DEPTH.k * zoom) : L.arena.h;
+    return { zoom, cx, cy, worldW, worldH, aw: L.arena.w, ah, sx: L.arena.x + L.arena.w / 2, sy: L.arena.y + ah / 2 };
   }
 
   private snapCamera() {
     const f = this.fit();
+    // where the arena ends, as a share of the stage height, so DOM controls can sit just below it
+    const L = layoutDims(this.layout, this.portraitH);
+    this.app.canvas.parentElement?.style.setProperty('--arena-bottom', `${(((f.sy + f.ah / 2) / L.h) * 100).toFixed(2)}%`);
     this.camX = f.cx;
     this.camY = f.cy;
     this.zoom = f.zoom;
