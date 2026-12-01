@@ -512,6 +512,13 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       if (Object.keys(sr.effects).length) entry.srProps = { ...sr.effects, ...entry.srProps };
     }
 
+    // Hero icons are always cropped from the hero's own bust (art/icon-crops.json nudges the framing).
+    if (entry.bust) {
+      const { bustIcon, loadIconCrops } = await import('./bustIcon');
+      await bustIcon(join(opts.out, entry.bust), join(outDir, 'icon.webp'), loadIconCrops(join(opts.raw, '..'))[id]);
+      entry.icon = `${id}/icon.webp`;
+    }
+
     if (!entry.body !== !entry.weapon) report.warnings.push(`${id}: needs BOTH body.png and weapon.png to replace the placeholder puppet`);
     manifest.characters[id] = entry;
   }

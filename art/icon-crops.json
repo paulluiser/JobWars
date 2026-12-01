@@ -1,0 +1,21 @@
+{
+  "boxer": {
+    "x": 0.12,
+    "zoom": 1.3
+  },
+  "lighthouse-keeper": {
+    "x": 0.1
+  },
+  "pastry-sculptor": {
+    "x": 0.14
+  },
+  "scientist": {
+    "x": -0.08
+  },
+  "welder": {
+    "x": 0.1
+  },
+  "x-ray-technician": {
+    "x": 0.06
+  }
+}

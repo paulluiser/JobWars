@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796126251863,
+  "stamp": 1796129703883,
   "characters": {
     "accountant": {
       "rig": {
@@ -24,7 +24,7 @@
         "src": "accountant/motion.webp",
         "cell": 256
       },
-      "icon": "accountant/sr2-icon.webp",
+      "icon": "accountant/icon.webp",
       "combat": {
         "passive-icon": "accountant/sr2-passive-icon.webp",
         "active-icon": "accountant/sr2-active-icon.webp",
@@ -145,7 +145,7 @@
         "src": "artist/motion.webp",
         "cell": 256
       },
-      "icon": "artist/sr2-icon.webp",
+      "icon": "artist/icon.webp",
       "combat": {
         "passive-icon": "artist/sr2-passive-icon.webp",
         "active-icon": "artist/sr2-active-icon.webp",
@@ -266,7 +266,7 @@
         "src": "athlete/motion.webp",
         "cell": 256
       },
-      "icon": "athlete/sr2-icon.webp",
+      "icon": "athlete/icon.webp",
       "combat": {
         "passive-icon": "athlete/sr2-passive-icon.webp",
         "active-icon": "athlete/sr2-active-icon.webp",
@@ -432,7 +432,7 @@
         "src": "barber/motion.webp",
         "cell": 256
       },
-      "icon": "barber/sr2-icon.webp",
+      "icon": "barber/icon.webp",
       "combat": {
         "passive-icon": "barber/sr2-passive-icon.webp",
         "active-icon": "barber/sr2-active-icon.webp",
@@ -598,7 +598,7 @@
         "src": "builder/motion.webp",
         "cell": 256
       },
-      "icon": "builder/sr2-icon.webp",
+      "icon": "builder/icon.webp",
       "combat": {
         "passive-icon": "builder/sr2-passive-icon.webp",
         "active-icon": "builder/sr2-active-icon.webp",
@@ -715,7 +715,7 @@
       "body": "chef/body.webp",
       "weapon": "chef/weapon.webp",
       "bust": "chef/bust.webp",
-      "icon": "chef/sr2-icon.webp",
+      "icon": "chef/icon.webp",
       "motion": {
         "src": "chef/motion.webp",
         "cell": 256
@@ -840,7 +840,7 @@
         "src": "cleaner/motion.webp",
         "cell": 256
       },
-      "icon": "cleaner/sr2-icon.webp",
+      "icon": "cleaner/icon.webp",
       "combat": {
         "passive-icon": "cleaner/sr2-passive-icon.webp",
         "active-icon": "cleaner/sr2-active-icon.webp",
@@ -961,7 +961,7 @@
         "src": "courier/motion.webp",
         "cell": 256
       },
-      "icon": "courier/sr2-icon.webp",
+      "icon": "courier/icon.webp",
       "combat": {
         "passive-icon": "courier/sr2-passive-icon.webp",
         "active-icon": "courier/sr2-active-icon.webp",
@@ -1083,7 +1083,7 @@
         "src": "doctor/motion.webp",
         "cell": 256
       },
-      "icon": "doctor/sr2-icon.webp",
+      "icon": "doctor/icon.webp",
       "combat": {
         "passive-icon": "doctor/sr2-passive-icon.webp",
         "active-icon": "doctor/sr2-active-icon.webp",
@@ -1250,7 +1250,7 @@
         "src": "electrician/motion.webp",
         "cell": 256
       },
-      "icon": "electrician/sr2-icon.webp",
+      "icon": "electrician/icon.webp",
       "combat": {
         "passive-icon": "electrician/sr2-passive-icon.webp",
         "active-icon": "electrician/sr2-active-icon.webp",
@@ -1417,7 +1417,7 @@
         "src": "engineer/motion.webp",
         "cell": 256
       },
-      "icon": "engineer/sr2-icon.webp",
+      "icon": "engineer/icon.webp",
       "combat": {
         "passive-icon": "engineer/sr2-passive-icon.webp",
         "active-icon": "engineer/sr2-active-icon.webp",
@@ -1538,7 +1538,7 @@
         "src": "farmer/motion.webp",
         "cell": 256
       },
-      "icon": "farmer/sr2-icon.webp",
+      "icon": "farmer/icon.webp",
       "combat": {
         "passive-icon": "farmer/sr2-passive-icon.webp",
         "active-icon": "farmer/sr2-active-icon.webp",
@@ -1622,7 +1622,7 @@
       "body": "firefighter/body.webp",
       "weapon": "firefighter/weapon.webp",
       "bust": "firefighter/bust.webp",
-      "icon": "firefighter/sr2-icon.webp",
+      "icon": "firefighter/icon.webp",
       "motion": {
         "src": "firefighter/motion.webp",
         "cell": 256
@@ -1725,7 +1725,7 @@
       "body": "fisher/body.webp",
       "weapon": "fisher/weapon.webp",
       "bust": "fisher/bust.webp",
-      "icon": "fisher/sr2-icon.webp",
+      "icon": "fisher/icon.webp",
       "motion": {
         "src": "fisher/motion.webp",
         "cell": 256
@@ -1880,7 +1880,7 @@
         "src": "lawyer/motion.webp",
         "cell": 256
       },
-      "icon": "lawyer/sr2-icon.webp",
+      "icon": "lawyer/icon.webp",
       "combat": {
         "passive-icon": "lawyer/sr2-passive-icon.webp",
         "active-icon": "lawyer/sr2-active-icon.webp",
@@ -2001,7 +2001,7 @@
         "src": "mechanic/motion.webp",
         "cell": 256
       },
-      "icon": "mechanic/sr2-icon.webp",
+      "icon": "mechanic/icon.webp",
       "combat": {
         "passive-icon": "mechanic/sr2-passive-icon.webp",
         "active-icon": "mechanic/sr2-active-icon.webp",
@@ -2089,7 +2089,7 @@
         "src": "merchant/motion.webp",
         "cell": 256
       },
-      "icon": "merchant/sr2-icon.webp",
+      "icon": "merchant/icon.webp",
       "combat": {
         "passive-icon": "merchant/sr2-passive-icon.webp",
         "active-icon": "merchant/sr2-active-icon.webp",
@@ -2210,7 +2210,7 @@
         "src": "miner/motion.webp",
         "cell": 256
       },
-      "icon": "miner/sr2-icon.webp",
+      "icon": "miner/icon.webp",
       "combat": {
         "passive-icon": "miner/sr2-passive-icon.webp",
         "active-icon": "miner/sr2-active-icon.webp",
@@ -2332,7 +2332,7 @@
         "src": "musician/motion.webp",
         "cell": 256
       },
-      "icon": "musician/sr2-icon.webp",
+      "icon": "musician/icon.webp",
       "combat": {
         "passive-icon": "musician/sr2-passive-icon.webp",
         "active-icon": "musician/sr2-active-icon.webp",
@@ -2499,7 +2499,7 @@
         "src": "nurse/motion.webp",
         "cell": 256
       },
-      "icon": "nurse/sr2-icon.webp",
+      "icon": "nurse/icon.webp",
       "combat": {
         "passive-icon": "nurse/sr2-passive-icon.webp",
         "active-icon": "nurse/sr2-active-icon.webp",
@@ -2621,7 +2621,7 @@
         "src": "pilot/motion.webp",
         "cell": 256
       },
-      "icon": "pilot/sr2-icon.webp",
+      "icon": "pilot/icon.webp",
       "combat": {
         "passive-icon": "pilot/sr2-passive-icon.webp",
         "active-icon": "pilot/sr2-active-icon.webp",
@@ -2787,7 +2787,7 @@
         "src": "plumber/motion.webp",
         "cell": 256
       },
-      "icon": "plumber/sr2-icon.webp",
+      "icon": "plumber/icon.webp",
       "combat": {
         "passive-icon": "plumber/sr2-passive-icon.webp",
         "active-icon": "plumber/sr2-active-icon.webp",
@@ -2909,7 +2909,7 @@
         "src": "police/motion.webp",
         "cell": 256
       },
-      "icon": "police/sr2-icon.webp",
+      "icon": "police/icon.webp",
       "combat": {
         "passive-icon": "police/sr2-passive-icon.webp",
         "active-icon": "police/sr2-active-icon.webp",
@@ -3076,7 +3076,7 @@
         "src": "programmer/motion.webp",
         "cell": 256
       },
-      "icon": "programmer/sr2-icon.webp",
+      "icon": "programmer/icon.webp",
       "combat": {
         "passive-icon": "programmer/sr2-passive-icon.webp",
         "active-icon": "programmer/sr2-active-icon.webp",
@@ -3198,7 +3198,7 @@
         "src": "scientist/motion.webp",
         "cell": 256
       },
-      "icon": "scientist/sr2-icon.webp",
+      "icon": "scientist/icon.webp",
       "combat": {
         "passive-icon": "scientist/sr2-passive-icon.webp",
         "active-icon": "scientist/sr2-active-icon.webp",
@@ -3320,7 +3320,7 @@
         "src": "soldier/motion.webp",
         "cell": 256
       },
-      "icon": "soldier/sr2-icon.webp",
+      "icon": "soldier/icon.webp",
       "combat": {
         "passive-icon": "soldier/sr2-passive-icon.webp",
         "active-icon": "soldier/sr2-active-icon.webp",
@@ -3487,7 +3487,7 @@
         "src": "tailor/motion.webp",
         "cell": 256
       },
-      "icon": "tailor/sr2-icon.webp",
+      "icon": "tailor/icon.webp",
       "combat": {
         "passive-icon": "tailor/sr2-passive-icon.webp",
         "active-icon": "tailor/sr2-active-icon.webp",
@@ -3609,7 +3609,7 @@
         "src": "teacher/motion.webp",
         "cell": 256
       },
-      "icon": "teacher/sr2-icon.webp",
+      "icon": "teacher/icon.webp",
       "combat": {
         "passive-icon": "teacher/sr2-passive-icon.webp",
         "active-icon": "teacher/sr2-active-icon.webp",
@@ -3731,7 +3731,7 @@
         "src": "waiter/motion.webp",
         "cell": 256
       },
-      "icon": "waiter/sr2-icon.webp",
+      "icon": "waiter/icon.webp",
       "combat": {
         "passive-icon": "waiter/sr2-passive-icon.webp",
         "active-icon": "waiter/sr2-active-icon.webp",
@@ -3853,7 +3853,7 @@
         "src": "welder/motion.webp",
         "cell": 256
       },
-      "icon": "welder/sr2-icon.webp",
+      "icon": "welder/icon.webp",
       "combat": {
         "passive-icon": "welder/sr2-passive-icon.webp",
         "active-icon": "welder/sr2-active-icon.webp",
@@ -3982,7 +3982,7 @@
       "weapon": "blacksmith/weapon.webp",
       "offhand": "blacksmith/offhand.webp",
       "bust": "blacksmith/bust.webp",
-      "icon": "blacksmith/sr2-icon.webp",
+      "icon": "blacksmith/icon.webp",
       "combat": {
         "passive-icon": "blacksmith/sr2-passive-icon.webp",
         "active-icon": "blacksmith/sr2-active-icon.webp",
@@ -4139,7 +4139,7 @@
       "weapon": "stage-magician/weapon.webp",
       "offhand": "stage-magician/offhand.webp",
       "bust": "stage-magician/bust.webp",
-      "icon": "stage-magician/sr2-icon.webp",
+      "icon": "stage-magician/icon.webp",
       "combat": {
         "passive-icon": "stage-magician/sr2-passive-icon.webp",
         "active-icon": "stage-magician/sr2-active-icon.webp",
@@ -4297,7 +4297,7 @@
       "body": "train-conductor/body.webp",
       "weapon": "train-conductor/weapon.webp",
       "bust": "train-conductor/bust.webp",
-      "icon": "train-conductor/sr2-icon.webp",
+      "icon": "train-conductor/icon.webp",
       "combat": {
         "passive-icon": "train-conductor/sr2-passive-icon.webp",
         "active-icon": "train-conductor/sr2-active-icon.webp",
@@ -4458,7 +4458,7 @@
         "weaponAngle": 0
       },
       "bust": "architect/bust.webp",
-      "icon": "architect/sr2-icon.webp",
+      "icon": "architect/icon.webp",
       "motion": {
         "src": "architect/motion.webp",
         "cell": 256
@@ -4573,7 +4573,7 @@
         "weaponAngle": 0
       },
       "bust": "choreographer/bust.webp",
-      "icon": "choreographer/sr2-icon.webp",
+      "icon": "choreographer/icon.webp",
       "motion": {
         "src": "choreographer/motion.webp",
         "cell": 256
@@ -4688,7 +4688,7 @@
         "weaponAngle": 0
       },
       "bust": "customs-inspector/bust.webp",
-      "icon": "customs-inspector/sr2-icon.webp",
+      "icon": "customs-inspector/icon.webp",
       "motion": {
         "src": "customs-inspector/motion.webp",
         "cell": 256
@@ -4803,7 +4803,7 @@
         "weaponAngle": 0
       },
       "bust": "drone-operator/bust.webp",
-      "icon": "drone-operator/sr2-icon.webp",
+      "icon": "drone-operator/icon.webp",
       "motion": {
         "src": "drone-operator/motion.webp",
         "cell": 256
@@ -4929,7 +4929,7 @@
         "weaponAngle": 0
       },
       "bust": "florist/bust.webp",
-      "icon": "florist/sr2-icon.webp",
+      "icon": "florist/icon.webp",
       "motion": {
         "src": "florist/motion.webp",
         "cell": 256
@@ -5089,7 +5089,7 @@
         "weaponAngle": 0
       },
       "bust": "glassblower/bust.webp",
-      "icon": "glassblower/sr2-icon.webp",
+      "icon": "glassblower/icon.webp",
       "motion": {
         "src": "glassblower/motion.webp",
         "cell": 256
@@ -5204,7 +5204,7 @@
         "weaponAngle": 0
       },
       "bust": "lighthouse-keeper/bust.webp",
-      "icon": "lighthouse-keeper/sr2-icon.webp",
+      "icon": "lighthouse-keeper/icon.webp",
       "motion": {
         "src": "lighthouse-keeper/motion.webp",
         "cell": 256
@@ -5319,7 +5319,7 @@
         "weaponAngle": 0
       },
       "bust": "locksmith/bust.webp",
-      "icon": "locksmith/sr2-icon.webp",
+      "icon": "locksmith/icon.webp",
       "motion": {
         "src": "locksmith/motion.webp",
         "cell": 256
@@ -5434,7 +5434,7 @@
         "weaponAngle": 0
       },
       "bust": "photographer/bust.webp",
-      "icon": "photographer/sr2-icon.webp",
+      "icon": "photographer/icon.webp",
       "motion": {
         "src": "photographer/motion.webp",
         "cell": 256
@@ -5549,7 +5549,7 @@
         "weaponAngle": 0
       },
       "bust": "cartographer/bust.webp",
-      "icon": "cartographer/sr2-icon.webp",
+      "icon": "cartographer/icon.webp",
       "motion": {
         "src": "cartographer/motion.webp",
         "cell": 256
@@ -5664,7 +5664,7 @@
         "weaponAngle": 0
       },
       "bust": "clockmaker/bust.webp",
-      "icon": "clockmaker/sr2-icon.webp",
+      "icon": "clockmaker/icon.webp",
       "motion": {
         "src": "clockmaker/motion.webp",
         "cell": 256
@@ -5779,7 +5779,7 @@
         "weaponAngle": 0
       },
       "bust": "jeweler/bust.webp",
-      "icon": "jeweler/sr2-icon.webp",
+      "icon": "jeweler/icon.webp",
       "motion": {
         "src": "jeweler/motion.webp",
         "cell": 256
@@ -5939,7 +5939,7 @@
         "weaponAngle": 0
       },
       "bust": "observatory-keeper/bust.webp",
-      "icon": "observatory-keeper/sr2-icon.webp",
+      "icon": "observatory-keeper/icon.webp",
       "motion": {
         "src": "observatory-keeper/motion.webp",
         "cell": 256
@@ -6110,7 +6110,7 @@
         "weaponAngle": 0
       },
       "bust": "pastry-sculptor/bust.webp",
-      "icon": "pastry-sculptor/sr2-icon.webp",
+      "icon": "pastry-sculptor/icon.webp",
       "motion": {
         "src": "pastry-sculptor/motion.webp",
         "cell": 256
@@ -6270,7 +6270,7 @@
         "weaponAngle": 0
       },
       "bust": "perfumer/bust.webp",
-      "icon": "perfumer/sr2-icon.webp",
+      "icon": "perfumer/icon.webp",
       "motion": {
         "src": "perfumer/motion.webp",
         "cell": 256
@@ -6385,7 +6385,7 @@
         "weaponAngle": 0
       },
       "bust": "puppeteer/bust.webp",
-      "icon": "puppeteer/sr2-icon.webp",
+      "icon": "puppeteer/icon.webp",
       "motion": {
         "src": "puppeteer/motion.webp",
         "cell": 256
@@ -6511,7 +6511,7 @@
         "weaponAngle": 0
       },
       "bust": "sound-engineer/bust.webp",
-      "icon": "sound-engineer/sr2-icon.webp",
+      "icon": "sound-engineer/icon.webp",
       "motion": {
         "src": "sound-engineer/motion.webp",
         "cell": 256
@@ -6626,7 +6626,7 @@
         "weaponAngle": 0
       },
       "bust": "animal-trainer/bust.webp",
-      "icon": "animal-trainer/sr2-z-icon.webp",
+      "icon": "animal-trainer/icon.webp",
       "knockout": "animal-trainer/sr2-z-ko.webp",
       "srMotion": {
         "base": {
@@ -6667,7 +6667,7 @@
         "weaponAngle": 0
       },
       "bust": "astronaut/bust.webp",
-      "icon": "astronaut/sr2-icon.webp",
+      "icon": "astronaut/icon.webp",
       "knockout": "astronaut/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6705,7 +6705,7 @@
         "weaponAngle": 0
       },
       "bust": "author/bust.webp",
-      "icon": "author/sr2-icon.webp",
+      "icon": "author/icon.webp",
       "knockout": "author/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6746,7 +6746,7 @@
         "weaponAngle": 0
       },
       "bust": "boxer/bust.webp",
-      "icon": "boxer/sr2-icon.webp",
+      "icon": "boxer/icon.webp",
       "knockout": "boxer/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6787,7 +6787,7 @@
         "weaponAngle": 0
       },
       "bust": "meteorologist/bust.webp",
-      "icon": "meteorologist/sr2-icon.webp",
+      "icon": "meteorologist/icon.webp",
       "knockout": "meteorologist/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6828,7 +6828,7 @@
         "weaponAngle": 0
       },
       "bust": "paleontologist/bust.webp",
-      "icon": "paleontologist/sr2-icon.webp",
+      "icon": "paleontologist/icon.webp",
       "knockout": "paleontologist/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6867,7 +6867,7 @@
         "weaponAngle": 0
       },
       "bust": "pharmacist/bust.webp",
-      "icon": "pharmacist/sr2-icon.webp",
+      "icon": "pharmacist/icon.webp",
       "knockout": "pharmacist/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6899,7 +6899,7 @@
         "weaponAngle": 0
       },
       "bust": "priest/bust.webp",
-      "icon": "priest/sr2-z-icon.webp",
+      "icon": "priest/icon.webp",
       "knockout": "priest/sr2-z-ko.webp",
       "srMotion": {
         "base": {
@@ -6940,7 +6940,7 @@
         "weaponAngle": 0
       },
       "bust": "royal-guard/bust.webp",
-      "icon": "royal-guard/sr2-icon.webp",
+      "icon": "royal-guard/icon.webp",
       "knockout": "royal-guard/sr2-ko.webp",
       "srMotion": {
         "base": {
@@ -6976,7 +6976,7 @@
         "weaponAngle": 0
       },
       "bust": "x-ray-technician/bust.webp",
-      "icon": "x-ray-technician/sr2-icon.webp",
+      "icon": "x-ray-technician/icon.webp",
       "knockout": "x-ray-technician/sr2-ko.webp",
       "srMotion": {
         "base": {
