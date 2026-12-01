@@ -37,6 +37,38 @@ Reference files (attach them when generating):
 - **Tools.** The job tool is always visible, gripped firmly, attached to the hand, and complete (no clipped tips).
 - **Colour story.** One dominant costume colour, one accent colour and one metal (gold, brass, copper or silver). Saturated but warm. Avoid neon, except in magic effects.
 
+### 1.1a Every character is a distinct individual: no shared base face
+
+A consistent **style** never means a consistent **face**. Each hero must be recognisable from the face and silhouette
+alone, with the costume and tool hidden. Never generate from a single base face or body and recolour it.
+
+**Vary these on purpose, and record the choices in the hero's colour-story row (section 6):**
+
+| Trait | Vary across the roster |
+|---|---|
+| **Face shape** | Round, square, long, heart, angular, soft or bony jaw |
+| **Eyes** | Size, shape (round, narrow, droopy, upturned, hooded), spacing, iris colour, lashes, and glasses or goggles |
+| **Brows** | Thick, thin, straight, arched, bushy, scarred or split |
+| **Nose and mouth** | Button, broad, hooked or long nose; wide, small or full mouth; gap teeth, overbite, a permanent smirk |
+| **Skin** | A wide, realistic range of skin tones and undertones; freckles, moles, scars, wrinkles, stubble, blush |
+| **Age** | Young adult to elderly: laugh lines, grey or receding hair, posture |
+| **Hair** | Silhouette first (curls, buzz, bald, braids, bun, mohawk, long and flowing), then colour and texture; facial hair |
+| **Build and height** | Slim, stocky, broad, heavy, wiry, tall within chibi proportions (wider or narrower, never taller); posture |
+| **Signature marks** | At least **one unique visual trait** per hero that no other hero shares: an eye patch, freckle pattern, scar, heterochromia, tattoo, distinctive earring, missing tooth, burn mark, prosthetic, a particular hairstyle |
+| **Default expression** | Each hero has a resting personality: grumpy, cheerful, smug, sleepy, stern, nervous, serene |
+
+**Rules**
+- **The silhouette test.** Fill every hero's idle pose in solid black. No two silhouettes may be confusable at arena scale (48 px).
+- **The face test.** Crop every bust to just the face, from brows to chin. No two faces may read as the same person in a different outfit.
+- **No duplicate signature trait.** Before choosing one, check the colour-story table, so no two heroes share their unique trait.
+- **Diversity is the default.** Spread skin tones, ages, genders, builds and hair types across the roster and within each role. Don't let one look dominate a tier or role.
+- **Consistency within the hero.** Once chosen, the traits stay identical in every cell, sheet, form, mount and bust of that hero.
+- **Shared style rules still apply.** Every face uses the same rendering, line weight, eye-highlight treatment and lighting from 1.1. Only the anatomy and features differ.
+
+**In prompts**, describe the face explicitly. Don't leave the face to the generator's default. For example:
+"square jaw, deep-set narrow eyes, thick split left eyebrow, broad nose, short grey beard, weathered olive skin with
+sun freckles, mid-fifties, stern resting expression".
+
 ### 1.2 Headbusts (cutscenes, draft and HUD portraits)
 
 - Chest-up, three-quarter view facing **screen-right**, with an intense or confident expression that matches the hero's personality.
@@ -64,6 +96,7 @@ Reference files (attach them when generating):
 | Transparent background (PNG with alpha) | Coloured, noisy or checkerboard backgrounds (two of the reference sheets have this defect; don't copy it) |
 | Equal grid cells with clear gutters | Subjects crossing into a neighbouring cell |
 | Same face, proportions and outfit in every cell | Changing hairstyle, age or costume between cells |
+| A distinct face and silhouette per hero (1.1a) | Reusing a base face or body and only changing colours |
 | Feet on a shared baseline in pose cells | Cropped feet, heads or tool tips |
 | Screen-right facing | Mirrored or front-facing combat poses |
 | Text-free art | Letters, numbers, logos, watermarks or UI frames inside the art |
@@ -247,7 +280,7 @@ so the face stays consistent, and reply "redo cell N, keep everything else" for 
 ```
 Match the attached Job Wars SR reference sheets exactly in style: painterly semi-realistic anime rendering on a solid chibi body about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette. Not flat cartoon, not 3D, not pixel art.
 
-Character: <Name>, the <Job>. <One-line personality>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>.
+Character: <Name>, the <Job>. <One-line personality>. Face and body (unique to this hero, not a default face): <face shape>, <eyes and brows>, <nose and mouth>, <skin tone and marks>, <age>, <hair silhouette and colour>, <build>, signature trait: <one trait no other hero has>, resting expression: <expression>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>.
 Weapons: <"no weapon: fights with <fists / magic from open hands / a companion>" | "<weapon> in the right hand" | "<weapon> in the right hand and <item> in the left hand, both visible in every pose" | "carries <weapon>; alternates are drawn separately">.
 Basic attack: <"MELEE: swings/thrusts <weapon> at close range" | "RANGED: <fires/throws/casts/kicks> <projectile> from a distance">. The strike pose (cell 5) and the attack effects (cells 15–17) must show this.
 Skills — passive "<passive name>": <what it does visually>. Active "<active name>": <visual>. Special "<special name>": <visual>.
@@ -313,20 +346,20 @@ Cells in order: <name 1: description>, <name 2: description>, …  (exactly the 
 
 ## 6. Hero colour stories (SR references, extend with each new hero)
 
-| Hero | Dominant | Accent | Metal | Effect colours |
-|---|---|---|---|---|
-| Ari (Astronaut) | Pearl / cream suit | Lavender tubes | Copper | Violet galaxy, gold stars |
-| Malik (Boxer) | Coral red gloves | Navy | Gold | Warm orange impact |
-| Lucian (Priest) | Maroon robes | Cream | Gold | Golden light, incense smoke |
-| Renata (Animal Trainer) | Green vest | Mustard | Brass | Red collar accents, dust |
-| Sana (X-Ray Technician) | Blue apron | Amber | Silver | Cyan radiographic bones |
-| Hana (Pharmacist) | Cream lab coat | Jade and violet vials | Silver | Jade and violet fumes |
-| Idris (Author) | Teal coat | Burgundy scarf | Gold | Golden flying letters, ink |
-| Samira (Paleontologist) | Tan field coat | Teal scarf | Brass | Ivory bone, turquoise sparks |
-| Mira (Meteorologist) | Cobalt cape | Gold vane | Gold | Wind white, rain blue, lightning yellow |
-| Aveline (Royal Guard) | Burgundy uniform | Ivory plate | Bronze and silver | Crimson charge trails |
+| Hero | Dominant | Accent | Metal | Effect colours | Signature face or body trait |
+|---|---|---|---|---|---|
+| Ari (Astronaut) | Pearl / cream suit | Lavender tubes | Copper | Violet galaxy, gold stars | Short dark curls, freckles, gold hoop earring |
+| Malik (Boxer) | Coral red gloves | Navy | Gold | Warm orange impact | Heavy muscular build, cropped curls, full beard |
+| Lucian (Priest) | Maroon robes | Cream | Gold | Golden light, incense smoke | Bald, long white beard, stern deep-set eyes |
+| Renata (Animal Trainer) | Green vest | Mustard | Brass | Red collar accents, dust | (record from art) |
+| Sana (X-Ray Technician) | Blue apron | Amber | Silver | Cyan radiographic bones | Violet hair accents |
+| Hana (Pharmacist) | Cream lab coat | Jade and violet vials | Silver | Jade and violet fumes | Glasses |
+| Idris (Author) | Teal coat | Burgundy scarf | Gold | Golden flying letters, ink | (record from art) |
+| Samira (Paleontologist) | Tan field coat | Teal scarf | Brass | Ivory bone, turquoise sparks | Dark curls |
+| Mira (Meteorologist) | Cobalt cape | Gold vane | Gold | Wind white, rain blue, lightning yellow | (record from art) |
+| Aveline (Royal Guard) | Burgundy uniform | Ivory plate | Bronze and silver | Crimson charge trails | Red braids |
 
-Add a row for every new hero before generating, and pick a dominant colour that isn't already the dominant of a hero in the same role.
+Add a row for every new hero before generating. Pick a dominant colour that isn't already the dominant of a hero in the same role, and a signature trait no other hero has. Fill in the rows marked "(record from art)" the next time those heroes are touched.
 
 ---
 
