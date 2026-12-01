@@ -69,6 +69,47 @@ Reference files (attach them when generating):
 | Text-free art | Letters, numbers, logos, watermarks or UI frames inside the art |
 | One coherent light direction | Mixed lighting or drop shadows on the ground |
 
+### 1.6 Character logic: weapons and attack range
+
+Decide these before drawing. The art, the attack style and the kit must agree.
+
+**A weapon is optional.** A character can fight with:
+- **No weapon:** fists (Malik), dance or footwork (the Choreographer), a companion that does the biting (Renata), or magic cast from open hands.
+  - The hands are the "tool". Draw them clearly posed in every cell: fists, open casting palm, pointing command.
+  - The silhouette is carried by the costume, hair and effects instead of a weapon.
+- **One weapon:** the usual case. It's gripped, attached to the hand and visible in every cell.
+- **Two weapons:** dual-wield (one in each hand), or a main tool plus an off-hand item (a shield, a bell, a controller).
+  - Both appear in **every** pose cell, in the same hands, at the same scale.
+  - The off-hand item has its own rig settings (`offhand…` in `art/rig.json`, tuned on `/rig.html`).
+- **Several weapons:** a set the hero cycles through (Tomas's hammer, cleaver, rapier and greatblade) or deploys (Tiago's drones).
+  - The carried one is drawn on the main sheet.
+  - Each alternate weapon gets its own motion sheet (form or `sr2-extra`).
+  - Each deployed object gets its own sprites in `sr2-extra.png`.
+  - Never draw more weapons than the kit uses.
+
+**The range rule.** If a character **holds a ranged weapon** (gun, bow, launcher, sling, wand or focus) or **can attack
+at a distance at all** (throws, shoots, casts, kicks a ball), its **basic attack is ranged**. The game makes a basic
+attack ranged when its attack style is `shoot`, `toss`, `cast` or `kick` (`rangedAttack` in `src/data/attackStyles.ts`).
+
+- **Example:** Soren the Soldier carries a rifle, so his style is `shoot`. His basic attack fires a shot from range; it isn't a rifle-butt swing.
+- **Melee styles** (`strike`, `thrust`, `bash`) only apply when the weapon physically connects within reach: pans, hammers, blades, lances, batons, fists.
+- A hero with a melee weapon **and** a ranged trick uses the ranged trick as a **skill**, not the basic attack, unless the trick is how they normally fight.
+
+| Weapon or method | Attack style | Basic attack | Strike pose (cell 5) | Effect cells 15–17 | Impact kind (`WEAPON` in `render/feel.ts`) |
+|---|---|---|---|---|---|
+| Gun, rifle, flare gun, launcher | `shoot` | Ranged | Firing with muzzle flash | Tracer or bullet · bigger shot · hit spark | `pierce` |
+| Thrown object (tray, flask, coins, hook) | `toss` | Ranged | Release at the end of the throw | The thrown object · a bigger throw · its impact | `blunt` or `pierce` by object |
+| Magic, tech or energy from the hands or a focus | `cast` | Ranged | Casting thrust with a glow | Bolt or wave · a charged bolt · a burst | `energy` |
+| Kicked ball or object | `kick` | Ranged | Follow-through of the kick | The ball · a power kick · its impact | `blunt` |
+| Swung blunt weapon or fists | `strike` or `bash` | Melee | End of the swing or punch | Swing trail · heavy trail · impact | `blunt` |
+| Blade | `strike` | Melee | End of the slash | Slash arc · heavy arc · cut spark | `slash` |
+| Pointed weapon (lance, needle, rapier) | `thrust` | Melee | Full lunge | Thrust streak · heavy streak · puncture | `pierce` |
+
+**Consistency checks**
+- A gun or bow holder never swings it as their basic attack.
+- An unarmed hero never shows a blade trail.
+- A dual-wielder never loses the second weapon between cells.
+
 ---
 
 ## 2. What a new character needs (the complete set)
@@ -142,7 +183,7 @@ Art is only half of a new hero. Also update:
 1. The fighter data (`src/data/premium.ts`, or the roster file): name, display name, role, colours, skill text.
 2. The kit (`src/sim/kits*.ts`) and the AI if needed. Add a test.
 3. The tier (`src/ui/tiers.ts`) and the signature card (`src/data/cardFamilies.ts`), wired with `hasSig` (`src/sim/signatures.ts`).
-4. The attack style (`src/data/attackStyles.ts`) and the impact kind (`WEAPON` in `src/render/feel.ts`).
+4. The attack style (`src/data/attackStyles.ts`) and the impact kind (`WEAPON` in `src/render/feel.ts`), following the range rule in 1.6: a character who holds a ranged weapon or attacks at a distance gets `shoot`, `toss`, `cast` or `kick`.
 5. The hero's colour story row in this guide (section 6).
 6. `npm run pvp:version` after any sim or data change, and the handoff (`docs/HANDOFF.md`).
 
@@ -158,7 +199,9 @@ so the face stays consistent, and reply "redo cell N, keep everything else" for 
 ```
 Match the attached Job Wars SR reference sheets exactly in style: painterly semi-realistic anime rendering on a solid chibi body about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette. Not flat cartoon, not 3D, not pixel art.
 
-Character: <Name>, the <Job>. <One-line personality>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>. Job tool: <tool>, always visible and firmly gripped.
+Character: <Name>, the <Job>. <One-line personality>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>.
+Weapons: <"no weapon: fights with <fists / magic from open hands / a companion>" | "<weapon> in the right hand" | "<weapon> in the right hand and <item> in the left hand, both visible in every pose" | "carries <weapon>; alternates are drawn separately">.
+Basic attack: <"MELEE: swings/thrusts <weapon> at close range" | "RANGED: <fires/throws/casts/kicks> <projectile> from a distance">. The strike pose (cell 5) and the attack effects (cells 15–17) must show this.
 Skills — passive "<passive name>": <what it does visually>. Active "<active name>": <visual>. Special "<special name>": <visual>.
 
 Make ONE sprite sheet on a fully TRANSPARENT background in a strict grid of 5 columns × 4 rows (20 equal cells with clear gutters). Every subject sits alone inside its own cell, never touching a neighbour. No text, numbers, frames, grid lines or ground shadows. Full-body poses face screen-right in three-quarter view, all at the same body scale, feet on the same baseline. Same face and outfit in every cell.
