@@ -1,0 +1,254 @@
+# Job Wars art style guide
+
+**Read this before creating or changing any character, card, icon or effect art.**
+
+The reference standard is the **latest SR roster**: Ari (Astronaut), Malik (Boxer), Lucian (Priest), Renata (Animal
+Trainer), Sana (X-Ray Technician), Hana (Pharmacist), Idris (Author), Samira (Paleontologist), Mira (Meteorologist)
+and Aveline (Royal Guard). Every new or revised asset must look like it belongs on the same sheet as these. Older
+B, A and S art that doesn't match is migrated toward this standard (section 7). Rarity is shown by the frames, glow and
+effects the game draws around the art, **never by a different drawing style**.
+
+Reference files (attach them when generating):
+
+| Use | File |
+|---|---|
+| Full-body sheet, icons and effects | `art/raw/astronaut/sr2-main.png`, `art/raw/priest/sr2-main.png` |
+| Headbust | `art/raw/boxer/bust.png`, `art/raw/astronaut/bust.png` |
+| Supplemental poses and props | `art/raw/animal-trainer/sr2-extra.png`, `art/raw/boxer/sr2-extra.png` |
+| Hero colour story (to avoid clashes) | the table in `art/SR_EXPANSION_PROMPTS.md` |
+
+---
+
+## 1. Style bible
+
+### 1.1 Full-body sprites (combat, roster, knockout)
+
+- **Proportions.** Chibi but solid, about **2.5–3 heads tall**. The head is large, hands and boots chunky, and the torso compact. Heavy builds (Malik, Royal Guard, Pastry Sculptor) are wider, never taller.
+- **Rendering.** Painterly **semi-realistic anime** rendering on a chibi body:
+  - soft painted gradients and textured fabric (folds, stitching, worn leather, scuffed metal);
+  - a warm rim light;
+  - small specular highlights on metal, glass and eyes.
+  Not flat vector, not cel-shaded cartoon, not 3D render, not pixel art.
+- **Outlines.** A thin to medium **warm dark-brown contour** (about `#2a1d14`), slightly heavier on the outer silhouette and lighter on interior lines. No pure black outlines.
+- **Light.** A key light from the **upper left**, warm bounce from below, and a subtle cool shadow side.
+- **Facing.** Full-body poses face **screen-right**, in three-quarter view. The game flips them for the other side.
+- **Faces.** Expressive anime eyes with a catchlight, readable eyebrows, and a mouth that shows the action (gritted teeth on a strike, a shout on a special). Keep the same face across every cell.
+- **Silhouette.** Readable at **48 px tall**: the job tool, hair shape and one signature colour must be recognisable at arena scale.
+- **Tools.** The job tool is always visible, gripped firmly, attached to the hand, and complete (no clipped tips).
+- **Colour story.** One dominant costume colour, one accent colour and one metal (gold, brass, copper or silver). Saturated but warm. Avoid neon, except in magic effects.
+
+### 1.2 Headbusts (cutscenes, draft and HUD portraits)
+
+- Chest-up, three-quarter view facing **screen-right**, with an intense or confident expression that matches the hero's personality.
+- Fuller **semi-realistic anime painting**: anatomical shading, skin texture, hair strands and fabric detail. This is the most detailed asset of the character.
+- A transparent background. The torso fades or cuts cleanly at the bottom. Nothing touches the top edge except hair or a helmet.
+- The same face, hair, costume and colours as the body sheet.
+
+### 1.3 Skill icons (passive, active, special)
+
+- **Circular medallions**: a bronze or gold rim with an inner painted scene on a dark, hero-coloured background (purple for Ari, burgundy for Lucian, and so on).
+- One clear subject per icon: the passive shows the hero's trait object, the active shows the skill's tool or motion, and the special shows the big moment.
+- The three icons share the same rim and background colour, and are readable at **32 px**.
+
+### 1.4 Effects (attack trails, impacts, skill visuals, props)
+
+- **Painterly glowing effects** in the hero's colour story plus warm gold highlights: swooshes, bursts, rings, smoke and sparkles.
+- Soft edges and luminous cores, with no hard outline on glow. Solid objects inside an effect (gears, shards, fossils) still get the brown contour.
+- Each effect is isolated with padding, so it can be cut by grid position.
+- The **passive prop** is a solid object (a keychain, an instrument, a tool) drawn like a small game item: outlined and lit from the upper left.
+
+### 1.5 Always / never
+
+| Always | Never |
+|---|---|
+| Transparent background (PNG with alpha) | Coloured, noisy or checkerboard backgrounds (two of the reference sheets have this defect; don't copy it) |
+| Equal grid cells with clear gutters | Subjects crossing into a neighbouring cell |
+| Same face, proportions and outfit in every cell | Changing hairstyle, age or costume between cells |
+| Feet on a shared baseline in pose cells | Cropped feet, heads or tool tips |
+| Screen-right facing | Mirrored or front-facing combat poses |
+| Text-free art | Letters, numbers, logos, watermarks or UI frames inside the art |
+| One coherent light direction | Mixed lighting or drop shadows on the ground |
+
+---
+
+## 2. What a new character needs (the complete set)
+
+Every new character ships with the **SR2 package**. The art build (`tools/art/sr2.ts`, run by `npm run art`) detects
+`sr2-main.png` and cuts everything by **grid position**, so the order is mandatory.
+
+Folder: `art/raw/<job-id>/` (e.g. `art/raw/florist/`). The id is the fighter's `id` in `src/data/`.
+
+### 2.1 Required
+
+| File | Grid | Contents |
+|---|---|---|
+| `sr2-main.png` | **5 columns × 4 rows**, 20 cells, at least 1400 × 1120 px, transparent | Motion poses, identity art, icons and effects (cell list below) |
+| `bust.png` | Single image, at least 600 × 600 px, transparent | The high-resolution headbust (section 1.2). It replaces the small bust cell from the sheet. |
+
+**`sr2-main.png` cell order** (left to right, top to bottom):
+
+| # | Cell | Notes |
+|---|---|---|
+| 1 | Idle | Relaxed ready stance, tool held, feet on the baseline |
+| 2 | Run step A | Mid-stride, leaning forward |
+| 3 | Run step B | The opposite stride |
+| 4 | Windup | Anticipation: body coiled, tool drawn back |
+| 5 | Strike | The hit: full extension, tool at the end of its arc |
+| 6 | Charge | Gathering power: low stance, glow at the hand or tool |
+| 7 | Active skill | The normal-skill casting or using pose, with a small integrated effect |
+| 8 | Special skill | The biggest, most dramatic pose, with an integrated effect |
+| 9 | Knockout | Lying on the ground, eyes closed or dazed, tool dropped nearby |
+| 10 | Headbust (small) | A chest-up portrait; the build uses `bust.png` instead, but keep the cell filled |
+| 11 | Roster avatar | Head and shoulders in a circle-friendly crop, facing right, smiling or confident |
+| 12 | Passive icon | Circular medallion (1.3) |
+| 13 | Active icon | Circular medallion |
+| 14 | Special icon | Circular medallion |
+| 15 | Basic attack effect | The swing trail or projectile of the basic attack |
+| 16 | Charged attack effect | A bigger, brighter version for the charged hit |
+| 17 | Landed hit effect | The impact burst on contact |
+| 18 | Active effect | The normal skill's visual (zone, projectile or aura) |
+| 19 | Special effect | The special's main visual (the big moment) |
+| 20 | Passive prop | The solid object that represents the passive trait |
+
+Cells 1–8 are animation frames. Keep the **same body scale** in all of them and stand the feet on the same baseline:
+the build anchors these cells by the feet.
+
+### 2.2 Add when the kit needs it
+
+| File | When | Grid |
+|---|---|---|
+| `sr2-extra.png` | The kit spawns its own objects or poses: summons, forms, companions, terrain or projectiles | Set per hero in `extras` in `tools/art/sr2.ts`. Existing layouts are 3 × 2, 4 × 2 or 5 × 1. **Add the hero's entry (names, columns, rows) before generating**, then follow that order exactly. |
+| `sr2-identity.png` | To recut the avatar, bust or knockout without touching the motion sheet | 2 × 2: avatar, headbust, knockout, character prop |
+| `sr2-motion.png` | To replace only the 8 motion poses with better ones | 4 × 2: Idle, Run A, Run B, Windup / Strike, Charge, Active, Special |
+
+Guidance for `sr2-extra.png` subjects:
+- **Summons and companions** (the bulldog, drones, puppets): idle, move A, move B, anticipate, attack, brace, flinch, collapse.
+- **Forms or weapons** (Stage Magician forms, Blacksmith blades): one full motion sheet per form, using the same 8-pose order.
+- **Terrain and projectiles:** one cell per distinct object and state (e.g. fossil idle / fossil strike).
+- **Mounted or transformed variants:** the full 8-pose motion order.
+
+### 2.3 Also create for a new character (outside its folder)
+
+| Asset | Where | Notes |
+|---|---|---|
+| Signature Gacha card icon | Automatic | The card uses the hero's **special icon** (cell 14) via `g2-signature-<id>`. No extra art is needed unless the card should look different. |
+| Arena (only if the hero gets a home arena) | `art/raw/arena/<name>.png` | Same painterly style, a top-down three-quarter combat floor, then floor calibration in `art/rig.json` (see `art/PROMPTS_ARENAS.md`). |
+| Chat emote (optional) | `art/raw/ui/` | Follow `art/PROMPTS_UI.md`. |
+| New Gacha cards (only if a card is added) | `art/raw/cards/` | Card icons follow `art/PROMPTS_CARDS.md` and **this guide's rendering**, in the same SR style: painterly, warm outlines. |
+
+### 2.4 The non-art checklist for the agent
+
+Art is only half of a new hero. Also update:
+1. The fighter data (`src/data/premium.ts`, or the roster file): name, display name, role, colours, skill text.
+2. The kit (`src/sim/kits*.ts`) and the AI if needed. Add a test.
+3. The tier (`src/ui/tiers.ts`) and the signature card (`src/data/cardFamilies.ts`), wired with `hasSig` (`src/sim/signatures.ts`).
+4. The attack style (`src/data/attackStyles.ts`) and the impact kind (`WEAPON` in `src/render/feel.ts`).
+5. The hero's colour story row in this guide (section 6).
+6. `npm run pvp:version` after any sim or data change, and the handoff (`docs/HANDOFF.md`).
+
+---
+
+## 3. Prompt templates
+
+Fill in the `<…>` parts. Always **attach the reference files** listed at the top. Generate in **one chat per character**
+so the face stays consistent, and reply "redo cell N, keep everything else" for fixes.
+
+### 3.1 `sr2-main.png`
+
+```
+Match the attached Job Wars SR reference sheets exactly in style: painterly semi-realistic anime rendering on a solid chibi body about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette. Not flat cartoon, not 3D, not pixel art.
+
+Character: <Name>, the <Job>. <One-line personality>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>. Job tool: <tool>, always visible and firmly gripped.
+Skills — passive "<passive name>": <what it does visually>. Active "<active name>": <visual>. Special "<special name>": <visual>.
+
+Make ONE sprite sheet on a fully TRANSPARENT background in a strict grid of 5 columns × 4 rows (20 equal cells with clear gutters). Every subject sits alone inside its own cell, never touching a neighbour. No text, numbers, frames, grid lines or ground shadows. Full-body poses face screen-right in three-quarter view, all at the same body scale, feet on the same baseline. Same face and outfit in every cell.
+
+Row 1: 1 idle ready stance · 2 run step A · 3 run step B · 4 windup (tool drawn back, body coiled) · 5 strike (full extension, tool at end of arc)
+Row 2: 6 charge (low stance, <colour> glow gathering) · 7 active skill pose with a small <active effect> · 8 special skill pose, most dramatic, with <special effect> · 9 knockout lying on the ground, tool dropped · 10 chest-up headbust, intense expression
+Row 3: 11 roster avatar head and shoulders, confident · 12 passive icon · 13 active icon · 14 special icon (12–14 are circular medallions with a bronze rim and a painted scene on a dark <hero colour> background) · 15 basic attack effect: <trail or projectile>
+Row 4: 16 charged attack effect, bigger and brighter · 17 landed hit impact burst · 18 active skill effect: <visual> · 19 special effect: <visual> · 20 passive prop: <object>, a solid outlined game item
+Effects are painterly glows in <hero colours> with warm gold highlights, soft edges, isolated with padding.
+```
+
+### 3.2 `bust.png`
+
+```
+Using the attached sheet for this character's face, hair and costume, and the attached Job Wars busts for style: paint a high-resolution chest-up headbust of <Name> the <Job>, three-quarter view facing screen-right, <expression> expression, in rich semi-realistic anime painting (anatomical shading, skin and fabric texture, hair strands, warm rim light from the upper left, thin warm brown contour). Show the <signature tool or accessory> at the chest. Fully TRANSPARENT background, clean cut at the bottom, no text, no frame, no shadow.
+```
+
+### 3.3 `sr2-extra.png`
+
+```
+Same character and style as the attached sheet. ONE sprite sheet on a TRANSPARENT background, strict grid of <C> columns × <R> rows, equal cells with gutters, one subject per cell, same scale, screen-right facing, no text or shadows.
+Cells in order: <name 1: description>, <name 2: description>, …  (exactly the names listed for this hero in tools/art/sr2.ts)
+```
+
+---
+
+## 4. Processing and quality checks
+
+1. Save the files with the exact names into `art/raw/<job-id>/`.
+2. Run:
+   ```bash
+   npm run art
+   ```
+3. Open `public/art/<job-id>/` and check:
+   - **Pose cells:** no clipped tool tips, no fragments from neighbouring cells.
+   - **Background:** the background is fully gone.
+   - **Icons:** all three icons share a rim.
+4. In the game (`npm run dev`), check:
+   - idle → windup → strike → recover in **both facing directions**;
+   - the knockout;
+   - the bust in the cutscene;
+   - the icons in the HUD and on the select screen;
+   - the effects at **phone size** (390 × 844) and in a 5-player Battle Royale.
+5. Compare side by side with an SR reference hero in the same match. If the newcomer looks flatter, darker, more
+   cartoonish or more realistic, regenerate the outlier cells, not the whole sheet.
+
+---
+
+## 5. Cards, devices and UI art
+
+- **Gacha card icons and device sprites** use the same rendering rules: painterly, warm brown contours, upper-left light. They're simpler subjects than heroes (one object, readable at 32 px).
+- **Tier and level are never shown by drawing style.**
+  - **Lv1:** a plain workplace object.
+  - **Lv2 and Lv3:** add parts, trim and lights.
+  - **Evolution:** a new silhouette, gold trim and glow.
+  - **Higher card families:** the game adds the frame colour, shine and glow.
+- When a card icon reuses a hero's art (signatures), it uses that hero's medallion icon, which already follows 1.3.
+- UI icons follow `art/PROMPTS_UI.md` with the same contour and light rules.
+
+---
+
+## 6. Hero colour stories (SR references, extend with each new hero)
+
+| Hero | Dominant | Accent | Metal | Effect colours |
+|---|---|---|---|---|
+| Ari (Astronaut) | Pearl / cream suit | Lavender tubes | Copper | Violet galaxy, gold stars |
+| Malik (Boxer) | Coral red gloves | Navy | Gold | Warm orange impact |
+| Lucian (Priest) | Maroon robes | Cream | Gold | Golden light, incense smoke |
+| Renata (Animal Trainer) | Green vest | Mustard | Brass | Red collar accents, dust |
+| Sana (X-Ray Technician) | Blue apron | Amber | Silver | Cyan radiographic bones |
+| Hana (Pharmacist) | Cream lab coat | Jade and violet vials | Silver | Jade and violet fumes |
+| Idris (Author) | Teal coat | Burgundy scarf | Gold | Golden flying letters, ink |
+| Samira (Paleontologist) | Tan field coat | Teal scarf | Brass | Ivory bone, turquoise sparks |
+| Mira (Meteorologist) | Cobalt cape | Gold vane | Gold | Wind white, rain blue, lightning yellow |
+| Aveline (Royal Guard) | Burgundy uniform | Ivory plate | Bronze and silver | Crimson charge trails |
+
+Add a row for every new hero before generating, and pick a dominant colour that isn't already the dominant of a hero in the same role.
+
+---
+
+## 7. Bringing older art in line
+
+Older B, A and S art predates this standard and reads more cartoonish. Migrate in this order, one hero at a time, using
+the section 3 templates with the hero's existing look as the identity reference ("keep this face, outfit and tool;
+repaint in the attached SR style"):
+
+1. **Busts and roster avatars** for all heroes. They sit next to SR busts in the draft, HUD and cutscenes, so mismatches show most.
+2. **Skill icons** to the bronze-medallion format (1.3).
+3. **Full-body motion sheets** as an `sr2-main.png` for each hero, starting with the B and A heroes players see first (the Story starters: Chef, Firefighter, Nurse).
+4. **Gacha card icons:** regenerate the outliers flagged by a contact-sheet audit. Never restyle all at once.
+
+Moving a hero to `sr2-main.png` switches it to the SR2 build automatically. Keep the old files until the new sheet passes
+the section 4 checks, then delete them in the same commit.
