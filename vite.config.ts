@@ -1,5 +1,34 @@
 import { defineConfig, type Plugin } from 'vite';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+
+/**
+ * Build version shown on the loading screen and in Settings: <build>.<MMDDYYYY>.<HHMM>, where build is
+ * the number of commits on the built commit and the date/time is that commit's, in its author's zone.
+ * Vercel clones shallowly, so the history is fetched (or counted through GitHub) before counting.
+ */
+async function buildVersion(): Promise<string> {
+  const git = (cmd: string) => execSync(`git ${cmd}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  try {
+    const stamp = git('log -1 --format=%cd --date=format:%m%d%Y.%H%M');
+    let count = '';
+    try {
+      if (git('rev-parse --is-shallow-repository') === 'true') git('fetch --unshallow --quiet');
+      if (git('rev-parse --is-shallow-repository') !== 'true') count = git('rev-list --count HEAD');
+    } catch { /* fall through to GitHub */ }
+    const owner = process.env.VERCEL_GIT_REPO_OWNER, repo = process.env.VERCEL_GIT_REPO_SLUG;
+    if (!count && owner && repo) {
+      const sha = git('rev-parse HEAD');
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits?sha=${sha}&per_page=1`);
+      const last = res.headers.get('link')?.match(/[?&]page=(\d+)>; rel="last"/);
+      if (res.ok) count = last ? last[1] : '1';
+    }
+    return `${count || '0'}.${stamp}`;
+  } catch {
+    return 'dev';
+  }
+}
+process.env.VITE_BUILD_VERSION ||= await buildVersion();
 
 /**
  * Dev-only: POST /__rig from /rig.html saves art/rig.json and patches the rig values into

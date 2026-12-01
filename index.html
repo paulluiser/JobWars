@@ -31,6 +31,7 @@
         #boot .fill { height: 100%; width: 0; border-radius: inherit; background: #ffd23f; transition: width .2s ease; }
         #boot .row { width: 100%; display: flex; justify-content: space-between; gap: 6px; font: 600 13px/1.4 'Nunito', system-ui, sans-serif; }
         #boot .pct { font-variant-numeric: tabular-nums; }
+        #boot .ver { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font: 600 11px/1 'Nunito', system-ui, sans-serif; color: rgba(242,239,230,.45); font-variant-numeric: tabular-nums; }
         @media (prefers-reduced-motion: reduce) { #boot, #boot .fill { transition: none; } }
       </style>
       <div class="bt">
@@ -39,6 +40,7 @@
         <div class="bar" aria-hidden="true"><div class="fill"></div></div>
         <div class="row"><span class="what" role="status">Loading…</span><span class="pct" aria-hidden="true">0%</span></div>
       </div>
+      <div class="ver">v%VITE_BUILD_VERSION%</div>
     </div>
     <div id="stage">
       <div id="fighter-markers" hidden aria-hidden="true"></div>

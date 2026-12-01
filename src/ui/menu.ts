@@ -162,6 +162,7 @@ export function renderSettings(panel: HTMLElement, settings: SettingsView, back:
           ${setting('details', 'details', 'Descriptions', 'Short summaries or exact card and skill effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
         </section>
         <p class="desk-sheet settings-about">${icon('info')}<span>Sound effects from <a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">Oculus Audio Pack 01</a> by Oculus VR, LLC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</span></p>
+        <p class="settings-version">Version ${import.meta.env.VITE_BUILD_VERSION ?? 'dev'}</p>
       </div>
     </section>`, back);
   panel.querySelector('h2')?.focus();

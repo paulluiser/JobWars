@@ -242,6 +242,7 @@ body.portrait .mf-tag b { font-size: clamp(18px, 5cqw, 28px); }
 .settings .seg-control { min-width: 200px; }
 .settings-about { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px clamp(12px, 1.6cqw, 22px); color: var(--desk-text); font: 700 12.5px/1.4 var(--ui); }
 .settings-about a { color: inherit; }
+.settings-version { margin: 0; text-align: center; color: rgba(242,239,230,.6); font: 700 11.5px/1.4 var(--ui); font-variant-numeric: tabular-nums; }
 @container (max-width: 600px) {
   .settings .setting-row { grid-template-columns: 28px minmax(0, 1fr); }
   .settings .setting-row > .ui-icon { grid-row: span 2; align-self: start; }
