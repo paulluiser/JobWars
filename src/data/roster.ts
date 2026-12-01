@@ -39,7 +39,6 @@ const CHEF: FighterDef = {
   },
   special: {
     name: "Chef's Special",
-    cooldown: 10.5,
     quote: 'Order up!',
     simple: 'Serves a full-course meal: big heal, clears bad effects, all three buffs.',
     detailed: 'Heals 15% max HP, cleanses debuffs, and gains Spicy, Hearty and Light for 6 s.',
@@ -74,7 +73,6 @@ const FIREFIGHTER: FighterDef = {
   },
   special: {
     name: 'Backdraft',
-    cooldown: 13.5,
     quote: 'Stand back!',
     simple: 'Smashes a door open and a fireball blasts the enemy.',
     detailed: 'After a 0.4 s ground warning, deals 260% skill power within 95 units, knocks back and burns for 4 s. Wet rivals take 335% and lose Wet.',
@@ -109,7 +107,6 @@ const ELECTRICIAN: FighterDef = {
   },
   special: {
     name: 'Blackout',
-    cooldown: 15,
     quote: 'Lights out.',
     simple: 'The lights go out and lightning strikes the enemy five times.',
     detailed: 'Blinds the initial target for 4 s. Five bolts strike 0.6 s apart within 330 units for 61% skill power each, then 110% on the final bolt. Each staggers or stuns a Wet rival.',
@@ -144,7 +141,6 @@ const NURSE: FighterDef = {
   },
   special: {
     name: 'Code Blue',
-    cooldown: 11,
     quote: 'Not on my watch.',
     simple: "Can't be knocked out for 5 seconds, then heals big.",
     detailed: 'Life Support for 5 s: HP can’t drop below 1. When it ends, heals 17% max HP.',
@@ -179,7 +175,6 @@ const COURIER: FighterDef = {
   },
   special: {
     name: 'Rush Hour',
-    cooldown: 15.5,
     quote: 'Sign here!',
     simple: 'A delivery truck runs the enemy over three times, then a parcel explodes.',
     detailed: 'Three truck passes deal 95% skill power each with sideways knockback. The parcel bomb finishes with 125% skill power and a 0.85 s stun.',
@@ -214,7 +209,6 @@ const FISHER: FighterDef = {
   },
   special: {
     name: 'The Big One',
-    cooldown: 12.25,
     quote: "It's a monster!",
     simple: 'A giant fish leaps out under the enemy and soaks them.',
     detailed: 'A 0.6 s shadow marks a 115-unit splash zone. Rivals caught inside take 320% skill power, a 0.85 s stun and Wet for 4 s.',

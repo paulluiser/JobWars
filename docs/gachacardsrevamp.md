@@ -52,17 +52,17 @@ The schedule is **front-loaded**: most of a build is chosen by 0:50, and the sec
 |---|---|---|---|---|
 | 0 | Pre-fight | **Opening: tool** | Yes (pre-fight) | 3 different **Tools**, level 1. Every side starts with one active. |
 | 1 | Pre-fight | **Opening: perk** | Yes (pre-fight) | 3 different **Perks**, level 1. In half of drafts (seeded) one of them is the **paired perk of the tool just picked**. Guaranteeing it made evolution automatic for planned drafters in simulation (§2.8). |
-| 2 | 0:12 | Live | No | Mixed (see 2.3) |
-| 3 | 0:24 | Live | No | Mixed |
-| 4 | 0:36 | Live | No | Mixed |
+| 2 | 0:12 | Normal | Yes | Mixed (see 2.3) |
+| 3 | 0:24 | Normal | Yes | Mixed |
+| 4 | 0:36 | Normal | Yes | Mixed |
 | 5 | 0:50 | **Golden** | Yes | Evolution if eligible, otherwise the missing piece (2.4) |
-| 6 | 1:10 | Live | No | Mixed |
+| 6 | 1:10 | Normal | Yes | Mixed |
 | 7 | 1:30 | **Golden** | Yes | Evolution if eligible, otherwise level-ups and a Bonus card |
-| 8 | 1:55 | Live | No | Mixed (overtime is already running from 1:40) |
+| 8 | 1:55 | Normal | Yes | Mixed (overtime is already running from 1:40) |
 
 - The schedule replaces `surgeEvery` for new Gacha matches: `GACHA.schedule = [0, 0, 12, 24, 36, 50, 70, 90, 115]` (combat seconds) and `GACHA.goldenPicks = [5, 7]`. Story levels can supply their own schedule ("power surge" levels keep a pick every 10 s). Legacy replays keep `surgeEvery = 15`.
 - If a match ends early, the remaining picks don't happen.
-- **The fight only stops 2 times** (the two golden drafts), instead of about 9 times today. Live drafts happen while the fight keeps going (2.7).
+- **Every draft pauses the fight** and plays the intro → deal → choice → outro sequence in 2.7.
 - Golden drafts get a gold banner, a different chime and a 3-second "Golden draft!" HUD warning before they start. The HUD also shows a countdown to the next golden draft.
 
 ### 2.2 Loadout rules
@@ -132,18 +132,23 @@ The CPU picks deterministically from `Rng(mix(seed, team, pick, 77))`, with a pr
 
 Easy Story CPUs skip steps 2–3 (`cpuDraftSkill: 'random' | 'smart'`). The CPU never rerolls.
 
-### 2.7 Live drafts (no pause)
+### 2.7 Every draft pauses, with a proper sequence
 
-Today every draft freezes the fight. Nine drafts at up to 12 s each add roughly a minute of stoppage to a 150 s match. Live drafts keep the fight running:
+Decided 2026-12-01: **all drafts pause the fight** (live drafts are off: `REVAMP.liveDrafts = false`; the
+live-draft code remains behind that switch). To stop cards appearing out of nowhere, each draft plays as a sequence
+(`DraftOverlay` in `src/ui/cards.ts`):
 
-- **Announce:** at the draft time T, three compact cards slide in (landscape: bottom-centre over the arena edge; phone: above the fight controls, under `--arena-bottom`). The fight continues at full speed.
-- **Choose window:** 6 seconds, with a ring timer. Tapping a card selects it. 1 reroll.
-- **Apply tick:** the pick takes effect at a **fixed tick, T + 6 s**, for every side, whenever it was chosen. This keeps the sim deterministic: replays and PvP apply the card on the same tick, and the pick log stays `{ team, pick, id }`.
-- **Default:** a side that hasn't chosen by the deadline gets the CPU smart pick for that offer (seeded, `cpuPick`), and the card shows "Auto-picked".
-- **PvP:** the client sends its pick as soon as it's chosen. The room (Worker) closes the window 0.5 s of wall-clock time before the apply tick, writes the pick or the default, and broadcasts. Clients that haven't received a side's pick by the apply tick hold the sim for at most 1.5 s (the same as a network hiccup), then the room's default is used.
-- **Manual formats:** the cards sit away from the manual control buttons, and number keys 1–3 pick on desktop.
-- **Royale:** each living player gets a live draft at the same T.
-- **Opening and golden drafts still pause** (pre-fight, 0:50 and 1:30), because they are the big decisions and deserve full attention.
+1. **Countdown:** the HUD chip pulses from 5 s and reads "Card draft in 3… 2… 1" for the last three seconds.
+2. **Wind-down:** in local matches the last 0.5 s before the draft slows the fight to a stop instead of freezing it dead.
+3. **Intro:** the arena dims and a banner names the draft ("Card draft · Pick 3 of 9" / gold "Golden draft").
+4. **Deal:** three cards slide up face down and flip over one after another. Rerolls re-deal. Keys 1–3 pick.
+5. **Choice and wait:** the chosen card lifts and glows, the others drop away, and a "Waiting for the other
+   side…" note stays up until every side has picked (online, Royale, or a slow opponent).
+6. **Outro:** the chosen card flies toward the HUD, the arena brightens, and combat eases back in with 0.55 s of
+   slow-motion and a "FIGHT!" callout.
+
+The two opening picks run back to back under one banner. Online, the room resolves the draft and the client plays
+the outro when the room leaves the draft phase. Reduced motion shortens every step.
 
 ### 2.8 Timing validation (simulation)
 

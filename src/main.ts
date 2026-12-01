@@ -2,6 +2,7 @@ import { Game } from './game';
 import { portraitHeightFor, type Layout } from './render/scene';
 import { onArtProgress } from './render/art';
 import { renderSettings, type SettingsView } from './ui/menu';
+import { icon, type IconName } from './ui/icons';
 import './ui/system.css'; // last: the shared screen frame overrides the feature sheets
 
 const game = new Game();
@@ -39,11 +40,15 @@ function applyLayout() {
 }
 window.addEventListener('resize', applyLayout);
 
-function setBtn(act: string, label: string, on?: boolean) {
+function fightUtility(el: HTMLElement, glyph: IconName, label: string) {
+  el.innerHTML = `<span class="fight-utility">${icon(glyph)}<span>${label}</span></span>`;
+}
+
+function setBtn(act: string, label: string) {
   const b = document.querySelector<HTMLButtonElement>(`#controls [data-act="${act}"]`);
   if (!b) return;
-  b.textContent = label;
-  if (on !== undefined) b.classList.toggle('on', on);
+  if (act === 'pause') fightUtility(b, game.paused ? 'play' : 'pause', label);
+  else b.textContent = label;
 }
 
 const CUTSCENES = ['full', 'short', 'off'] as const;
@@ -254,6 +259,11 @@ applyLayout();
 game
   .init(stage, resolveLayout(), portraitH())
   .then(() => {
+    setBtn('pause', 'Pause');
+    const cards = stage.querySelector<HTMLElement>('#controls .cards-btn');
+    const more = stage.querySelector<HTMLElement>('#controls .fight-more summary');
+    if (cards) fightUtility(cards, 'cards', 'Cards');
+    if (more) fightUtility(more, 'more', 'More');
     applyLayout();
     setProgress(1);
     setTimeout(() => boot?.classList.add('done'), 100);

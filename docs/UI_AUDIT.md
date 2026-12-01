@@ -91,7 +91,7 @@ a thin band in the middle of a tall screen.
 | 8. Bracket | Done. Shared header with Quit, next-match summary, grouped skips, horizontal scroll. | `bracket.ts`, `system.css` §11 |
 | 9. Fight HUD | Done. Portrait arena anchored under the HUD with controls below it; landscape arena clears the clock; Tag Team portrait cards no longer overlap; Rematch moved into More; control bar hidden behind the report. | `scene.ts`, `index.html`, `system.css` §12 |
 | 10. Draft | Done. No heading ring; minimum text sizes in landscape. | `system.css` §13 |
-| 11. Icons | SVG set shipped in `src/ui/icons.ts`. Painted sheet prompt added (`art/PROMPTS_UI.md` §4); ingest mapping is still to do. | |
+| 11. Icons | 16 painted utility icons shipped with manifest mapping and SVG fallbacks. | `icons.ts`, `system.css`, `tools/art/process.ts` |
 
 Not changed: the stage itself still letterboxes the combat canvas (by design, to keep the arena aspect), and
 the FIRST BLOOD / PARRY callouts can still overlap in busy moments.

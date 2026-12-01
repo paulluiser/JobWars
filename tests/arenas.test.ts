@@ -24,7 +24,7 @@ describe('arena selection and calibration', () => {
     expect(resolveArena('auto', [], 7)).toBe(DEFAULT_ARENA);
   });
 
-  it('ships all seven paintings with the same floor calibration as the source rigs', () => {
+  it('ships all selectable arena paintings with the same floor calibration as the source rigs', () => {
     const rigs = JSON.parse(readFileSync('art/rig.json', 'utf8'));
     const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
     expect(Object.keys(manifest.arenas).sort()).toEqual(Object.keys(ARENA_NAMES).sort());

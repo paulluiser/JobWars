@@ -122,22 +122,30 @@ it('drafts before and during a manual Gacha duel and resumes with synchronized m
   expect(room.phase).toBe('draft');
   expect(room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at - 1)).toBe(false);
   room.elapse(room.alarmAt);
-  expect(room.phase).toBe('fight');
-  expect(room.log).toHaveLength(2);
-  expect(room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at)).toBe(true);
-  room.elapse(room.alarmAt);
   expect(room.phase).toBe('draft');
   expect(room.pick).toBe(1);
+  expect(room.log).toHaveLength(2);
   room.elapse(room.alarmAt);
+  expect(room.phase).toBe('fight');
+  expect(room.log).toHaveLength(4);
+  expect(room.act(0, { t: 'input', match: 1, x: 1, y: 0, buttons: 0 }, room.at)).toBe(true);
   const a = roomSimulation(room);
   const b = roomSimulation(room);
   stepRoom(a, room.log, room.tick, undefined, room.inputs);
-  expect(room.act(1, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at)).toBe(true);
-  stepRoom(a, room.log, room.tick + 60, undefined, room.inputs);
-  stepRoom(b, room.log, room.tick + 60, undefined, room.inputs);
+  // past the start-of-combat lockout, so the charge can begin
+  expect(room.act(1, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at + 4_000)).toBe(true);
+  const pressed = room.inputs.at(-1)!.tick;
+  stepRoom(a, room.log, pressed + 60, undefined, room.inputs);
+  stepRoom(b, room.log, pressed + 60, undefined, room.inputs);
   expect(a.fighters[1].cards).toHaveLength(2);
   expect(a.fighters[1].stats.charges).toBe(1);
   expect(roomCheckpoint(a)).toBe(roomCheckpoint(b));
+  room.elapse(room.alarmAt);
+  // the next draft pauses the fight: no live window, and steering waits for the pick
+  expect(room.phase).toBe('draft');
+  expect(room.pick).toBe(2);
+  expect(room.live).toBeNull();
+  expect(room.act(0, { t: 'input', match: 1, x: 0, y: 1, buttons: 0 }, room.at - 1)).toBe(false);
 });
 
 it('raises online Manual Duel steering speed by eight percent', () => {
@@ -206,14 +214,15 @@ it('keeps sparse seat numbers and synchronized input across Manual Royale Gacha 
   expect(room.phase).toBe('draft');
   expect(room.view(4).eligible).toEqual([0, 2, 4]);
   room.elapse(room.alarmAt);
-  expect(room.act(4, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at + 800)).toBe(true);
-  room.elapse(room.alarmAt);
   expect(room.phase).toBe('draft');
   expect(room.view(4).eligible).toEqual([0, 2, 4]);
   room.elapse(room.alarmAt);
+  expect(room.phase).toBe('fight');
+  expect(room.act(4, { t: 'input', match: 1, x: -1, y: 0, buttons: CHARGE }, room.at + 4_000)).toBe(true);
+  const pressed = room.inputs.at(-1)!.tick;
   const left = roomSimulation(room.view(0));
   const right = roomSimulation(room.view(4));
-  for (const sim of [left, right]) stepRoom(sim, room.log, room.tick + 60, undefined, room.inputs);
+  for (const sim of [left, right]) stepRoom(sim, room.log, pressed + 60, undefined, room.inputs);
   expect(left.fighters.map((fighter) => fighter.team)).toEqual([0, 2, 4]);
   expect(left.fighters.find((fighter) => fighter.team === 4)?.stats.charges).toBe(1);
   expect(left.fighters.every((fighter) => fighter.cards.length === 2)).toBe(true);

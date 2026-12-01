@@ -5,10 +5,9 @@ import { COMMON_ROSTER, ROSTER } from '../data/roster';
 import { PVP_MODES, type PvpMode } from '../net/pvp';
 import { RANKS, rankOf, type Profile } from '../modes/mmr';
 import { CHAPTERS, LEVELS, isOpen, totalStars, type Level, type Progress } from '../modes/story';
-import { CARD_BY_ID, GACHA } from '../data/cards';
 import type { FighterDef } from '../sim/types';
 import { face } from './face';
-import { cardIcon } from './cards';
+import { cardIcon, cardOf } from './cards';
 import { posterUrl, uiArtUrl } from '../render/art';
 import { icon, type IconName } from './icons';
 import { tierBadge, tierOf } from './tiers';
@@ -260,7 +259,7 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
   const matchDetails = [
     mode.manual ? 'Manual controls' : 'Auto combat',
     mode.manual || mode.royale ? 'Unranked' : 'Ranked',
-    ...(mode.gacha ? [`Draft every ${GACHA.surgeEvery}s`] : []),
+    ...(mode.gacha ? ['Tools, perks and evolutions'] : []),
   ].join(' · ');
   show(panel, `
     <section class="pvp desk-screen" data-view="${showingHistory ? 'history' : 'play'}">
@@ -518,14 +517,14 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
   const crew = COMMON_ROSTER.filter((d) => p.unlocked.includes(d.id));
   const detailed = preview.detailed;
   const slots = Array.from({ length: need }, (_, i) => (picks[i] ? fighterSlot(picks[i]) : `<span class="pslot empty">Open slot</span>`)).join('');
-  const gifts = [...(l.opts?.myCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
-  const theirs = [...(l.opts?.enemyCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
+  const gifts = [...(l.opts?.myCards ?? [])].map((id) => cardOf(id)).filter(Boolean);
+  const theirs = [...(l.opts?.enemyCards ?? [])].map((id) => cardOf(id)).filter(Boolean);
   const best = p.stars[l.id] ?? 0;
   const briefing = `<details class="level-rules"><summary>Match briefing</summary><div class="level-brief">
           <p class="brief-twist">${esc(l.twist)}</p>
           <div class="lv-rules">
             <span>${l.rule === 'survive' ? 'Survive until the bell' : l.rule === 'timeAttack' ? `Win by K.O. within ${l.opts?.timeLimit ?? 0}s` : 'Win by K.O. or lead on HP at the bell'}</span>
-            ${l.classic ? '' : `<span>Draft a card every ${l.opts?.surgeEvery ?? GACHA.surgeEvery} s</span>`}
+            ${l.classic ? '' : `<span>${l.opts?.draftRules ? `A card pick every ${l.opts.draftRules.schedule[3] - l.opts.draftRules.schedule[2]} s` : 'Golden drafts at 0:50 and 1:30'}</span>`}
             <span>Win for 1 star. Earn one extra for 40%+ HP and one for ${l.rule === 'survive' ? '60%+ HP' : `winning within ${l.par}s`}.</span>
           </div>
           ${gifts.length || theirs.length ? `<div class="lv-cards">${gifts.length ? `<div><span>You start with</span>${gifts.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}${theirs.length ? `<div><span>They start with</span>${theirs.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}</div>` : ''}

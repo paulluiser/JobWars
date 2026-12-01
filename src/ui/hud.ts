@@ -1,8 +1,8 @@
+import { srVariant } from '../render/srArt';
 import type { Sim } from '../sim/sim';
 import type { BattleSide, Fighter } from '../sim/types';
 import { face } from './face';
-import { CARD_BY_ID } from '../data/cards';
-import { cardIcon } from './cards';
+import { cardIcon, cardOf, stars } from './cards';
 import { skillIcon, type SkillKind } from './skillArt';
 import { OVERTIME_HP_DRAIN, RAGE } from '../sim/constants';
 import { statusBadges } from './combatStatus';
@@ -30,7 +30,7 @@ class SkillMeter {
     const { f, kind } = this;
     const active = kind === 'active';
     const special = kind === 'special';
-    const recharge = active ? f.activeCd : special ? f.specialCd : 0;
+    const recharge = active ? f.activeCd : 0; // specials have no cooldown: they show the rage bar
     const silenced = kind !== 'passive' && f.statuses.some(status => status.kind === 'silence');
     const ready = !silenced && f.state !== 'ko' && (active && recharge <= 0 || special && f.special === 'ready');
     const value = f.state === 'ko' || ready ? '' : recharge > 0 ? cooldown(recharge) : silenced ? '—' : special ? `${Math.floor(f.rage)}%` : '';
@@ -96,9 +96,10 @@ class Banner {
   private num: HTMLElement;
   private guard: HTMLElement;
   private chips: HTMLElement;
+  private kitReadout: HTMLElement;
   private lastChips = '';
   private cardsEl: HTMLElement;
-  private lastCards = -1;
+  private lastCards: number | string = -1;
   private meters: SkillMeter[];
 
   constructor(readonly el: HTMLElement, readonly f: Fighter, teamColor: string, playerLabel?: string) {
@@ -115,6 +116,7 @@ class Banner {
         <div class="gbar" role="img" aria-label="Guard"><div></div></div>
         <div class="skills-row">${(['passive', 'active', 'special'] as const).map(kind =>
           `<span class="skill-slot ${kind}">${skillMeter(f, kind)}<span class="skill-name">${d[kind].name}</span></span>`).join('')}</div>
+        <div class="sr-readout" hidden></div>
         <div class="chips" hidden></div>
         <div class="hcards"></div>
       </div>`;
@@ -130,14 +132,51 @@ class Banner {
     this.num = el.querySelector('.hpnum')!;
     this.guard = el.querySelector('.gbar > div')!;
     this.chips = el.querySelector('.chips')!;
+    this.kitReadout = el.querySelector('.sr-readout')!;
     this.cardsEl = el.querySelector('.hcards')!;
     this.ghost = f.hp;
     this.lastHp = f.hp;
     el.classList.remove('low', 'down');
   }
 
-  update(dt: number) {
+  update(dt: number, sim: Sim) {
     const f = this.f;
+    let label = '';
+    if (f.state !== 'ko') {
+      const variant = srVariant(f);
+      if (variant) {
+        const name = variant[0].toUpperCase() + variant.slice(1);
+        const until = f.kit.srMounted ? f.kit.srMountUntil : f.kit.srForm ? f.kit.srFormUntil : f.kit.srBladeUntil;
+        label = `${name} · ${Math.max(0, Math.ceil(until - sim.t))}s`;
+      } else if (f.def.id === 'blacksmith') {
+        label = `Next: ${['Cleaver', 'Rapier', 'Greatblade'][(f.kit.srLastBlade ?? 0) % 3]}`;
+      } else if (f.def.id === 'observatory-keeper') {
+        label = `${f.kit.vesperStars ?? 0}/3 stars`;
+      } else if (f.def.id === 'drone-operator' || f.def.id === 'puppeteer') {
+        const drones = f.def.id === 'drone-operator';
+        const kind = drones ? 'pursuit-drone' : 'puppet';
+        const active = sim.hazards.filter(h => h.kind === kind && h.owner === f.idx && !h.dead).length;
+        label = `${active}/2 ${drones ? 'drones' : 'puppets'}`;
+      } else {
+        const state = f.kit;
+        switch (f.def.id) {
+          case 'paleontologist': label = `${['Jaw', 'Tail', 'Claw'][state.srFossilShape]} · ${state.srFieldNotes}/3`; break;
+          case 'meteorologist': label = `Next: ${['Wind', 'Rain', 'Lightning'][state.srForecast - 1]}`; break;
+          case 'royal-guard': label = 'On foot'; break;
+          case 'astronaut': label = state.srOrbit ? 'Moon · +25% damage' : 'Thrusters'; break;
+          case 'boxer': label = state.srStandingEightUsed ? 'Beat the Count used' : 'Beat the Count ready'; break;
+          case 'animal-trainer': label = state.srBulldogLost ? 'Solo · powered up' : 'Bulldog · enraged'; break;
+          case 'priest': label = `${state.priestResolve}/3 Resolve`; break;
+          case 'pharmacist': label = `${state.pharmacistAntidote}/3 Antidote`; break;
+          case 'author': label = state.authorPages >= 6 ? 'Manuscript ready' : `${state.authorPages}/6 pages`; break;
+        }
+      }
+      if ((f.kit.srXrayUntil ?? 0) > sim.t) label = 'Exposed · +12% damage';
+    }
+    if (this.kitReadout.textContent !== label) {
+      this.kitReadout.textContent = label;
+      this.kitReadout.hidden = !label;
+    }
     if (f.hp < this.lastHp) {
       if (this.lastHp - f.hp > f.maxHp * 0.06) {
         this.bar.classList.remove('shake');
@@ -164,9 +203,19 @@ class Banner {
     for (const meter of this.meters) meter.update();
 
     // gacha cards held (newest last); the Cards panel (B) has the details
-    if (f.cards.length !== this.lastCards) {
-      this.lastCards = f.cards.length;
-      this.cardsEl.innerHTML = f.cards.map((id) => CARD_BY_ID.get(id)).filter(Boolean).map((c) => `<span title="${c!.name}: ${c!.simple}">${cardIcon(c!)}</span>`).join('');
+    const cardKey = f.loadout ? JSON.stringify(f.loadout) : f.cards.length;
+    if (cardKey !== this.lastCards) {
+      this.lastCards = cardKey;
+      // new Gacha: one icon per slot with its level; legacy: one icon per card
+      this.cardsEl.innerHTML = f.loadout
+        ? Object.entries(f.loadout).flatMap(([id, level]) => {
+          const c = cardOf(id);
+          if (!c) return [];
+          const family = (c as { family?: string }).family;
+          const look = family === 'evolution' ? 4 : level;
+          return [`<span class="hcard" title="${c.name}${family === 'tool' || family === 'perk' ? ` · level ${level}` : ''}: ${c.simple}">${cardIcon(c, 'cicon', look)}${family === 'tool' || family === 'perk' ? stars(level) : ''}</span>`];
+        }).join('')
+        : f.cards.map(cardOf).filter(Boolean).map((c) => `<span title="${c!.name}: ${c!.simple}">${cardIcon(c!)}</span>`).join('');
     }
 
     const { html } = statusBadges(f, 4);
@@ -251,13 +300,15 @@ export class Hud {
     this.nextDraft.classList.toggle('approaching', soon);
     const rerollSoon = draftIn !== null && draftIn <= 3;
     this.nextDraft.classList.toggle('reroll-soon', rerollSoon);
-    const alert = rerollSoon ? 'Rerolls refresh in three seconds' : soon ? 'Card draft approaching' : '';
+    const alert = rerollSoon ? 'Card draft in three seconds' : soon ? 'Card draft approaching' : '';
     if (this.draftAlert.textContent !== alert) this.draftAlert.textContent = alert;
-    const label = rerollSoon ? `Rerolls refresh in ${Math.max(1, Math.ceil(draftIn))}s` : draftLabel;
+    // the last three seconds count down to the pause: the draft never arrives unannounced
+    const label = rerollSoon ? `Card draft in ${Math.max(1, Math.ceil(draftIn))}…` : draftLabel;
+    this.nextDraft.classList.toggle('imminent', rerollSoon);
     if (this.nextDraft.textContent !== label) this.nextDraft.textContent = label;
     for (const entry of this.eliminations) entry.remaining -= dt;
     while (this.eliminations[0]?.remaining <= 0) this.eliminations.shift()!.item.remove();
-    for (const b of this.banners) b.update(dt);
+    for (const b of this.banners) b.update(dt, sim);
     const left = Math.max(0, Math.ceil(sim.timeLimit - sim.t));
     this.timer.textContent = String(left);
     this.timer.classList.toggle('urgent', left <= 10);

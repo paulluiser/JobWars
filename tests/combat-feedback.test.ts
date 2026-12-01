@@ -19,11 +19,18 @@ function battle() {
   const intro = { stop: vi.fn() };
   const telegraph = vi.fn();
   const reticle = vi.fn();
+  const areaWarning = vi.fn();
   const point = () => ({ x: 100, y: 100 });
   const game = Object.assign(Object.create(Game.prototype), {
     sim, sfx, hud, cutscene, intro,
     juice: new Juice(),
-    scene: { app: { screen: { width: 1920, height: 1080 } }, render: vi.fn(), fx: { skillMotif: vi.fn(), castBurst: vi.fn(), ring: vi.fn(), telegraph, reticle }, views: [{ point }, { point }] },
+    scene: {
+      app: { screen: { width: 1920, height: 1080 } }, render: vi.fn(),
+      syncBattlefield: () => sim.battlefield(sim.fighters[0]),
+      fx: { skillMotif: vi.fn(), castBurst: vi.fn(), ring: vi.fn(), telegraph, reticle, areaWarning },
+      views: [{ point, root: { visible: false } }, { point, root: { visible: false } }],
+    },
+    lastHitBy: {},
     reportMatch: vi.fn(),
     speed: 1, acc: 0, started: true, introT: 0, cutT: 0, endT: -1, lastTick: -1, heartT: 0,
     specialCasts: {}, cutMode: 'short', spec: {},
@@ -37,7 +44,7 @@ function battle() {
     roomRun?: object;
     drafting?: boolean;
   };
-  return { game, sim, sfx, hud, cutscene, telegraph, reticle, intro };
+  return { game, sim, sfx, hud, cutscene, telegraph, reticle, intro, areaWarning };
 }
 
 it('keeps combat countdown, heartbeat and charge quiet during a draft and resumes them with the clock', () => {
@@ -119,6 +126,16 @@ it('highlights the dedicated PvP skill icon with extra effects disabled', () => 
   expect(hud.skillFired).toHaveBeenCalledExactlyOnceWith(0, 'active');
   expect(telegraph).not.toHaveBeenCalled();
   expect(reticle).not.toHaveBeenCalled();
+});
+
+it('draws warnings only on the battlefield being viewed', () => {
+  const { game, sim, areaWarning } = battle();
+  sim.fighters[0].kit.srOrbit = 2;
+  game.handle([
+    { type: 'areaWarning', a: 1, x: 250, y: 250, radius: 40, duration: .4 },
+    { type: 'areaWarning', a: 0, x: 450, y: 450, radius: 55, duration: .7 },
+  ]);
+  expect(areaWarning).toHaveBeenCalledExactlyOnceWith(450, 450, 55, .7, expect.any(Number));
 });
 
 it('suppresses a result jingle after leaving the fight', () => {

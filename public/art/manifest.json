@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796059021923,
+  "stamp": 1796110785750,
   "characters": {
     "accountant": {
       "rig": {
@@ -1846,31 +1846,31 @@
             2,
             2,
             256,
-            120
+            114
           ],
           "charge": [
             262,
             2,
             256,
-            175
+            177
           ],
           "impact": [
             522,
             2,
             256,
-            240
+            249
           ],
           "active": [
             2,
             262,
             256,
-            204
+            202
           ],
           "special": [
             262,
             262,
             256,
-            225
+            224
           ]
         }
       },
@@ -3624,9 +3624,9 @@
       "bust": "blacksmith/bust.webp",
       "icon": "blacksmith/icon.webp",
       "combat": {
-        "passive-icon": "blacksmith/passive-icon.webp",
-        "active-icon": "blacksmith/active-icon.webp",
-        "special-icon": "blacksmith/special-icon.webp",
+        "passive-icon": "blacksmith/sr-passive-icon.webp",
+        "active-icon": "blacksmith/sr-active-icon.webp",
+        "special-icon": "blacksmith/sr-special-icon.webp",
         "attack": "blacksmith/attack.webp",
         "charge": "blacksmith/charge.webp",
         "impact": "blacksmith/impact.webp",
@@ -3683,7 +3683,36 @@
           }
         }
       },
-      "knockout": "blacksmith/ko.webp"
+      "knockout": "blacksmith/ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "blacksmith/sr-motion-base.webp",
+          "cell": 256
+        },
+        "cleaver": {
+          "src": "blacksmith/sr-motion-cleaver.webp",
+          "cell": 256
+        },
+        "rapier": {
+          "src": "blacksmith/sr-motion-rapier.webp",
+          "cell": 256
+        },
+        "greatblade": {
+          "src": "blacksmith/sr-motion-greatblade.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-anvil": "blacksmith/sr-anvil.webp",
+        "sr-cleaver-icon": "blacksmith/sr-cleaver-icon.webp",
+        "sr-rapier-icon": "blacksmith/sr-rapier-icon.webp",
+        "sr-greatblade-icon": "blacksmith/sr-greatblade-icon.webp",
+        "sr-forge-sparks": "blacksmith/sr-forge-sparks.webp",
+        "sr-quench": "blacksmith/sr-quench.webp",
+        "sr-cleaver": "blacksmith/sr-cleaver.webp",
+        "sr-rapier": "blacksmith/sr-rapier.webp",
+        "sr-greatblade": "blacksmith/sr-greatblade.webp"
+      }
     },
     "stage-magician": {
       "rig": {
@@ -3716,9 +3745,9 @@
       "bust": "stage-magician/bust.webp",
       "icon": "stage-magician/icon.webp",
       "combat": {
-        "passive-icon": "stage-magician/passive-icon.webp",
-        "active-icon": "stage-magician/active-icon.webp",
-        "special-icon": "stage-magician/special-icon.webp",
+        "passive-icon": "stage-magician/sr-passive-icon.webp",
+        "active-icon": "stage-magician/sr-active-icon.webp",
+        "special-icon": "stage-magician/sr-special-icon.webp",
         "attack": "stage-magician/attack.webp",
         "charge": "stage-magician/charge.webp",
         "impact": "stage-magician/impact.webp",
@@ -3787,7 +3816,32 @@
           }
         }
       },
-      "knockout": "stage-magician/ko.webp"
+      "knockout": "stage-magician/ko.webp",
+      "srMotion": {
+        "mirror": {
+          "src": "stage-magician/sr-motion-mirror.webp",
+          "cell": 256
+        },
+        "ember": {
+          "src": "stage-magician/sr-motion-ember.webp",
+          "cell": 256
+        },
+        "silk": {
+          "src": "stage-magician/sr-motion-silk.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-transform": "stage-magician/sr-transform.webp",
+        "sr-mirror": "stage-magician/sr-mirror.webp",
+        "sr-ember": "stage-magician/sr-ember.webp",
+        "sr-silk": "stage-magician/sr-silk.webp",
+        "sr-mirror-bolt": "stage-magician/sr-mirror-bolt.webp",
+        "sr-ember-bolt": "stage-magician/sr-ember-bolt.webp",
+        "sr-silk-bolt": "stage-magician/sr-silk-bolt.webp",
+        "sr-mirror-badge": "stage-magician/sr-mirror-badge.webp",
+        "sr-ember-badge": "stage-magician/sr-ember-badge.webp"
+      }
     },
     "train-conductor": {
       "rig": {
@@ -4151,9 +4205,9 @@
       "icon": "drone-operator/icon.webp",
       "bust": "drone-operator/bust.webp",
       "combat": {
-        "passive-icon": "drone-operator/passive-icon.webp",
-        "active-icon": "drone-operator/active-icon.webp",
-        "special-icon": "drone-operator/special-icon.webp",
+        "passive-icon": "drone-operator/sr-passive-icon.webp",
+        "active-icon": "drone-operator/sr-active-icon.webp",
+        "special-icon": "drone-operator/sr-special-icon.webp",
         "attack": "drone-operator/attack.webp",
         "charge": "drone-operator/charge.webp",
         "impact": "drone-operator/impact.webp",
@@ -4205,7 +4259,24 @@
           }
         }
       },
-      "knockout": "drone-operator/ko.webp"
+      "knockout": "drone-operator/ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "drone-operator/sr-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-drone-lock": "drone-operator/sr-drone-lock.webp",
+        "sr-drone-teal": "drone-operator/sr-drone-teal.webp",
+        "sr-drone-amber": "drone-operator/sr-drone-amber.webp",
+        "sr-drone-bolt": "drone-operator/sr-drone-bolt.webp",
+        "sr-drone-bolt-amber": "drone-operator/sr-drone-bolt-amber.webp",
+        "sr-drone-hit": "drone-operator/sr-drone-hit.webp",
+        "sr-drone-hit-amber": "drone-operator/sr-drone-hit-amber.webp",
+        "sr-drone-launch": "drone-operator/sr-drone-launch.webp",
+        "sr-drone-trails": "drone-operator/sr-drone-trails.webp"
+      }
     },
     "florist": {
       "rig": {
@@ -4898,9 +4969,9 @@
       "icon": "observatory-keeper/icon.webp",
       "bust": "observatory-keeper/bust.webp",
       "combat": {
-        "passive-icon": "observatory-keeper/passive-icon.webp",
-        "active-icon": "observatory-keeper/active-icon.webp",
-        "special-icon": "observatory-keeper/special-icon.webp",
+        "passive-icon": "observatory-keeper/sr-passive-icon.webp",
+        "active-icon": "observatory-keeper/sr-active-icon.webp",
+        "special-icon": "observatory-keeper/sr-special-icon.webp",
         "attack": "observatory-keeper/attack.webp",
         "charge": "observatory-keeper/charge.webp",
         "impact": "observatory-keeper/impact.webp",
@@ -4997,7 +5068,24 @@
           }
         }
       },
-      "knockout": "observatory-keeper/ko.webp"
+      "knockout": "observatory-keeper/ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "observatory-keeper/sr-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-star-warning": "observatory-keeper/sr-star-warning.webp",
+        "falling-star": "observatory-keeper/falling-star.webp",
+        "sr-star-bolt": "observatory-keeper/sr-star-bolt.webp",
+        "stellar-core": "observatory-keeper/stellar-core.webp",
+        "event-horizon": "observatory-keeper/event-horizon.webp",
+        "gravity-well": "observatory-keeper/gravity-well.webp",
+        "gravity-implosion": "observatory-keeper/gravity-implosion.webp",
+        "sr-star-orbit": "observatory-keeper/sr-star-orbit.webp",
+        "sr-star-fragments": "observatory-keeper/sr-star-fragments.webp"
+      }
     },
     "pastry-sculptor": {
       "rig": {
@@ -5207,9 +5295,9 @@
       "icon": "puppeteer/icon.webp",
       "bust": "puppeteer/bust.webp",
       "combat": {
-        "passive-icon": "puppeteer/passive-icon.webp",
-        "active-icon": "puppeteer/active-icon.webp",
-        "special-icon": "puppeteer/special-icon.webp",
+        "passive-icon": "puppeteer/sr-passive-icon.webp",
+        "active-icon": "puppeteer/sr-active-icon.webp",
+        "special-icon": "puppeteer/sr-special-icon.webp",
         "attack": "puppeteer/attack.webp",
         "charge": "puppeteer/charge.webp",
         "impact": "puppeteer/impact.webp",
@@ -5261,7 +5349,24 @@
           }
         }
       },
-      "knockout": "puppeteer/ko.webp"
+      "knockout": "puppeteer/ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "puppeteer/sr-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-puppet-mark": "puppeteer/sr-puppet-mark.webp",
+        "sr-puppet-red": "puppeteer/sr-puppet-red.webp",
+        "sr-puppet-red-lunge": "puppeteer/sr-puppet-red-lunge.webp",
+        "sr-puppet-red-collapse": "puppeteer/sr-puppet-red-collapse.webp",
+        "sr-puppet-blue": "puppeteer/sr-puppet-blue.webp",
+        "sr-puppet-blue-lunge": "puppeteer/sr-puppet-blue-lunge.webp",
+        "sr-puppet-blue-collapse": "puppeteer/sr-puppet-blue-collapse.webp",
+        "sr-puppet-whip": "puppeteer/sr-puppet-whip.webp",
+        "sr-puppet-snap": "puppeteer/sr-puppet-snap.webp"
+      }
     },
     "sound-engineer": {
       "rig": {
@@ -5335,6 +5440,393 @@
         }
       },
       "knockout": "sound-engineer/ko.webp"
+    },
+    "animal-trainer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "animal-trainer/bust.webp",
+      "icon": "animal-trainer/sr2-z-icon.webp",
+      "knockout": "animal-trainer/sr2-z-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "animal-trainer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-bulldog-idle": "animal-trainer/sr-bulldog-idle.webp",
+        "sr-bulldog-run-a": "animal-trainer/sr-bulldog-run-a.webp",
+        "sr-bulldog-run-b": "animal-trainer/sr-bulldog-run-b.webp",
+        "sr-bulldog-anticipate": "animal-trainer/sr-bulldog-anticipate.webp",
+        "sr-bulldog-lunge": "animal-trainer/sr-bulldog-lunge.webp",
+        "sr-bulldog-brace": "animal-trainer/sr-bulldog-brace.webp",
+        "sr-bulldog-flinch": "animal-trainer/sr-bulldog-flinch.webp",
+        "sr-bulldog-collapse": "animal-trainer/sr-bulldog-collapse.webp"
+      },
+      "combat": {
+        "passive-icon": "animal-trainer/sr2-z-cue.webp",
+        "active-icon": "animal-trainer/sr2-active-icon.webp",
+        "special-icon": "animal-trainer/sr2-special-icon.webp",
+        "attack": "animal-trainer/sr2-attack.webp",
+        "charge": "animal-trainer/sr2-charge.webp",
+        "impact": "animal-trainer/sr2-impact.webp",
+        "active": "animal-trainer/sr2-active.webp",
+        "special": "animal-trainer/sr2-special.webp",
+        "passive-prop": "animal-trainer/sr2-passive-prop.webp"
+      }
+    },
+    "astronaut": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "astronaut/bust.webp",
+      "icon": "astronaut/sr2-icon.webp",
+      "knockout": "astronaut/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "astronaut/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-astronaut-float": "astronaut/sr-astronaut-float.webp",
+        "sr-astronaut-launch": "astronaut/sr-astronaut-launch.webp",
+        "sr-astronaut-brake": "astronaut/sr-astronaut-brake.webp",
+        "sr-astronaut-return": "astronaut/sr-astronaut-return.webp",
+        "sr-astronaut-land": "astronaut/sr-astronaut-land.webp"
+      },
+      "combat": {
+        "passive-icon": "astronaut/sr2-passive-icon.webp",
+        "active-icon": "astronaut/sr2-active-icon.webp",
+        "special-icon": "astronaut/sr2-special-icon.webp",
+        "attack": "astronaut/sr2-attack.webp",
+        "charge": "astronaut/sr2-charge.webp",
+        "impact": "astronaut/sr2-impact.webp",
+        "active": "astronaut/sr2-active.webp",
+        "special": "astronaut/sr2-special.webp",
+        "passive-prop": "astronaut/sr2-passive-prop.webp"
+      }
+    },
+    "author": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "author/bust.webp",
+      "icon": "author/sr2-icon.webp",
+      "knockout": "author/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "author/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-author-ink": "author/sr-author-ink.webp",
+        "sr-author-letter": "author/sr-author-letter.webp",
+        "sr-author-letter-r": "author/sr-author-letter-r.webp",
+        "sr-author-letter-and": "author/sr-author-letter-and.webp",
+        "sr-author-finale": "author/sr-author-finale.webp",
+        "sr-author-quills": "author/sr-author-quills.webp",
+        "sr-author-book": "author/sr-author-book.webp",
+        "sr-author-pages": "author/sr-author-pages.webp"
+      },
+      "combat": {
+        "passive-icon": "author/sr2-passive-icon.webp",
+        "active-icon": "author/sr2-active-icon.webp",
+        "special-icon": "author/sr2-special-icon.webp",
+        "attack": "author/sr2-attack.webp",
+        "charge": "author/sr2-charge.webp",
+        "impact": "author/sr2-impact.webp",
+        "active": "author/sr2-active.webp",
+        "special": "author/sr2-special.webp",
+        "passive-prop": "author/sr2-passive-prop.webp"
+      }
+    },
+    "boxer": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "boxer/bust.webp",
+      "icon": "boxer/sr2-icon.webp",
+      "knockout": "boxer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "boxer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-boxer-slip-pose": "boxer/sr-boxer-slip-pose.webp",
+        "sr-boxer-counter-pose": "boxer/sr-boxer-counter-pose.webp",
+        "sr-boxer-opener-pose": "boxer/sr-boxer-opener-pose.webp",
+        "sr-boxer-uppercut-pose": "boxer/sr-boxer-uppercut-pose.webp",
+        "sr-boxer-count-one": "boxer/sr-boxer-count-one.webp",
+        "sr-boxer-count-two": "boxer/sr-boxer-count-two.webp",
+        "sr-boxer-count-three": "boxer/sr-boxer-count-three.webp",
+        "sr-boxer-cross-pose": "boxer/sr-boxer-cross-pose.webp"
+      },
+      "combat": {
+        "passive-icon": "boxer/sr2-passive-icon.webp",
+        "active-icon": "boxer/sr2-active-icon.webp",
+        "special-icon": "boxer/sr2-special-icon.webp",
+        "attack": "boxer/sr2-attack.webp",
+        "charge": "boxer/sr2-charge.webp",
+        "impact": "boxer/sr2-impact.webp",
+        "active": "boxer/sr2-active.webp",
+        "special": "boxer/sr2-special.webp",
+        "passive-prop": "boxer/sr2-passive-prop.webp"
+      }
+    },
+    "meteorologist": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "meteorologist/bust.webp",
+      "icon": "meteorologist/sr2-icon.webp",
+      "knockout": "meteorologist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "meteorologist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-gust": "meteorologist/sr-gust.webp",
+        "sr-rain-puddle": "meteorologist/sr-rain-puddle.webp",
+        "sr-lightning": "meteorologist/sr-lightning.webp",
+        "sr-lightning-impact": "meteorologist/sr-lightning-impact.webp",
+        "sr-wind-front": "meteorologist/sr-wind-front.webp",
+        "sr-rain-streaks": "meteorologist/sr-rain-streaks.webp",
+        "sr-lightning-mark": "meteorologist/sr-lightning-mark.webp",
+        "sr-wind-vane": "meteorologist/sr-wind-vane.webp"
+      },
+      "combat": {
+        "passive-icon": "meteorologist/sr2-passive-icon.webp",
+        "active-icon": "meteorologist/sr2-active-icon.webp",
+        "special-icon": "meteorologist/sr2-special-icon.webp",
+        "attack": "meteorologist/sr2-attack.webp",
+        "charge": "meteorologist/sr2-charge.webp",
+        "impact": "meteorologist/sr2-impact.webp",
+        "active": "meteorologist/sr2-active.webp",
+        "special": "meteorologist/sr2-special.webp",
+        "passive-prop": "meteorologist/sr2-passive-prop.webp"
+      }
+    },
+    "paleontologist": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "paleontologist/bust.webp",
+      "icon": "paleontologist/sr2-icon.webp",
+      "knockout": "paleontologist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "paleontologist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-fossil-jaw-idle": "paleontologist/sr-fossil-jaw-idle.webp",
+        "sr-fossil-tail-idle": "paleontologist/sr-fossil-tail-idle.webp",
+        "sr-fossil-claw-idle": "paleontologist/sr-fossil-claw-idle.webp",
+        "sr-fossil-jaw": "paleontologist/sr-fossil-jaw.webp",
+        "sr-fossil-tail": "paleontologist/sr-fossil-tail.webp",
+        "sr-fossil-claw": "paleontologist/sr-fossil-claw.webp"
+      },
+      "combat": {
+        "passive-icon": "paleontologist/sr2-passive-icon.webp",
+        "active-icon": "paleontologist/sr2-active-icon.webp",
+        "special-icon": "paleontologist/sr2-special-icon.webp",
+        "attack": "paleontologist/sr2-attack.webp",
+        "charge": "paleontologist/sr2-charge.webp",
+        "impact": "paleontologist/sr2-impact.webp",
+        "active": "paleontologist/sr2-active.webp",
+        "special": "paleontologist/sr2-special.webp",
+        "passive-prop": "paleontologist/sr2-passive-prop.webp"
+      }
+    },
+    "pharmacist": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "pharmacist/bust.webp",
+      "icon": "pharmacist/sr2-icon.webp",
+      "knockout": "pharmacist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "pharmacist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {},
+      "combat": {
+        "passive-icon": "pharmacist/sr2-passive-icon.webp",
+        "active-icon": "pharmacist/sr2-active-icon.webp",
+        "special-icon": "pharmacist/sr2-special-icon.webp",
+        "attack": "pharmacist/sr2-attack.webp",
+        "charge": "pharmacist/sr2-charge.webp",
+        "impact": "pharmacist/sr2-impact.webp",
+        "active": "pharmacist/sr2-active.webp",
+        "special": "pharmacist/sr2-special.webp",
+        "passive-prop": "pharmacist/sr2-passive-prop.webp"
+      }
+    },
+    "priest": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "priest/bust.webp",
+      "icon": "priest/sr2-z-icon.webp",
+      "knockout": "priest/sr2-z-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "priest/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-priest-bell": "priest/sr-priest-bell.webp",
+        "sr-priest-blessing": "priest/sr2-z-cue.webp",
+        "sr-priest-pulse": "priest/sr-priest-pulse.webp",
+        "sr-priest-sanctuary": "priest/sr-priest-sanctuary.webp",
+        "sr-pharmacist-vial": "priest/sr-pharmacist-vial.webp",
+        "sr-pharmacist-antidote": "priest/sr-pharmacist-antidote.webp",
+        "sr-pharmacist-jade": "priest/sr-pharmacist-jade.webp",
+        "sr-pharmacist-reaction": "priest/sr-pharmacist-reaction.webp"
+      },
+      "combat": {
+        "passive-icon": "priest/sr2-passive-icon.webp",
+        "active-icon": "priest/sr2-active-icon.webp",
+        "special-icon": "priest/sr2-special-icon.webp",
+        "attack": "priest/sr2-attack.webp",
+        "charge": "priest/sr2-charge.webp",
+        "impact": "priest/sr2-impact.webp",
+        "active": "priest/sr2-active.webp",
+        "special": "priest/sr2-special.webp",
+        "passive-prop": "priest/sr2-passive-prop.webp"
+      }
+    },
+    "royal-guard": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "royal-guard/bust.webp",
+      "icon": "royal-guard/sr2-icon.webp",
+      "knockout": "royal-guard/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "royal-guard/sr2-motion-base.webp",
+          "cell": 256
+        },
+        "mounted": {
+          "src": "royal-guard/sr2-motion-mounted.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {},
+      "combat": {
+        "passive-icon": "royal-guard/sr2-passive-icon.webp",
+        "active-icon": "royal-guard/sr2-active-icon.webp",
+        "special-icon": "royal-guard/sr2-special-icon.webp",
+        "attack": "royal-guard/sr2-attack.webp",
+        "charge": "royal-guard/sr2-charge.webp",
+        "impact": "royal-guard/sr2-impact.webp",
+        "active": "royal-guard/sr2-active.webp",
+        "special": "royal-guard/sr2-special.webp",
+        "passive-prop": "royal-guard/sr2-passive-prop.webp"
+      }
+    },
+    "x-ray-technician": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "bust": "x-ray-technician/bust.webp",
+      "icon": "x-ray-technician/sr2-icon.webp",
+      "knockout": "x-ray-technician/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "x-ray-technician/sr2-motion-base.webp",
+          "cell": 256
+        }
+      },
+      "srProps": {
+        "sr-xray-small": "x-ray-technician/sr-xray-small.webp",
+        "sr-xray-medium": "x-ray-technician/sr-xray-medium.webp",
+        "sr-xray-heavy": "x-ray-technician/sr-xray-heavy.webp",
+        "sr-xray-dog": "x-ray-technician/sr-xray-dog.webp"
+      },
+      "combat": {
+        "passive-icon": "x-ray-technician/sr2-passive-icon.webp",
+        "active-icon": "x-ray-technician/sr2-active-icon.webp",
+        "special-icon": "x-ray-technician/sr2-special-icon.webp",
+        "attack": "x-ray-technician/sr2-attack.webp",
+        "charge": "x-ray-technician/sr2-charge.webp",
+        "impact": "x-ray-technician/sr2-impact.webp",
+        "active": "x-ray-technician/sr2-active.webp",
+        "special": "x-ray-technician/sr2-special.webp",
+        "passive-prop": "x-ray-technician/sr2-passive-prop.webp"
+      }
     }
   },
   "arenas": {
@@ -5400,6 +5892,15 @@
         "w": 0.65,
         "h": 0.535
       }
+    },
+    "orbit-deck": {
+      "src": "arena/orbit-deck.webp",
+      "floor": {
+        "x": 0.149,
+        "y": 0.315,
+        "w": 0.702,
+        "h": 0.5
+      }
     }
   },
   "props": {
@@ -5432,7 +5933,58 @@
     "lightning": "props/lightning.webp",
     "dust": "props/dust.webp",
     "wetSign": "props/wetSign.webp",
-    "acid": "props/acid.webp"
+    "acid": "props/acid.webp",
+    "sr-moon-crater": "arena/moon-crater.webp",
+    "g2-pursuit-drone-1": "drone-operator/sr-drone-teal.webp",
+    "g2-pursuit-drone-2": "cards/g2-pursuit-drone-2.webp",
+    "g2-pursuit-drone-3": "cards/g2-pursuit-drone-3.webp",
+    "g2-pursuit-drone-4": "cards/g2-pursuit-drone-4.webp",
+    "g2-junction-box-1": "cards/junction-box.webp",
+    "g2-junction-box-2": "cards/g2-junction-box-2.webp",
+    "g2-junction-box-3": "cards/g2-junction-box-3.webp",
+    "g2-junction-box-4": "cards/g2-junction-box-4.webp",
+    "g2-nail-turret-1": "props/turret.webp",
+    "g2-nail-turret-2": "cards/g2-nail-turret-2.webp",
+    "g2-nail-turret-3": "cards/g2-nail-turret-3.webp",
+    "g2-nail-turret-4": "cards/g2-nail-turret-4.webp",
+    "g2-orbit-badge-1": "cards/union-badge.webp",
+    "g2-orbit-badge-2": "cards/g2-orbit-badge-2.webp",
+    "g2-orbit-badge-3": "cards/g2-orbit-badge-3.webp",
+    "g2-orbit-badge-4": "cards/g2-orbit-badge-4.webp",
+    "g2-shield-generator-1": "cards/g2-shield-generator-1.webp",
+    "g2-shield-generator-2": "cards/g2-shield-generator-2.webp",
+    "g2-shield-generator-3": "cards/g2-shield-generator-3.webp",
+    "g2-shield-generator-4": "cards/g2-shield-generator-4.webp",
+    "g2-first-aid-station-1": "cards/g2-first-aid-station-1.webp",
+    "g2-first-aid-station-2": "cards/g2-first-aid-station-2.webp",
+    "g2-first-aid-station-3": "cards/g2-first-aid-station-3.webp",
+    "g2-first-aid-station-4": "cards/g2-first-aid-station-4.webp",
+    "g2-thermos-buddy-1": "cards/g2-thermos-buddy-1.webp",
+    "g2-thermos-buddy-2": "cards/g2-thermos-buddy-2.webp",
+    "g2-thermos-buddy-3": "cards/g2-thermos-buddy-3.webp",
+    "g2-thermos-buddy-4": "cards/g2-thermos-buddy-4.webp",
+    "g2-caution-tape-1": "cards/g2-caution-tape-1.webp",
+    "g2-caution-tape-2": "cards/g2-caution-tape-2.webp",
+    "g2-caution-tape-3": "cards/g2-caution-tape-3.webp",
+    "g2-caution-tape-4": "cards/g2-caution-tape-4.webp",
+    "g2-wet-floor-sign-1": "cards/g2-wet-floor-sign-1.webp",
+    "g2-wet-floor-sign-2": "cards/g2-wet-floor-sign-2.webp",
+    "g2-wet-floor-sign-3": "cards/g2-wet-floor-sign-3.webp",
+    "g2-wet-floor-sign-4": "cards/g2-wet-floor-sign-4.webp",
+    "g2-bumper-rail-1": "cards/soft-bumper.webp",
+    "g2-bumper-rail-2": "cards/g2-bumper-rail-2.webp",
+    "g2-bumper-rail-3": "cards/g2-bumper-rail-3.webp",
+    "g2-bumper-rail-4": "cards/g2-bumper-rail-4.webp",
+    "g2-wall-clock-1": "cards/g2-wall-clock-1.webp",
+    "g2-wall-clock-2": "cards/g2-wall-clock-2.webp",
+    "g2-wall-clock-3": "cards/g2-wall-clock-3.webp",
+    "g2-wall-clock-4": "cards/g2-wall-clock-4.webp",
+    "g2-megaphone-1": "cards/g2-megaphone-1.webp",
+    "g2-megaphone-2": "cards/g2-megaphone-2.webp",
+    "g2-megaphone-3": "cards/g2-megaphone-3.webp",
+    "g2-megaphone-4": "cards/g2-megaphone-4.webp",
+    "g2-fx-upgrade": "cards/fx-pick.webp",
+    "g2-fx-evolution": "cards/fx-epic.webp"
   },
   "cards": {
     "overtime-pay": "cards/overtime-pay.webp",
@@ -5574,7 +6126,90 @@
     "wide-turn": "cards/wide-turn.webp",
     "pinball-route": "cards/pinball-route.webp",
     "follow-through": "cards/follow-through.webp",
-    "bounce-back": "cards/bounce-back.webp"
+    "bounce-back": "cards/bounce-back.webp",
+    "g2-pursuit-drone-1": "drone-operator/sr-drone-teal.webp",
+    "g2-pursuit-drone-2": "cards/g2-pursuit-drone-2.webp",
+    "g2-pursuit-drone-3": "cards/g2-pursuit-drone-3.webp",
+    "g2-pursuit-drone-4": "cards/g2-pursuit-drone-4.webp",
+    "g2-junction-box-1": "cards/junction-box.webp",
+    "g2-junction-box-2": "cards/g2-junction-box-2.webp",
+    "g2-junction-box-3": "cards/g2-junction-box-3.webp",
+    "g2-junction-box-4": "cards/g2-junction-box-4.webp",
+    "g2-nail-turret-1": "props/turret.webp",
+    "g2-nail-turret-2": "cards/g2-nail-turret-2.webp",
+    "g2-nail-turret-3": "cards/g2-nail-turret-3.webp",
+    "g2-nail-turret-4": "cards/g2-nail-turret-4.webp",
+    "g2-orbit-badge-1": "cards/union-badge.webp",
+    "g2-orbit-badge-2": "cards/g2-orbit-badge-2.webp",
+    "g2-orbit-badge-3": "cards/g2-orbit-badge-3.webp",
+    "g2-orbit-badge-4": "cards/g2-orbit-badge-4.webp",
+    "g2-shield-generator-1": "cards/load-distributor.webp",
+    "g2-shield-generator-2": "cards/g2-shield-generator-2.webp",
+    "g2-shield-generator-3": "cards/g2-shield-generator-3.webp",
+    "g2-shield-generator-4": "cards/g2-shield-generator-4.webp",
+    "g2-first-aid-station-1": "cards/first-aid.webp",
+    "g2-first-aid-station-2": "cards/g2-first-aid-station-2.webp",
+    "g2-first-aid-station-3": "cards/g2-first-aid-station-3.webp",
+    "g2-first-aid-station-4": "cards/g2-first-aid-station-4.webp",
+    "g2-thermos-buddy-1": "cards/hot-coffee.webp",
+    "g2-thermos-buddy-2": "cards/g2-thermos-buddy-2.webp",
+    "g2-thermos-buddy-3": "cards/g2-thermos-buddy-3.webp",
+    "g2-thermos-buddy-4": "cards/g2-thermos-buddy-4.webp",
+    "g2-caution-tape-1": "cards/g2-caution-tape-1.webp",
+    "g2-caution-tape-2": "cards/g2-caution-tape-2.webp",
+    "g2-caution-tape-3": "cards/g2-caution-tape-3.webp",
+    "g2-caution-tape-4": "cards/g2-caution-tape-4.webp",
+    "g2-wet-floor-sign-1": "cards/g2-wet-floor-sign-1.webp",
+    "g2-wet-floor-sign-2": "cards/g2-wet-floor-sign-2.webp",
+    "g2-wet-floor-sign-3": "cards/g2-wet-floor-sign-3.webp",
+    "g2-wet-floor-sign-4": "cards/g2-wet-floor-sign-4.webp",
+    "g2-bumper-rail-1": "cards/soft-bumper.webp",
+    "g2-bumper-rail-2": "cards/g2-bumper-rail-2.webp",
+    "g2-bumper-rail-3": "cards/g2-bumper-rail-3.webp",
+    "g2-bumper-rail-4": "cards/g2-bumper-rail-4.webp",
+    "g2-wall-clock-1": "cards/minute-hand.webp",
+    "g2-wall-clock-2": "cards/g2-wall-clock-2.webp",
+    "g2-wall-clock-3": "cards/g2-wall-clock-3.webp",
+    "g2-wall-clock-4": "cards/g2-wall-clock-4.webp",
+    "g2-megaphone-1": "cards/pep-talk.webp",
+    "g2-megaphone-2": "cards/g2-megaphone-2.webp",
+    "g2-megaphone-3": "cards/g2-megaphone-3.webp",
+    "g2-megaphone-4": "cards/g2-megaphone-4.webp",
+    "g2-signature-train-conductor": "train-conductor/special-icon.webp",
+    "g2-signature-locksmith": "locksmith/special-icon.webp",
+    "g2-signature-architect": "architect/special-icon.webp",
+    "g2-signature-lighthouse-keeper": "lighthouse-keeper/special-icon.webp",
+    "g2-signature-florist": "florist/special-icon.webp",
+    "g2-signature-customs-inspector": "customs-inspector/special-icon.webp",
+    "g2-signature-photographer": "photographer/special-icon.webp",
+    "g2-signature-glassblower": "glassblower/special-icon.webp",
+    "g2-signature-choreographer": "choreographer/special-icon.webp",
+    "g2-signature-clockmaker": "clockmaker/special-icon.webp",
+    "g2-signature-perfumer": "perfumer/special-icon.webp",
+    "g2-signature-cartographer": "cartographer/special-icon.webp",
+    "g2-signature-sound-engineer": "sound-engineer/special-icon.webp",
+    "g2-signature-jeweler": "jeweler/special-icon.webp",
+    "g2-signature-pastry-sculptor": "pastry-sculptor/special-icon.webp",
+    "g2-signature-blacksmith": "blacksmith/sr-special-icon.webp",
+    "g2-signature-stage-magician": "stage-magician/sr-special-icon.webp",
+    "g2-signature-drone-operator": "drone-operator/sr-special-icon.webp",
+    "g2-signature-puppeteer": "puppeteer/sr-special-icon.webp",
+    "g2-signature-observatory-keeper": "observatory-keeper/sr-special-icon.webp",
+    "g2-signature-paleontologist": "paleontologist/sr2-special-icon.webp",
+    "g2-signature-meteorologist": "meteorologist/sr2-special-icon.webp",
+    "g2-signature-royal-guard": "royal-guard/sr2-special-icon.webp",
+    "g2-signature-astronaut": "astronaut/sr2-special-icon.webp",
+    "g2-signature-boxer": "boxer/sr2-special-icon.webp",
+    "g2-signature-animal-trainer": "animal-trainer/sr2-special-icon.webp",
+    "g2-signature-x-ray-technician": "x-ray-technician/sr2-special-icon.webp",
+    "g2-signature-priest": "priest/sr2-special-icon.webp",
+    "g2-signature-pharmacist": "pharmacist/sr2-special-icon.webp",
+    "g2-signature-author": "author/sr2-special-icon.webp",
+    "g2-star-empty": "cards/g2-star-empty.webp",
+    "g2-star-filled": "cards/g2-star-filled.webp",
+    "g2-star-ready": "cards/g2-star-ready.webp",
+    "g2-fx-upgrade": "cards/fx-pick.webp",
+    "g2-fx-evolution": "cards/fx-epic.webp"
   },
   "poster": {
     "landscape": "poster/landscape.webp",
@@ -5600,6 +6235,22 @@
     "district-5": "ui/district-5.webp",
     "district-6": "ui/district-6.webp",
     "star": "ui/star.webp",
-    "lock": "ui/lock.webp"
+    "lock": "ui/lock.webp",
+    "icon-back": "ui/icon-back.webp",
+    "icon-settings": "ui/icon-settings.webp",
+    "icon-heroes": "ui/icon-heroes.webp",
+    "icon-manual": "ui/icon-manual.webp",
+    "icon-random": "ui/icon-random.webp",
+    "icon-swap": "ui/icon-swap.webp",
+    "icon-sound": "ui/icon-sound.webp",
+    "icon-effects": "ui/icon-effects.webp",
+    "icon-cutscene": "ui/icon-cutscene.webp",
+    "icon-layout": "ui/icon-layout.webp",
+    "icon-details": "ui/icon-details.webp",
+    "icon-info": "ui/icon-info.webp",
+    "icon-pause": "ui/icon-pause.webp",
+    "icon-play": "ui/icon-play.webp",
+    "icon-more": "ui/icon-more.webp",
+    "icon-cards": "ui/icon-cards.webp"
   }
 }

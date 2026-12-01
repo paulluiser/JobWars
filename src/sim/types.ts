@@ -1,3 +1,4 @@
+import type { Device, DeviceEventKind } from './tools';
 import type { Aug } from '../data/cards';
 export type Team = 0 | 1;
 export type BattleSide = Team | 2 | 3 | 4;
@@ -56,6 +57,7 @@ export interface FighterDef {
   id: string;
   displayName: string;
   premium?: boolean;
+  gender?: 'woman' | 'man' | 'nonbinary';
   /** job name, e.g. "Chef" */
   name: string;
   /** small print on the ID badge, e.g. "Kitchen dept." */
@@ -98,11 +100,13 @@ export interface FighterDef {
   onCharge?: StatusApply;
   passive: SkillText & { cooldown?: number };
   active: SkillText & { cooldown: number };
-  special: SkillText & { quote: string; cooldown: number };
+  /** no cooldown: the special is ready whenever the rage bar is full */
+  special: SkillText & { quote: string };
 }
 
 export interface FighterStats {
   damageDealt: number;
+  deviceDamage: number;
   healing: number;
   swings: number;
   hits: number;
@@ -139,14 +143,13 @@ export interface Fighter {
   stateDur: number;
   attackCd: number;
   activeCd: number;
-  /** Seconds of combat before the special can cast. Restarts after each cast. */
-  specialCd: number;
-  /** Ready when the countdown is over and the rage bar is full. */
+  /** Ready whenever the rage bar is full (no cooldown). */
   special: 'locked' | 'ready';
   /** 0–100: fills by dealing and taking damage, and slowly over time (RAGE in constants.ts) */
   rage: number;
   /** gacha cards this fighter's team holds, and the merged augment profile they give */
   cards: string[];
+  loadout?: Record<string, number>;
   aug: Aug;
   /** per-fight card state: once-only saves used, counters, timers */
   augS: Record<string, number>;
@@ -159,13 +162,14 @@ export interface Fighter {
   statuses: Status[];
   ccHistory: number[];
   targetIdx: number;
+  devices?: Device[];
   stats: FighterStats;
 }
 
 /** Things on the floor or in the air that kits spawn (traps, hooks, …). */
 export interface Hazard {
   id: number;
-  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism';
+  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow';
   /** free-form state (crop ripeness, wall HP, zone type, bounces left, …) */
   data: Record<string, number>;
   /** solid hazards (walls) bounce fighters off */
@@ -189,9 +193,10 @@ export type FxKind =
   | 'premium' | 'premium-active' | 'premium-lane' | 'steam-vent' | 'shot' | 'drop' | 'shockwave' | 'burst' | 'slashx' | 'rewind' | 'clone';
 
 export type SimEvent =
+  | { type: 'device'; a: number; id: string; kind: DeviceEventKind; level?: number }
   | { type: 'windup'; a: number }
   | { type: 'swing'; a: number; heavy: boolean; inReach: boolean; path?: { x: number; y: number; cover: boolean } }
-  | { type: 'hit'; a: number; b: number; dmg: number; crit: boolean; heavy: boolean; skill: boolean; x: number; y: number; dx: number; dy: number }
+  | { type: 'hit'; a: number; b: number; dmg: number; crit: boolean; heavy: boolean; skill: boolean; source?: 'device'; x: number; y: number; dx: number; dy: number }
   | { type: 'miss'; a: number; b: number; x: number; y: number }
   | { type: 'blocked'; a: number; b: number; dmg: number; x: number; y: number }
   | { type: 'parry'; a: number; b: number; x: number; y: number }
@@ -212,6 +217,7 @@ export type SimEvent =
   | { type: 'specialReady'; a: number }
   /** gacha: the fight pauses for a card pick (n = pick number, 1-based) */
   | { type: 'surge'; n: number }
+  | { type: 'draft'; n: number; applyAt: number }
   /** a card was added to a team (draft or surge) */
   | { type: 'card'; team: BattleSide; id: string }
   /** a card effect went off: Golden Parachute, Phoenix, Chain Reaction, Lightning Rod, … */

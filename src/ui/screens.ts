@@ -11,8 +11,7 @@ import { tierBadge, tierOf } from './tiers';
 import { bindFilterBar, emptyFilter, filterBarHtml, type RosterFilter } from './rosterFilter';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
-import { cardIcon } from './cards';
-import { CARD_BY_ID, GACHA } from '../data/cards';
+import { cardIcon, cardOf } from './cards';
 import { skillIcon, type SkillKind } from './skillArt';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -110,7 +109,7 @@ export function setMode(st: SelectState, mode: Mode) {
 export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: SkillKind) {
   const ability = (kind: SkillKind) => {
     const move = focus[kind];
-    const meta = kind === 'active' ? `${focus.active.cooldown}s cooldown` : kind === 'special' ? `${focus.special.cooldown}s recovery · full rage` : focus.passive.cooldown !== undefined ? `${focus.passive.cooldown}s passive timer` : 'No fixed cooldown';
+    const meta = kind === 'active' ? `${focus.active.cooldown}s cooldown` : kind === 'special' ? 'No cooldown · ready at full rage' : focus.passive.cooldown !== undefined ? `${focus.passive.cooldown}s passive timer` : 'No fixed cooldown';
     return `<div class="skill ${kind}">
       ${skillIcon(focus.id, kind)}
       <div class="skill-copy"><div class="skill-tag">${kind} · ${meta}</div>
@@ -146,7 +145,7 @@ export function manualGuide() {
   return `<details class="control-guide"><summary>How to play</summary><div>
     <p><b>Move</b> with the left joystick or WASD.</p>
     <p><b>Attack</b> with the attack button or Space. Hold for 0.6s to charge. It releases when a target comes into range before the charge expires.</p>
-    <p><b>Skills</b> use the two ability buttons or Q and E. Special needs full rage and a completed charge timer.</p>
+    <p><b>Skills</b> use the two ability buttons or Q and E. Special has no cooldown: it is ready whenever the rage bar is full. Rage fills over time, when you land hits and when you take hits.</p>
   </div></details>`;
 }
 
@@ -284,7 +283,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     update(dock, `<div class="setup-tools">${tourney
       ? `<button data-sel="tfill">${icon('random')}<span>Random fill</span></button><button data-sel="tclear">Clear</button>`
       : `<button data-sel="rand" class="tool" aria-label="Random fighters" title="Random fighters">${icon('random')}<span>Random</span></button><button data-sel="swap" class="tool" aria-label="Swap sides" title="Swap sides">${icon('swap')}<span>Swap</span></button>
-        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle" role="switch" aria-checked="${st.gacha}" title="Draft cards for Blue every ${GACHA.surgeEvery} seconds"><i aria-hidden="true"></i>Gacha</button>`}
+        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle" role="switch" aria-checked="${st.gacha}" title="Draft tools and perks for Blue. Golden drafts at 0:50 and 1:30 can evolve a tool."><i aria-hidden="true"></i>Gacha</button>`}
         <label class="arena-pick"><span>Arena</span><select data-arena aria-label="Arena"><option value="auto">Auto</option>
           ${Object.entries(ARENA_NAMES).map(([id, name]) => `<option value="${id}" ${st.arena === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}
         </select></label>`}</div>
@@ -420,7 +419,7 @@ export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], o
     : `${teamName(winners)} win${winners.length > 1 ? '' : 's'}`;
   const cardsRow = fs.some((f) => f.cards.length)
     ? `<tr class="report-cards"><th scope="row">Cards picked</th>${fs.map((f) => `<td><div>${f.cards.flatMap((id) => {
-      const card = CARD_BY_ID.get(id);
+      const card = cardOf(id);
       return card ? [`<span title="${esc(card.name)}" aria-label="${esc(card.name)}">${cardIcon(card)}</span>`] : [];
     }).join('') || '—'}</div></td>`).join('')}</tr>` : '';
   panel.onclick = null;

@@ -1,13 +1,15 @@
+import { srVariant } from './srArt';
 import { motionPose } from './motionPose';
 import { attackStyle } from '../data/attackStyles';
 import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
 import { ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { charArt, loadSkillArt, hasSprites, type CharArt } from './art';
+import { charArt, loadSkillArt, hasSprites, propTex, type CharArt } from './art';
 import { DEPTH } from './depth';
 import type { Fighter } from '../sim/types';
 import type { Fx } from './fx';
 import type { Juice } from './juice';
+import { feelOn, IMPACT_COLORS, impactKind } from './feel';
 
 const INK = 0x2a1d14;
 export const TEAM_COLORS = [0x3f9cff, 0xff5a46, 0x48c78e, 0xb68cff, 0xffc84c] as const;
@@ -242,6 +244,11 @@ export class FighterView {
   private parts: { g: Graphics | Sprite; tint: number }[] = [];
   /** true when the job has real body + weapon art (sprite rig) instead of the shape puppet */
   readonly sprites: boolean;
+  private scanSkeleton?: Sprite;
+  private sequencePose?: Sprite;
+  private sequenceKey?: string;
+  private sequenceElapsed = 0;
+  private sequenceDuration = 0;
   private skillSprite?: Sprite;
   private knockoutSprite?: Sprite;
   private knockoutArt?: CharArt;
@@ -281,6 +288,15 @@ export class FighterView {
   private koT = 0;
   private time = 0;
   private dir = 1;
+  // game-feel pass (render/feel.ts): hurt reaction, attacker recoil, strike smear, smoothed lean
+  private hurtT = 0;
+  private hurtLean = 0;
+  private joltAmp = 9;
+  private recoilX = 0;
+  private leanS = 0;
+  private smear?: Sprite;
+  private smearT = 0;
+  private lastState = '';
 
   readonly visualSize: number;
 
@@ -306,7 +322,7 @@ export class FighterView {
       this.root.addChildAt(this.knockoutSprite, this.root.getChildIndex(this.puppet) + 1);
     }
     this.skillFrames = this.knockoutArt?.skillPoses;
-    if (this.skillFrames || this.knockoutSprite) void loadSkillArt(d.id);
+    if (this.skillFrames || this.knockoutSprite || this.knockoutArt?.sr) void loadSkillArt(d.id);
     this.skillTips = charArt(d.id)?.skillTips;
     if (this.skillFrames) {
       this.skillSprite = new Sprite();
@@ -460,7 +476,7 @@ export class FighterView {
   }
 
   overheadAnchor() {
-    return this.root.toGlobal({ x: 0, y: -(this.bodyH + 10) * this.visualSize });
+    return this.root.toGlobal({ x: 0, y: -(this.bodyH + (this.f.kit.srMounted ? 60 : 10)) * this.visualSize });
   }
 
   /** Silhouette used for dodge afterimages. */
@@ -469,10 +485,39 @@ export class FighterView {
     g.circle(0, -84 * s, 31 * s).fill(0xffffff).roundRect(-22 * s, -54 * s, 44 * s, 54 * s, 14 * s).fill(0xffffff);
   };
 
+  combatPose(key: string, duration: number) {
+    if (!propTex(key) && key !== 'sr-boxer-count') return;
+    this.sequenceKey = key;
+    this.sequenceDuration = duration;
+    this.sequenceElapsed = 0;
+  }
+
   hitFlash() {
     if (!this.juice.enabled) return;
     this.flashT = 0.14;
     this.jitterT = 0.12;
+  }
+
+  /**
+   * Getting hit (new feel): a white flash, a squash along the knockback, a tilt away from the
+   * attacker and a directional jolt while hit-stop freezes the frame.
+   */
+  hurt(dx: number, dy: number, heavy: boolean, crit: boolean) {
+    if (!this.juice.enabled) return;
+    const k = heavy ? 13 : crit ? 10 : 6;
+    this.flashT = heavy || crit ? 0.2 : 0.14;
+    this.jitterT = heavy ? 0.16 : 0.12;
+    this.joltAmp = heavy ? 18 : crit ? 14 : 9;
+    if (Math.abs(dx) >= Math.abs(dy)) this.squash(-k, k * 0.75);
+    else this.squash(k * 0.75, -k);
+    this.hurtT = heavy ? 0.34 : 0.24;
+    this.hurtLean = Math.sign(dx || 1) * (heavy ? 0.42 : crit ? 0.32 : 0.2);
+  }
+
+  /** The attacker rocks back a little as the blow connects. */
+  recoil(dx: number, heavy: boolean) {
+    if (!this.juice.enabled) return;
+    this.recoilX = -Math.sign(dx || 1) * (heavy ? 10 : 5);
   }
 
   squash(x: number, y: number) {
@@ -503,6 +548,27 @@ export class FighterView {
     this.dodgeT = 0.22;
   }
 
+  /** A ghost of the wind-up pose left behind the strike for ~0.1 s: reads as a smear frame. */
+  private smearStrike(x: number, y: number) {
+    const color = IMPACT_COLORS[impactKind(this.f, false)][1];
+    if (this.motion) {
+      if (!this.smear) {
+        this.smear = new Sprite(this.motion.frames.windup);
+        this.smear.anchor.set(.5, 1);
+        this.smear.blendMode = 'add';
+        this.puppet.addChildAt(this.smear, 0);
+      }
+      this.smear.texture = this.motion.frames.windup;
+      this.smear.scale.set(this.motion.sprite.scale.x * 1.04, this.motion.sprite.scale.y);
+      this.smear.position.set(-26, 0);
+      this.smear.tint = color;
+      this.smear.visible = true;
+      this.smearT = 0.12;
+    } else {
+      this.fx.afterimage(this.silhouette, x - 22 * this.dir, y, color, this.dir);
+    }
+  }
+
   update(alpha: number, dt: number, simDt: number, now = 0) {
     const f = this.f;
     const juice = this.juice;
@@ -513,7 +579,12 @@ export class FighterView {
     let ox = 0;
     if (this.jitterT > 0) {
       this.jitterT -= dt;
-      if (juice.hitstop > 0) ox = (Math.random() - 0.5) * 9;
+      if (juice.hitstop > 0) ox = (Math.random() - 0.5) * this.joltAmp;
+    } else this.joltAmp = 9;
+    if (this.recoilX) {
+      ox += this.recoilX;
+      this.recoilX *= Math.max(0, 1 - dt * 14);
+      if (Math.abs(this.recoilX) < .2) this.recoilX = 0;
     }
     this.root.position.set(x + ox, y);
     this.root.scale.set(1, 1 / DEPTH.k); // stand upright on the foreshortened floor
@@ -558,6 +629,20 @@ export class FighterView {
         arm = 2.0; lean = Math.sin(this.time * 6) * 0.12;
         break;
     }
+    // New feel (pilot): deeper anticipation, a stretched strike with a smear ghost, eased follow-through.
+    const feel = feelOn(f.def.id) && juice.enabled;
+    if (feel) {
+      if (st === 'windup') {
+        tsx = 1.1; tsy = 0.87; lean = -0.22 * ease(p);
+      } else if (st === 'recover') {
+        if (f.stateT < 0.06) { tsx = 1.26; tsy = 0.86; lean = 0.3; }
+        else lean = 0.24 * (1 - ease((f.stateT - 0.06) / Math.max(0.05, f.stateDur - 0.06)));
+      } else if (st === 'cast' && f.stateT < 0.08) {
+        tsx = 1.18; tsy = 0.88;
+      }
+      if (st === 'recover' && this.lastState !== 'recover' && this.lastState !== '') this.smearStrike(x, y);
+    }
+    this.lastState = st;
     // bouncy hop gait: fighters are always travelling
     if (st !== 'stun' && st !== 'charge') {
       const spd = Math.hypot(f.vx, f.vy);
@@ -568,6 +653,10 @@ export class FighterView {
         tsy = 1 + h * 0.06;
         tsx = 2 - tsy;
       }
+    }
+    if (feel && st === 'move' && Math.hypot(f.vx, f.vy) < 25) {
+      tsy = 1 + Math.sin(this.time * 2.6) * 0.03; // idle breathing
+      tsx = 2 - tsy;
     }
     if (this.shieldT > 0) arm = 1.2;
     if (this.celebrateT > 0 && st !== 'ko') {
@@ -600,15 +689,20 @@ export class FighterView {
     if (this.motion) {
       const speed = Math.hypot(f.vx, f.vy);
       const pose = motionPose(st, f.stateT, this.walkT, speed, f.casting);
-      const frame = this.motion.frames[pose];
-      if (this.motion.sprite.texture !== frame) this.motion.sprite.texture = frame;
+      const variant = srVariant(f);
+      const frame = (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
+      if (this.motion.sprite.texture !== frame) {
+        this.motion.sprite.texture = frame;
+        const mounted = variant === 'mounted' && !!this.knockoutArt?.sr?.frames.mounted;
+        this.motion.sprite.scale.set((mounted ? 204 : 162) / frame.height);
+      }
       if (st === 'move' && speed < 25) lift = 0;
       lift *= 0.45;
       lean *= 0.45;
     }
 
     if (this.skillSprite && this.skillFrames) {
-      const name = skillPose(f, now, this.walkT, Math.hypot(f.vx, f.vy), (pose) => !!this.skillFrames?.[pose]);
+      const name = this.knockoutArt?.sr ? undefined : skillPose(f, now, this.walkT, Math.hypot(f.vx, f.vy), (pose) => !!this.skillFrames?.[pose]);
       const frame = name ? this.skillFrames[name] : undefined;
       this.skillSprite.visible = !!frame;
       this.skillTip = frame && name ? this.skillTips?.[name] : undefined;
@@ -621,6 +715,42 @@ export class FighterView {
       this.arm.renderable = !frame;
       if (this.offhand) this.offhand.renderable = !frame;
     }
+
+    this.sequenceElapsed += simDt;
+    const sequence = this.sequenceKey === 'sr-boxer-count'
+      ? ['sr-boxer-count-one', 'sr-boxer-count-two', 'sr-boxer-count-three'][
+        Math.min(2, Math.floor(this.sequenceElapsed / this.sequenceDuration * 3))]
+      : this.sequenceKey;
+    const poseKey = this.sequenceElapsed < this.sequenceDuration ? sequence
+      : f.def.id === 'astronaut' && f.kit.srOrbit && st === 'move' && Math.hypot(f.vx, f.vy) < 25 ? 'sr-astronaut-float' : undefined;
+    const poseTexture = st !== 'ko' && poseKey ? propTex(poseKey) : undefined;
+    if (poseTexture) {
+      if (!this.sequencePose) {
+        this.sequencePose = new Sprite(poseTexture);
+        this.sequencePose.anchor.set(.5, 1);
+        this.puppet.addChildAt(this.sequencePose, this.puppet.getChildIndex(this.shield));
+      }
+      this.sequencePose.texture = poseTexture;
+      this.sequencePose.scale.set(Math.min(152 / poseTexture.width, 127 / poseTexture.height));
+      this.sequencePose.visible = true;
+    } else if (this.sequencePose) this.sequencePose.visible = false;
+    if (this.motion) this.motion.sprite.visible = !poseTexture;
+    const scanned = st !== 'ko' && (f.kit.srXrayUntil ?? 0) > now;
+    if (scanned) {
+      const bone = propTex(f.def.radius > 35 ? 'sr-xray-heavy' : f.def.radius < 30 ? 'sr-xray-small' : 'sr-xray-medium');
+      if (bone) {
+        if (!this.scanSkeleton) {
+          this.scanSkeleton = new Sprite(bone);
+          this.scanSkeleton.anchor.set(.5, 1);
+          this.puppet.addChild(this.scanSkeleton);
+        }
+        const skeleton = this.scanSkeleton;
+        skeleton.texture = bone;
+        skeleton.scale.set(108 / bone.height);
+        skeleton.visible = true;
+        skeleton.alpha = .37 + .13 * Math.sin(now * 17);
+      }
+    } else if (this.scanSkeleton) this.scanSkeleton.visible = false;
 
     // ---- squash & stretch spring ----
     if (!juice.enabled) { tsx = 1; tsy = 1; this.vsx = this.vsy = 0; }
@@ -672,7 +802,21 @@ export class FighterView {
     if (this.knockoutSprite) this.knockoutSprite.visible = false;
     this.puppet.scale.set(s * this.sx * this.dir, s * this.sy);
     const knockLean = Math.max(-0.3, Math.min(0.3, f.vx * 0.0003));
-    this.puppet.rotation = lean * this.dir + knockLean;
+    if (feel) {
+      this.leanS += (lean - this.leanS) * Math.min(1, dt * (st === 'recover' && f.stateT < 0.06 ? 40 : 14));
+      lean = this.leanS;
+    } else this.leanS = lean;
+    let hurtLean = 0;
+    if (this.hurtT > 0) {
+      this.hurtT -= dt;
+      hurtLean = this.hurtLean * Math.max(0, this.hurtT / 0.3);
+    }
+    this.puppet.rotation = lean * this.dir + knockLean + hurtLean;
+    if (this.smear && this.smearT > 0) {
+      this.smearT -= dt;
+      this.smear.alpha = Math.max(0, this.smearT / 0.12) * 0.5;
+      this.smear.visible = this.smearT > 0;
+    }
     this.puppet.position.y = -lift;
 
     // ---- flash ----

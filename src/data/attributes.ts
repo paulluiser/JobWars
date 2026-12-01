@@ -61,6 +61,16 @@ export const RATINGS: Record<string, Ratings> = {
   'jeweler': [5, 6, 3, 8, 8, 6, 5, 8, 2, 7, 3],
   'pastry-sculptor': [8, 4, 8, 5, 6, 5, 4, 2, 8, 4, 6],
   'observatory-keeper': [6, 4, 4, 3, 6, 9, 5, 7, 5, 7, 6],
+  'paleontologist': [5, 7, 3, 3, 7, 6, 5, 4, 5, 3, 4],
+  'meteorologist': [4, 5, 5, 4, 6, 9, 6, 5, 4, 3, 5],
+  'royal-guard': [8, 7, 8, 4, 7, 6, 6, 3, 8, 4, 9],
+  'astronaut': [7, 6, 5, 5, 7, 6, 6, 5, 6, 4, 6],
+  'boxer': [6, 8, 5, 9, 6, 2, 8, 6, 5, 7, 6],
+  'animal-trainer': [5, 7, 5, 7, 7, 4, 6, 5, 4, 6, 4],
+  'x-ray-technician': [4, 4, 5, 4, 5, 9, 9, 3, 4, 6, 5],
+  'priest': [7, 3, 6, 3, 3, 5, 7, 3, 7, 3, 6],
+  'pharmacist': [5, 6, 5, 7, 4, 4, 8, 5, 4, 3, 4],
+  'author': [4, 6, 3, 5, 3, 8, 7, 3, 4, 7, 4],
 };
 
 const lerp = (r: number, lo: number, hi: number) => lo + ((hi - lo) * (r - 1)) / 9;

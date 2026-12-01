@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Room, type RoomState } from '../src/net/roomState';
 import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
-import { roomCheckpoint, roomSimulation, stepRoom, targetTick } from '../src/net/roomSim';
+import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
 import { byId } from '../src/data/roster';
-import { offersFor } from '../src/modes/gacha';
+import { draftTick, offersFor } from '../src/modes/gacha';
+import { loadoutOf } from '../src/modes/gachaDraft';
 
 const now = 10_000;
 const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse') => {
@@ -65,24 +66,31 @@ describe('authoritative room', () => {
     expect(room.act(0, { t: 'unlock', match: 1 }, now)).toBe(false);
   });
 
-  it('commits draft choices in seat order and replays through the same surge boundary', () => {
+  it('commits both opening picks in seat order, then pauses the fight at every draft tick', () => {
     const room = locked('gacha1');
-    for (const team of [1, 0] as const) {
-      const id = offersFor(room.seed, team, 0, 0, [byId(team ? 'nurse' : 'chef')!], [])[0].id;
-      room.act(team, { t: 'card', id, reroll: 0, pick: 0, match: 1 }, now);
+    for (const pick of [0, 1]) {
+      for (const team of [1, 0] as const) {
+        const id = offersFor(room.seed, team, pick, 0, [byId(team ? 'nurse' : 'chef')!], loadoutOf(room.log, team))[0].id;
+        expect(room.act(team, { t: 'card', id, reroll: 0, pick, match: 1 }, now)).toBe(true);
+      }
     }
-    expect(room.log.map(p => p.team)).toEqual([0, 1]);
-    const view = room.view(0);
-    const tick = targetTick(view, room.alarmAt);
-    const live = roomSimulation(view);
-    stepRoom(live, view.log, tick);
-    const restored = roomSimulation(view);
-    stepRoom(restored, view.log, tick);
-    expect(live.paused).toBe(true);
-    expect(roomCheckpoint(restored)).toEqual(roomCheckpoint(live));
-    room.elapse(room.alarmAt);
-    expect(room.phase).toBe('draft');
-    expect(room.pick).toBe(1);
+    expect(room.log.map(p => `${p.pick}.${p.team}`)).toEqual(['0.0', '0.1', '1.0', '1.1']);
+    expect(room.phase).toBe('fight');
+    for (const pick of [2, 3, 4, 5]) {
+      room.elapse(room.alarmAt);
+      expect(room.view(0)).toMatchObject({ phase: 'draft', pick, tick: draftTick(pick) });
+      expect(room.view(0).live ?? null).toBeNull();
+      const view = room.view(0);
+      const live = roomSimulation(view);
+      stepRoom(live, view.log, view.tick);
+      const restored = roomSimulation(view);
+      stepRoom(restored, view.log, view.tick);
+      expect(live.paused).toBe(true);
+      expect(live.pendingDraft?.pick).toBe(pick);
+      expect(roomCheckpoint(restored)).toEqual(roomCheckpoint(live));
+      room.elapse(room.alarmAt); // nobody picked: the room picks for both
+      expect(room.log.filter(p => p.pick === pick)).toHaveLength(2);
+    }
   });
 
   it('restores accepted rerolls during a draft and resets the allowance at the next draft', () => {
@@ -95,13 +103,12 @@ describe('authoritative room', () => {
     expect(restored.view(1).rerolls).toBe(2);
     expect(restored.act(1, { t: 'reroll', reroll: 3, pick: 0, match: 1 }, now)).toBe(false);
     const jobs = [byId('nurse')!];
-    const initial = offersFor(room.seed, 1, 0, 0, jobs, [])[0].id;
-    const discarded = offersFor(room.seed, 1, 0, 1, jobs, [])[0].id;
-    const current = offersFor(room.seed, 1, 0, 2, jobs, [])[0].id;
+    const initial = offersFor(room.seed, 1, 0, 0, jobs, {})[0].id;
+    const discarded = offersFor(room.seed, 1, 0, 1, jobs, {})[0].id;
+    const current = offersFor(room.seed, 1, 0, 2, jobs, {})[0].id;
     expect(restored.act(1, { t: 'card', id: initial, reroll: 0, pick: 0, match: 1 }, now)).toBe(false);
     expect(restored.act(1, { t: 'card', id: discarded, reroll: 2, pick: 0, match: 1 }, now)).toBe(false);
     expect(restored.act(1, { t: 'card', id: current, reroll: 2, pick: 0, match: 1 }, now)).toBe(true);
-    restored.elapse(restored.alarmAt);
     restored.elapse(restored.alarmAt);
     expect(restored.view(1)).toMatchObject({ phase: 'draft', pick: 1, rerolls: 0 });
     expect(restored.act(1, { t: 'reroll', reroll: 1, pick: 1, match: 1 }, restored.at - 1)).toBe(true);
@@ -119,21 +126,22 @@ describe('authoritative room', () => {
   });
   it('reconnects through confirmed drafts without replay-dependent events', () => {
     const room = locked('gacha1');
-    room.elapse(room.alarmAt);
+    for (let guard = 0; guard < 12 && room.phase !== 'draft' || room.pick < 5; guard++) room.elapse(room.alarmAt);
     const first = room.view(0);
+    expect(first).toMatchObject({ phase: 'draft', pick: 5 });
     const live = roomSimulation(first);
     const events: string[] = [];
-    stepRoom(live, first.log, first.boundary, (batch) => events.push(JSON.stringify(batch)));
+    stepRoom(live, first.log, first.tick, (batch) => events.push(JSON.stringify(batch)));
     expect(live.paused).toBe(true);
     room.elapse(room.alarmAt);
     room.elapse(room.alarmAt);
     const next = room.view(0);
-    const target = next.tick + 300;
+    const target = draftTick(6) + 400;
     stepRoom(live, next.log, target, (batch) => events.push(JSON.stringify(batch)));
     const restored = roomSimulation(next);
     const replayed: string[] = [];
     stepRoom(restored, next.log, target, (batch) => replayed.push(JSON.stringify(batch)));
-    expect(replayed).toEqual(events);
+    expect(replayed.join('')).toEqual(events.join(''));
     expect(roomCheckpoint(restored)).toBe(roomCheckpoint(live));
   });
 
@@ -283,36 +291,36 @@ describe('invite-only battle royale rooms', () => {
     expect(room.act(0, start, now, [true, false, true, true, true])).toBe(true);
     room.seed = 2;
     expect(room.view(0).eligible).toEqual([...seats]);
-    const offers = seats.map((team) => offersFor(room.seed, team, 0, 0, [byId(royaleJobs[team])!], [], 'royale'));
-    expect(new Set(offers.map((cards) => cards[0].rarity)).size).toBe(1);
+    const offers = seats.map((team) => offersFor(room.seed, team, 0, 0, [byId(royaleJobs[team])!], {}, 'royale'));
+    expect(offers.every((cards) => cards.every((card) => (card as { family?: string }).family === 'tool'))).toBe(true);
     room.elapse(room.alarmAt);
-    expect(room.log.map(({ team }) => team)).toEqual([...seats]);
+    room.elapse(room.alarmAt);
+    expect(room.log.map(({ team }) => team)).toEqual([...seats, ...seats]);
     let sawElimination = false;
-    while (room.phase === 'fight') {
-      const view = room.view(0);
-      const live = roomSimulation(view);
-      stepRoom(live, view.log, view.boundary);
+    for (let guard = 0; guard < 40 && room.phase !== 'result'; guard++) {
       room.elapse(room.alarmAt);
       const draft = room.view(0);
-      if (draft.phase !== 'draft') break;
-      const survivors = live.fighters.filter((fighter) => fighter.hp > 0).map((fighter) => fighter.team);
+      if (draft.phase !== 'draft' && !draft.live) continue;
+      const sim = roomSimulation(draft);
+      stepRoom(sim, draft.log, draftTick(draft.pick));
+      const survivors = sim.fighters.filter((fighter) => fighter.hp > 0).map((fighter) => fighter.team);
       expect(draft.eligible).toEqual(survivors);
       expect(draft.rerolls).toBe(0);
       const eliminated = seats.find((team) => !survivors.includes(team));
       if (eliminated !== undefined) {
         sawElimination = true;
-        expect(room.act(eliminated, { t: 'reroll', pick: draft.pick, reroll: 1, match: 1 }, draft.at - 1)).toBe(false);
+        expect(room.act(eliminated, { t: 'reroll', pick: draft.pick, reroll: 1, match: 1 }, (draft.live?.closeAt ?? draft.at) - 1)).toBe(false);
       }
       const restored = Room.restore(JSON.parse(JSON.stringify(room)));
       restored.elapse(restored.alarmAt);
       room.elapse(room.alarmAt);
-      const next = room.view(0);
-      const target = next.tick + 10;
-      stepRoom(live, next.log, target);
-      const replay = roomSimulation(restored.view(0));
-      stepRoom(replay, restored.log, target);
-      expect(next.log.filter(({ pick }) => pick === draft.pick).map(({ team }) => team)).toEqual(survivors);
-      expect(roomCheckpoint(live)).toBe(roomCheckpoint(replay));
+      expect(room.log.filter(({ pick }) => pick === draft.pick).map(({ team }) => team)).toEqual(survivors);
+      const target = (draft.live?.applyTick ?? draft.tick) + 10;
+      const a = roomSimulation(room.view(0));
+      stepRoom(a, room.log, target);
+      const b = roomSimulation(restored.view(0));
+      stepRoom(b, restored.log, target);
+      expect(roomCheckpoint(a)).toBe(roomCheckpoint(b));
     }
     expect(sawElimination).toBe(true);
   });

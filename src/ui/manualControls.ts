@@ -221,8 +221,7 @@ export class ManualControls {
       }
     }
     const skill = fighter.activeCd > 0 ? `${Math.ceil(fighter.activeCd)}s` : '';
-    const special = fighter.special === 'ready' ? '' : fighter.specialCd > 0
-      ? `${Math.ceil(fighter.specialCd)}s` : `${Math.floor(fighter.rage)}%`;
+    const special = fighter.special === 'ready' ? '' : `${Math.floor(fighter.rage)}%`;
     for (const [button, label] of [[this.active, skill], [this.special, special]] as const) {
       const status = button.querySelector('small')!;
       if (status.textContent !== label) status.textContent = label;

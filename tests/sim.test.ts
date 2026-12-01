@@ -118,40 +118,33 @@ describe('sim', () => {
     expect(cuffs.control).toContainEqual(expect.objectContaining({ kind: 'disarm', remaining: 2 }));
   });
 
-  it('waits for each special countdown even when both rage bars are full', () => {
+  it('casts a special the moment its rage bar is full, with no cooldown in between', () => {
     const chef = byId('chef')!;
-    const fighter = (cooldown: number) => ({ ...chef, special: { ...chef.special, cooldown } });
-    const sim = new Sim([[fighter(2)], [fighter(3)]], 42);
-    for (const f of sim.fighters) {
-      f.rage = RAGE.max;
-      f.attackCd = f.activeCd = 99;
-    }
-
-    const casts: Array<[number, number]> = [];
-    while (sim.tick < 3 * TICK_RATE) {
-      for (const e of sim.step()) {
-        if (e.type === 'skill' && e.kind === 'special') casts.push([e.a, sim.tick]);
-      }
-    }
-    expect(casts).toEqual([[0, 2 * TICK_RATE], [1, 3 * TICK_RATE]]);
-    expect(sim.fighters[0].specialCd).toBeCloseTo(1);
-    expect(sim.fighters[1].specialCd).toBe(3);
-  });
-
-  it('waits for full rage after a special countdown elapses', () => {
-    const teacher = byId('teacher')!;
-    const fighter = { ...teacher, special: { ...teacher.special, cooldown: 1 } };
-    const sim = new Sim([[fighter], [teacher]], 42);
+    const sim = new Sim([[chef], [chef]], 42);
     const [a, b] = sim.fighters;
     a.attackCd = b.attackCd = a.activeCd = b.activeCd = 99;
+    a.rage = RAGE.max - .01;
+    expect(sim.step()).toContainEqual({ type: 'skill', a: 0, kind: 'special', name: chef.special.name });
+    expect(a.rage).toBe(0);
+    while (a.state === 'cast') sim.step();
+    a.attackCd = a.activeCd = 99;
+    a.rage = RAGE.max - .01;
+    // straight away again: only rage gates a special
+    expect(sim.step()).toContainEqual({ type: 'skill', a: 0, kind: 'special', name: chef.special.name });
+  });
 
-    while (sim.tick < 2 * TICK_RATE) sim.step();
-    expect(a.specialCd).toBe(0);
-    expect(a.special).toBe('locked');
-    expect(a.stats.specials).toBe(0);
-
-    a.rage = RAGE.max;
-    expect(sim.step()).toContainEqual({ type: 'skill', a: 0, kind: 'special', name: teacher.special.name });
+  it('fills rage from time passing, hits landed and hits taken', () => {
+    const chef = byId('chef')!;
+    const sim = new Sim([[chef], [chef]], 42);
+    const [a, b] = sim.fighters;
+    a.attackCd = b.attackCd = a.activeCd = b.activeCd = 99;
+    for (let i = 0; i < TICK_RATE; i++) sim.step();
+    expect(a.rage).toBeCloseTo(RAGE.passive, 1);
+    const before = { a: a.rage, b: b.rage };
+    sim.skillHit(a, b, 1);
+    expect(a.rage).toBeGreaterThan(before.a);
+    expect(b.rage).toBeGreaterThan(before.b);
+    expect(chef.special).not.toHaveProperty('cooldown');
   });
 
   it('makes Bountiful Harvest a high-impact cast after its long charge', () => {

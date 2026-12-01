@@ -21,7 +21,7 @@ export const sliceProps = (sheetPath: string, outDir: string, size = 256) => sli
  * every blob of pixels belongs to the cell its centre falls in, so a sprite that spills over a
  * cell edge stays whole. Returns { name: "<folder>/<name>.webp" } for the manifest.
  */
-export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow'; footedCount?: number; clampFrom?: number } = {}) {
+export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow' | 'solid'; footedCount?: number; clampFrom?: number; strictCells?: boolean } = {}) {
   const img: Img = await load(sheetPath);
   if (borderTransparency(img) < 0.6) removeBackground(img);
   const { width: w, height: h, data } = img;
@@ -52,11 +52,11 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
       for (const nb of [q - 1, q + 1, q - w, q + w]) {
         if (nb < 0 || nb >= w * h || label[nb] !== -1 || data[nb * 4 + 3] < 30) continue;
         if ((nb === q - 1 && x === 0) || (nb === q + 1 && x === w - 1)) continue;
-        if (clampFrom < COLS * ROWS) {
+        if (opts.strictCells || clampFrom < COLS * ROWS) {
           const origin = cellAt(x, y);
           const next = cellAt(nb % w, Math.floor(nb / w));
           // Faint glow from adjacent effects sometimes meets in a gutter.
-          if (origin !== next && (origin >= clampFrom || next >= clampFrom)) continue;
+          if (origin !== next && (opts.strictCells || origin >= clampFrom || next >= clampFrom)) continue;
         }
         label[nb] = id;
         stack.push(nb);
@@ -125,7 +125,7 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
  * from the nearest solid pixel, so the anti-aliasing stays but the tint goes. Glow sprites keep
  * their soft falloff (only the very faintest pixels go).
  */
-function defringe(img: Img, kindAt: (x: number, y: number) => 'icon' | 'glow' | 'atlas-glow') {
+function defringe(img: Img, kindAt: (x: number, y: number) => 'icon' | 'glow' | 'atlas-glow' | 'solid') {
   const { width: w, height: h, data } = img;
   const src = Buffer.from(data);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -140,7 +140,7 @@ function defringe(img: Img, kindAt: (x: number, y: number) => 'icon' | 'glow' | 
       continue;
     }
     const glow = kind === 'glow';
-    if (a < (glow ? 18 : 70)) {
+    if (a < (glow ? 18 : kind === 'solid' ? 228 : 70)) {
       data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
       continue;
     }

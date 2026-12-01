@@ -32,6 +32,10 @@ export interface CharArt {
   knockoutUrl?: string;
   skillTips?: SkillSheet['tips'];
   motion?: Record<MotionPose, Texture>;
+  sr?: {
+    frames: Record<string, Record<MotionPose, Texture>>;
+    load?: () => Promise<unknown>;
+  };
   bustUrl?: string;
   iconUrl?: string;
   rig: Rig;
@@ -42,7 +46,7 @@ export interface ArenaArt { name: string; texture: Texture; floor: Floor }
 interface Manifest {
   version: number;
   stamp?: number;
-  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: Floor }>;
   props?: Record<string, string>;
   /** gacha card icons and card effect sprites (art/PROMPTS_CARDS.md) */
@@ -51,6 +55,16 @@ interface Manifest {
   poster?: { landscape?: string; portrait?: string };
   /** menu emblems: mode-*, rank-*, district-*, trophy, star, lock, loader-badge */
   ui?: Record<string, string>;
+}
+
+async function loadMotion(motion: MotionSheet, version: string, boot = false) {
+  const loading = Assets.load<Texture>(BASE + motion.src + version);
+  const atlas = await (boot ? track(loading) : loading);
+  const { cell } = motion;
+  return Object.fromEntries(MOTION_POSES.map((pose, i) => [pose, new Texture({
+    source: atlas.source,
+    frame: new Rectangle(i % MOTION_COLUMNS * cell, Math.floor(i / MOTION_COLUMNS) * cell, cell, cell),
+  })])) as Record<MotionPose, Texture>;
 }
 
 const BASE = `${import.meta.env.BASE_URL}art/`;
@@ -82,7 +96,9 @@ export async function loadSkillArt(id: string) {
       pendingSkillAtlases.set(id, [...pendingSkillAtlases.get(id) ?? [], entry]);
     }
   });
-  await Promise.all([knockout, ...supplemental]);
+  const loadSr = art?.sr?.load;
+  if (art?.sr) art.sr.load = undefined;
+  await Promise.all([knockout, loadSr?.(), ...supplemental]);
 }
 export const combatArtKey = (id: string, part: string) => `combat/${id}/${part}`;
 export const combatIconUrl = (id: string, kind: string) => combatIcons.get(combatArtKey(id, `${kind}-icon`));
@@ -144,14 +160,27 @@ export async function loadArt(): Promise<void> {
         rig: c.rig, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v,
         knockoutUrl: c.knockout && BASE + c.knockout + v,
       };
-      if (c.motion) {
+      if (c.srProps) {
+        const frames: NonNullable<CharArt['sr']>['frames'] = {};
+        art.sr = {
+          frames,
+          load: () => Promise.allSettled([
+            ...Object.entries(c.srMotion ?? {}).filter(([variant]) => variant !== 'base').map(async ([variant, sheet]) => {
+              frames[variant] = await loadMotion(sheet, v);
+            }),
+            ...Object.entries({
+              ...c.srProps,
+              ...(id === 'pharmacist' ? Object.fromEntries(Object.entries(m.characters.priest?.srProps ?? {}).filter(([name]) => name.startsWith('sr-pharmacist-'))) : {}),
+            }).map(async ([name, url]) => {
+              props.set(name, await Assets.load<Texture>(BASE + url + v));
+            }),
+          ]),
+        };
+      }
+      const motion = c.srMotion?.base ?? c.motion;
+      if (motion) {
         try {
-          const sheet = await track(Assets.load<Texture>(BASE + c.motion.src + v));
-          const cell = c.motion.cell;
-          art.motion = Object.fromEntries(MOTION_POSES.map((pose, i) => [pose, new Texture({
-            source: sheet.source,
-            frame: new Rectangle(i % MOTION_COLUMNS * cell, Math.floor(i / MOTION_COLUMNS) * cell, cell, cell),
-          })])) as Record<MotionPose, Texture>;
+          art.motion = await loadMotion(motion, v, true);
         } catch (e) {
           console.warn(`art: couldn't load ${id} motion, using the layered rig`, e);
         }

@@ -49,8 +49,10 @@ button.back {
 }
 .picker-screen :is(.select-top, .desk-head) button.back { min-height: var(--sys-btn); padding: 0 13px 0 8px; }
 .desk-head .back::before { content: none; }
-/* svg.ui-icon beats the old `.portrait svg` rule, which matches every svg once body is .portrait */
-svg.ui-icon { width: 20px; height: 20px; flex: none; display: block; }
+/* The SVG selector also overrides the legacy portrait-wide SVG sizing. */
+:is(svg, img).ui-icon { width: 20px; height: 20px; flex: none; display: block; object-fit: contain; }
+.fight-utility { display: inline-flex; align-items: center; gap: 4px; }
+#controls .fight-utility .ui-icon { width: 17px; height: 17px; }
 @container (max-width: 560px) {
   button.back, .picker-screen :is(.select-top, .desk-head) button.back { width: var(--sys-btn); padding: 0; }
   button.back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

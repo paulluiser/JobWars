@@ -40,6 +40,7 @@
     "weaponPose": "carry"
   },
   "arenas": {
+    "orbit-deck": { "floor": { "x": 0.149, "y": 0.315, "w": 0.702, "h": 0.500 } },
     "market": {
       "floor": {
         "x": 0.1,

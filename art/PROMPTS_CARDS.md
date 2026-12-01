@@ -226,3 +226,28 @@ Rarity frames are drawn by the game (common #8fbf7a, rare #4c8dff, epic #a35cff)
 ## Expansion cards
 
 The five `expansion-01.png` through `expansion-05.png` files in `art/raw/cards/` use a 5 × 2 grid, read left to right and top to bottom. Use the fixed card IDs in `tools/art/cardnames.ts` to place or replace sprites. Use the base icons as the reference for warm outlines, painted shading and silhouettes. Leave transparent space around each icon so the sprites stay distinct when sliced.
+
+## Gacha families and device art
+
+Use the painted card icons as the style reference. Render game props in warm,
+three-quarter perspective with crisp dark outlines and readable silhouettes
+at 32 px. Use transparent alpha, equal cells, and clear gutters. Keep each
+subject wholly within its cell. Use simple paper, wood, and brass for base
+devices. Evolution subjects get gilded trim and a distinct silhouette.
+
+Save these sheets to `art/raw/cards`. Rows below list sprites left to right.
+
+| File | Grid | Cell order |
+|---|---|---|
+| `g2-base.png` | 3 × 3 | Green thermos, wooden clock, orange megaphone / shield generator with charge bar, wet-floor sign, red-cross med kit / caution tape ring, filled star, empty star |
+| `g2-evolutions.png` | 4 × 3 | Escort drones, Power Grid substation, Rivet Battery, Security Detail badges / Backup Generator, Field Hospital tent, Espresso Machine, Lockdown perimeter / Slip Hazard signs and spill, Pinball Route rail, Overtime Clock, Rally Speaker |
+| `g2-mods.png` | 4 × 3 | Twin rotors, hazard sticker, ammo crate, badge lanyard / radio antenna, kit handle, steam puff, two cones / puddle, rail extension, pendulum, speech bubble |
+| `g2-mods-pro.png` | 4 × 3 | Rear rotors and targeting lens, sparking cable, turret shield plate, holographic badge / coil, kit light, pressure gauge, small siren / beacon, chase lights, brass clock cog, sound rings |
+
+`npm run art` cuts the sheets and composes the upgrade pieces in
+`tools/art/gacha.ts`. It keeps the reused drone, turret, junction box, badge,
+and bumper art, and uses existing skill icons for the S and SR signatures.
+New tools use the cutout sprites as card art where a matching recycled
+illustration is unavailable. The pipeline uses the pick and epic effects for
+upgrade and evolution bursts and registers both device and card art for the
+four appearance levels.

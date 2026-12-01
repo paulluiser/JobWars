@@ -10,17 +10,19 @@ import type { Fighter } from '../sim/types';
  * Whether a swing connects is decided by reach and the attack table in the sim.
  */
 export function think(sim: Sim, f: Fighter) {
-  if (f.special === 'ready' && f.state !== 'stun' && f.state !== 'cast') {
+  const kit = kitOf(f);
+  if (f.special === 'ready' && f.state !== 'stun' && f.state !== 'cast' &&
+    (kit.special.canCast?.(sim, f, sim.foeOf(f)) ?? true)) {
     sim.castSpecial(f);
     return;
   }
   if (!sim.actionable(f)) return;
-  if (f.activeCd <= 0 && !sim.has(f, 'silence') && kitOf(f).active.canCast(sim, f, sim.foeOf(f))) {
+  if (f.activeCd <= 0 && !sim.has(f, 'silence') && kit.active.canCast(sim, f, sim.foeOf(f))) {
     sim.castActive(f);
     return;
   }
   if (f.attackCd > 0 || sim.has(f, 'disarm') || sim.has(f, 'charm')) return;
-  if (kitOf(f).noSwing?.(sim, f) || !sim.canStartSwing(f)) return;
+  if (kit.noSwing?.(sim, f) || !sim.canStartSwing(f)) return;
   if (sim.rng.chance(f.def.chargeChance)) sim.startCharge(f);
   else sim.startAttack(f);
 }

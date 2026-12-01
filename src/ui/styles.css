@@ -601,7 +601,7 @@ body.portrait .mini-grid { grid-template-columns: repeat(5, 1fr); }
 
 /* the pick overlay */
 #draft { position: absolute; inset: 0; z-index: 7; display: none; place-items: center; background: rgba(12,10,20,.72); backdrop-filter: blur(2px); }
-#draft.show { display: grid; animation: in-pop .25s ease-out; }
+#draft.show { display: grid; }
 .dr-box { width: min(calc(var(--u) * 70), 94%); display: flex; flex-direction: column; gap: calc(var(--u) * 1); color: var(--paper); }
 .dr-head { display: flex; align-items: center; gap: calc(var(--u) * 1); }
 .dr-team { display: flex; }

@@ -5,11 +5,17 @@ import { arenaArt, propTex, type ArenaArt } from './art';
 import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
 import { ARENA_W, TAG_SCALE } from '../sim/constants';
+import { TOOLS } from '../data/cardFamilies';
 import type { Sim } from '../sim/sim';
 import type { BattleSide, Fighter } from '../sim/types';
 import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS } from './fighterView';
 import { Fx } from './fx';
 import type { Juice } from './juice';
+
+/** stand-in colours for device bodies until the painted device art exists */
+const DEVICE_TINT: Record<string, number> = {
+  offense: 0xe0644b, defense: 0x5b8fd9, sustain: 0x52b56a, mobility: 0x3fb5a8, tempo: 0x9a6ad6, control: 0xf0c23a, team: 0xf08a3a,
+};
 
 export type Layout = 'landscape' | 'portrait';
 
@@ -36,6 +42,9 @@ export class Scene {
   app!: Application;
   world = new Container();
   private floor = new Container();
+  private lunarBackdrop?: Sprite;
+  private lunarFade = 0;
+  private viewedBattlefield = 0;
   private arena?: ArenaArt;
 
   private entities = new Container();
@@ -84,7 +93,7 @@ export class Scene {
     this.snapCamera();
   }
 
-  showAttackRange(team: BattleSide, fighter: Fighter | undefined, foe: Fighter | undefined, active: boolean, inRange: boolean, alpha: number, dt: number) {
+  showAttackRange(team: BattleSide, fighter: Fighter | undefined, foe: Fighter | undefined, active: boolean, inRange: boolean, alpha: number, dt: number, reach = fighter?.def.range ?? 0) {
     const cue = this.reachRings[team];
     cue.opacity = fighter ? Math.max(0, Math.min(1, cue.opacity + (active ? 8 : -6) * dt)) : 0;
     const { ring } = cue;
@@ -92,7 +101,7 @@ export class Scene {
     if (!ring.visible || !fighter) return;
 
     // Reach is measured from the attacker to the near edge of the opponent.
-    const radius = fighter.def.range + (foe?.def.radius ?? 0);
+    const radius = reach + (foe?.def.radius ?? 0);
     if (cue.radius !== radius || cue.inRange !== inRange) {
       cue.radius = radius;
       cue.inRange = inRange;
@@ -160,6 +169,8 @@ export class Scene {
   /** Painted arena from the art pipeline when there is one, else the drawn placeholder. */
   private drawArena() {
     for (const c of this.floor.removeChildren()) c.destroy();
+    this.lunarBackdrop = undefined;
+    this.lunarFade = 0;
     const art = this.arena;
     // painted floor is wider than deep (3/4 view): squash the world instead of stretching the art
     DEPTH.k = art ? Math.max(0.55, Math.min(1, art.floor.h / art.floor.w)) : 1;
@@ -239,6 +250,7 @@ export class Scene {
     for (const sp of this.hazardProps.values()) sp.destroy();
     this.hazardProps.clear();
     this.focus = null;
+    this.viewedBattlefield = 0;
     this.snapCamera();
   }
 
@@ -274,15 +286,20 @@ export class Scene {
   private drawHazards(sim: Sim) {
     const live = new Set<number>();
     for (const h of sim.hazards) {
+      if (sim.hazardBattlefield(h) !== this.viewedBattlefield) continue;
       live.add(h.id);
       let g = this.hazardViews.get(h.id);
       if (!g) {
         g = new Graphics();
         this.hazardViews.set(h.id, g);
-        const layer = ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam'].includes(h.kind) ? this.groundLayer : ['wall', 'turret'].includes(h.kind) ? this.entities : this.overFx;
+        const layer = h.data.device ? (h.kind === 'zone' ? this.groundLayer : this.entities) : ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam', 'puppet', 'pursuit-drone', 'stellar-core', 'gravity-well', 'sr-weather', 'sr-remedy', 'sr-fossil', 'sr-bulldog', 'sr-orbit'].includes(h.kind) ? this.groundLayer : ['wall', 'turret'].includes(h.kind) ? this.entities : this.overFx;
         layer.addChild(g);
       }
       g.clear();
+      if (h.data.device) {
+        this.drawDevice(g, h, sim);
+        continue;
+      }
       if (h.kind === 'trap') {
         // drop in with a bounce, charge up while arming, then crackle and blink while live
         const ARM = 0.6;
@@ -339,6 +356,98 @@ export class Scene {
     }
   }
 
+  /**
+   * Gacha devices. Every tool has four looks (levels 1–3 and its evolution), painted as `g2-<tool>-<n>`;
+   * until that art exists a code-drawn stand-in grows with the level and gains a gold rim when evolved.
+   * Followers hover behind the fighter's shoulder; nothing is ever attached to the fighter's rig.
+   */
+  private drawDevice(g: Graphics, h: Sim['hazards'][number], sim: Sim) {
+    const k = 1 / DEPTH.k;
+    const t = this.time;
+    const INK = 0x2a1d14, GOLD = 0xffd23f;
+    const tool = TOOLS[(h.data.tool ?? 1) - 1];
+    const level = Math.max(1, Math.min(4, h.data.level ?? 1));
+    const evo = level === 4;
+    const size = evo ? 1.3 : 1 + (level - 1) * .1;
+    const owner = sim.fighters[h.owner];
+    const team = TEAM_COLORS[owner.team];
+    const tint = DEVICE_TINT[tool?.attribute ?? 'offense'] ?? 0xe0644b;
+    const key = `g2-${tool?.id}-${level}`;
+    const lasting = h.life > 1e6;
+    const fade = Math.min(1, h.age / .25) * (lasting ? 1 : Math.min(1, (h.life - h.age) / .4));
+    g.alpha = 1;
+    const pips = (x: number, y: number) => {
+      if (evo) return;
+      for (let i = 0; i < level; i++) g.circle(x + (i - (level - 1) / 2) * 7, y, 2.4).fill(GOLD).stroke({ width: 1, color: INK });
+    };
+    switch (h.kind) {
+      case 'device-follow': {
+        const index = Math.max(0, owner.devices?.findIndex((d) => d.tool === h.data.tool) ?? 0);
+        const dx = [-30, 30, 0, -14, 14][index % 5];
+        const lift = [46, 46, 64, 58, 58][index % 5] + Math.sin(t * 3 + h.id) * 4;
+        const x = h.x + dx, y = h.y - lift * k;
+        g.ellipse(x, h.y, 12 * size, 5 * size).fill({ color: 0x000000, alpha: .18 });
+        if (evo) g.circle(x, y, 17 * size).stroke({ width: 2, color: GOLD, alpha: .45 + .25 * Math.sin(t * 5) });
+        g.zIndex = h.y - 40;
+        if (this.propFor(h, key, x, y, 40 * size, this.entities, { anchorY: .5, alpha: fade })) {
+          this.hazardProps.get(h.id)!.zIndex = owner.y - 1; // always behind its fighter
+          break;
+        }
+        g.circle(x, y, 11 * size).fill(tint).stroke({ width: evo ? 3.5 : 2.5, color: evo ? GOLD : INK });
+        g.circle(x - 3 * size, y - 3 * size, 3 * size).fill({ color: 0xffffff, alpha: .55 });
+        pips(x, y + 16 * size);
+        break;
+      }
+      case 'turret': {
+        const foe = sim.foeOf(owner);
+        const flipX = foe && foe.x < h.x ? -1 : 1;
+        g.ellipse(h.x, h.y, 22 * size, 9 * size).fill({ color: 0x000000, alpha: .25 }).stroke({ width: 2, color: team, alpha: .7 });
+        g.zIndex = h.y;
+        if (this.propFor(h, key, h.x, h.y, 58 * size, this.entities, { alpha: fade }) || this.propFor(h, 'turret', h.x, h.y, 52 * size, this.entities, { alpha: fade })) {
+          const sp = this.hazardProps.get(h.id)!;
+          sp.scale.x = Math.abs(sp.scale.x) * flipX;
+          break;
+        }
+        g.rect(h.x - 4, h.y - 24 * k, 8, 24 * k).fill(0x5b7083).stroke({ width: 2, color: INK });
+        g.circle(h.x, h.y - 28 * k, 12 * size).fill(evo ? GOLD : 0x9aa3ad).stroke({ width: 3, color: INK });
+        pips(h.x, h.y + 10);
+        break;
+      }
+      case 'med-kit': {
+        const pulse = (t * 1.2 + h.id * .1) % 1;
+        g.ellipse(h.x, h.y, h.r * (.6 + pulse * .5), h.r * .4 * (.6 + pulse * .5)).stroke({ width: 2, color: 0x52b56a, alpha: .6 * (1 - pulse) * fade });
+        if (evo) g.ellipse(h.x, h.y, h.r, h.r * .45).fill({ color: 0x52b56a, alpha: .16 * fade }).stroke({ width: 2.5, color: GOLD, alpha: .7 * fade });
+        g.zIndex = h.y;
+        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
+        g.roundRect(h.x - 13 * size, h.y - 18 * size * k, 26 * size, 18 * size * k, 4).fill(0xffffff).stroke({ width: 2.5, color: evo ? GOLD : INK });
+        g.rect(h.x - 2.5, h.y - 15 * size * k, 5, 12 * size * k).fill(0xe63946);
+        g.rect(h.x - 7, h.y - 11 * size * k, 14, 4 * k).fill(0xe63946);
+        break;
+      }
+      case 'wet-sign': {
+        g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0x6fc3ff, alpha: .22 * fade }).stroke({ width: 2, color: 0x9fd8ff, alpha: .55 * fade });
+        g.zIndex = h.y;
+        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
+        g.poly([h.x, h.y - 34 * size * k, h.x - 13 * size, h.y, h.x + 13 * size, h.y]).fill(0xffd60a).stroke({ width: 2.5, color: evo ? GOLD : INK });
+        g.rect(h.x - 1.5, h.y - 24 * size * k, 3, 10 * k).fill(INK);
+        break;
+      }
+      case 'zone': {
+        const wob = 1 + Math.sin(t * 4 + h.id) * .02;
+        g.ellipse(h.x, h.y, h.r * wob, h.r * .45 * wob).fill({ color: 0xffd60a, alpha: .14 * fade })
+          .stroke({ width: 4, color: evo ? GOLD : 0xffd60a, alpha: .85 * fade });
+        // caution stripes around the ring
+        for (let i = 0; i < 16; i += 2) {
+          const a0 = (i / 16) * Math.PI * 2 + t * .4, a1 = ((i + 1) / 16) * Math.PI * 2 + t * .4;
+          g.moveTo(h.x + Math.cos(a0) * h.r * wob, h.y + Math.sin(a0) * h.r * .45 * wob)
+            .lineTo(h.x + Math.cos(a1) * h.r * wob, h.y + Math.sin(a1) * h.r * .45 * wob).stroke({ width: 4, color: INK, alpha: .7 * fade });
+        }
+        this.propFor(h, key, h.x, h.y, h.r * 1.1, this.groundLayer, { anchorY: .5, alpha: .9 * fade });
+        break;
+      }
+    }
+  }
+
   /** M4 hazards: everything code-drawn and animated, upright on the squashed floor. */
   private drawHazard(g: Graphics, h: Sim['hazards'][number], sim: Sim) {
     const k = 1 / DEPTH.k;
@@ -349,6 +458,102 @@ export class Scene {
     const active = skillArtKey(owner, 'active-effect');
     const painted = ACTIVE_HAZARD_ART[h.kind] === owner && propTex(active);
     switch (h.kind) {
+      case 'sr-fossil':
+      case 'sr-bulldog': {
+        const dog = h.kind === 'sr-bulldog';
+        const facing = Math.cos(h.data.heading) < 0 ? -1 : 1;
+        const command = (h.data.commandUntil ?? 0) > sim.t;
+        const moving = Math.abs(h.vx) + Math.abs(h.vy) > 25;
+        const step = Math.floor(t * 10 + h.id) % 2 ? 'a' : 'b';
+        const name = dog
+          ? (h.data.flinchUntil ?? 0) > sim.t ? 'sr-bulldog-flinch'
+            : (command && sim.t >= h.data.lungeAt) || (h.data.recoverUntil ?? 0) - sim.t > .15 ? 'sr-bulldog-lunge'
+            : command || (h.data.biteAt ?? 0) > sim.t ? 'sr-bulldog-anticipate'
+            : (h.data.recoverUntil ?? 0) > sim.t ? 'sr-bulldog-brace'
+            : moving ? 'sr-bulldog-run-' + step : 'sr-bulldog-idle'
+          : `sr-fossil-${['jaw', 'tail', 'claw'][h.data.shape]}-idle`;
+        const team = TEAM_COLORS[sim.fighters[h.owner].team];
+        g.ellipse(h.x, h.y, 24, 11 * k).fill({ color: 0, alpha: .22 }).stroke({ color: team, width: 2, alpha: .8 });
+        if (this.propFor(h, name, h.x, h.y, dog ? 62 : 76, this.entities, { anchorY: .94 })) {
+          const sprite = this.hazardProps.get(h.id)!;
+          sprite.scale.x = Math.abs(sprite.scale.x) * facing;
+        } else g.circle(h.x, h.y - 18 * k, 14).fill(dog ? 0xc7a588 : 0x9de8d6).stroke({ color: INK, width: 3 });
+        const hp = Math.max(0, h.data.hp / h.data.maxHp);
+        g.roundRect(h.x - 16, h.y + 8 * k, 32, 6 * k, 2).fill(INK);
+        if (hp > 0) g.rect(h.x - 14, h.y + 10 * k, 28 * hp, 2.5 * k).fill(team);
+        break;
+      }
+      case 'sr-weather': {
+        if (h.data.weather === 1) {
+          const heading = Math.atan2(h.vy, h.vx);
+          g.arc(h.x, h.y, h.r, heading - Math.PI / 2, heading + Math.PI / 2)
+            .stroke({ color: 0xded6ff, width: 4, alpha: .72 });
+          this.propFor(h, 'sr-gust', h.x, h.y, h.r * 1.35, this.groundLayer, { anchorY: .55, alpha: .63, rot: heading });
+        } else if (h.data.weather === 2) {
+          const dx = h.data.x2 - h.x, dy = h.data.y2 - h.y;
+          const len = Math.hypot(dx, dy);
+          const px = len > 0 ? -dy * h.r / len : 0, py = len > 0 ? dx * h.r / len : h.r;
+          g.poly([h.x + px, h.y + py, h.data.x2 + px, h.data.y2 + py, h.data.x2 - px, h.data.y2 - py, h.x - px, h.y - py])
+            .fill({ color: 0x5794e1, alpha: .26 }).stroke({ color: 0xafdeff, width: 2, alpha: .65 });
+          for (let i = 1; i < 5; i++) {
+            const a = (t * .55 + i / 5) % 1;
+            g.ellipse(h.x + dx * a, h.y + dy * a, 5 + 6 * a, 3 + 3 * a)
+              .stroke({ color: 0xe3f3ff, width: 1.8, alpha: .3 });
+          }
+        }
+        break;
+      }
+      case 'sr-remedy': {
+        const color = h.data.patch ? 0xe089c6 : 0x72dba9;
+        g.circle(h.x, h.y, h.r).fill({ color, alpha: .19 }).stroke({ color, width: 2.5, alpha: .75 });
+        g.circle(h.x, h.y, h.r * (.3 + ((h.age * 2) % .65)))
+          .stroke({ color, width: 2, alpha: .3 });
+        break;
+      }
+      case 'sr-orbit':
+        if (h.data.lifted) g.circle(h.x, h.y, h.r).stroke({ color: 0xb5bcff, width: 1.6, alpha: .27 });
+        break;
+      case 'pursuit-drone': {
+        const amber = !!h.data.flank;
+        const color = amber ? 0xffca76 : 0x74eadc;
+        const y = h.y - (58 + Math.sin(t * 7 + h.id) * 6) * k;
+        g.ellipse(h.x, h.y, 21, 9 * k).fill({ color: 0, alpha: .24 })
+          .stroke({ color: TEAM_COLORS[sim.fighters[h.owner].team], width: 2.4, alpha: .72 });
+        if (!this.propFor(h, amber ? 'sr-drone-amber' : 'sr-drone-teal', h.x, y, 63, this.overFx, { anchorY: .5 })) {
+          g.circle(h.x, y, 15).fill({ color, alpha: .85 }).stroke({ color: INK, width: 3 });
+        }
+        break;
+      }
+      case 'puppet': {
+        const color = TEAM_COLORS[sim.fighters[h.owner].team];
+        const body = h.data.slot ? 'sr-puppet-blue' : 'sr-puppet-red';
+        const lunge = h.data.nextPulse - sim.t > 1.03;
+        const pose = h.data.finalAct || lunge ? body + '-lunge' : body;
+        g.ellipse(h.x, h.y, 23, 11 * k).fill({ color: 0, alpha: .22 }).stroke({ color, width: 2.5 });
+        if (!this.propFor(h, propTex(pose) ? pose : body, h.x, h.y, 76, this.entities, { anchorY: .97 })) {
+          g.circle(h.x, h.y - 25 * k, 15).fill({ color, alpha: .8 }).stroke({ color: INK, width: 3 });
+        }
+        // Draw the health strip at the puppet's feet so its body cannot obscure it.
+        const hp = Math.max(0, h.data.hp / h.data.maxHp);
+        g.roundRect(h.x - 17, h.y + 9 * k, 34, 7 * k, 2).fill(INK);
+        if (hp > 0) g.rect(h.x - 15, h.y + 11 * k, 30 * hp, 3 * k).fill(color);
+        break;
+      }
+      case 'stellar-core': {
+        g.circle(h.x, h.y, 24).stroke({ color: 0xead390, width: 2, alpha: .52 });
+        if (!this.propFor(h, 'stellar-core', h.x, h.y - 10 * k, 44, this.groundLayer, { anchorY: .55 })) {
+          g.circle(h.x, h.y, 8).fill(0xffe495);
+        }
+        break;
+      }
+      case 'gravity-well': {
+        const power = Math.min(1, h.age / h.life);
+        g.circle(h.x, h.y, h.r).fill({ color: 0x38234d, alpha: .14 + power * .12 })
+          .stroke({ color: 0xd8bbfa, width: 2.5, alpha: .74 });
+        g.circle(h.x, h.y, h.r * (.85 - power * .55)).stroke({ color: 0xddbafa, width: 2, alpha: .32 });
+        this.propFor(h, 'gravity-well', h.x, h.y, h.r * .8, this.groundLayer, { anchorY: .5, alpha: .85 });
+        break;
+      }
       case 'crop': {
         const grow = Math.min(1, h.age / 6);
         if (grow < 1 ? this.propFor(h, 'sprout', h.x, h.y, 26 + 22 * grow, this.groundLayer, { rot: Math.sin(t * 3 + h.id) * 0.08 })
@@ -492,10 +697,41 @@ export class Scene {
     if (h.kind === 'wall' || h.kind === 'turret') g.zIndex = h.y;
   }
 
-  render(sim: Sim, alpha: number, dt: number, simDt: number) {
+  syncBattlefield(sim: Sim, viewer?: BattleSide) {
+    const inOrbit = sim.fighters.find(f => sim.alive(f) && sim.battlefield(f) && (viewer === undefined || f.team === viewer));
+    const view = inOrbit ? sim.battlefield(inOrbit) : 0;
+    if (view !== this.viewedBattlefield) this.fx.clear();
+    this.viewedBattlefield = view;
+    return view;
+  }
+
+  private drawLunarBackdrop(sim: Sim, dt: number, viewer?: BattleSide) {
+    const view = this.syncBattlefield(sim, viewer);
+    this.lunarFade += (Number(view !== 0) - this.lunarFade) * Math.min(1, 8 * dt);
+    if (this.lunarFade > .01 && !this.lunarBackdrop) {
+      const painting = propTex('sr-moon-crater');
+      if (painting) {
+        const sp = this.lunarBackdrop = new Sprite(painting);
+        sp.width = this.arenaSize / .70;
+        sp.height = this.arenaSize / .48;
+        sp.position.set(-sp.width * .15, -sp.height * .32);
+        this.floor.addChild(sp);
+      }
+    }
+    if (this.lunarBackdrop) {
+      this.lunarBackdrop.alpha = this.lunarFade;
+      this.lunarBackdrop.visible = this.lunarFade > .01;
+    }
+  }
+
+  render(sim: Sim, alpha: number, dt: number, simDt: number, viewer?: BattleSide) {
     const combatDt = dt * COMBAT_PACE;
     this.time += combatDt;
-    for (const v of this.views) v.update(alpha, combatDt, simDt, sim.t);
+    this.drawLunarBackdrop(sim, dt, viewer);
+    for (const [i, v] of this.views.entries()) {
+      v.root.visible = sim.battlefield(sim.fighters[i]) === this.viewedBattlefield;
+      v.update(alpha, combatDt, simDt, sim.t);
+    }
     this.drawHazards(sim);
     this.fx.update(combatDt, simDt);
 
@@ -519,7 +755,7 @@ export class Scene {
     const j = this.juice;
     const z = this.zoom * (1 + j.punch * (sim.opts.royale ? 0.45 : 1));
     this.world.pivot.set(this.camX, this.camY);
-    this.world.position.set(fit.sx + j.shakeX, fit.sy + j.shakeY);
+    this.world.position.set(fit.sx + j.shakeX + j.kickX, fit.sy + j.shakeY + j.kickY);
     this.world.scale.set(z, z * DEPTH.k);
     this.world.rotation = j.shakeRot;
   }

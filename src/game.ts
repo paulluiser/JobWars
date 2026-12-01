@@ -1,3 +1,5 @@
+import { srStrikeWarning } from './sim/kitsSrForms';
+import { srVariant } from './render/srArt';
 import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
 import { PvpChat } from './ui/pvpChat';
@@ -8,20 +10,24 @@ import { DEFAULT_ARENA, isArenaId, resolveArena, storyArena, type ArenaChoice } 
 import { COMBAT_PACE, DT } from './sim/constants';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
-import { CARD_BY_ID, GACHA, type Card } from './data/cards';
-import { cpuPick, gachaFormat, gachaOpts, offersFor, type Pick } from './modes/gacha';
-import { DraftOverlay, buffPanelHtml } from './ui/cards';
+import { CARD_BY_ID, type Card } from './data/cardsLegacy';
+import { FAMILY_BY_ID, type FamilyCard } from './data/cardFamilies';
+import { draftTick, gachaFormat, gachaOpts, goldenDraft, loadoutFromCards, type Pick } from './modes/gacha';
+import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from './modes/gachaDraft';
+import { gachaOpts as legacyOpts, cpuPick as legacyCpu, offersFor as legacyOffers } from './modes/gachaLegacy';
+import { DraftOverlay, LiveDraftTray, buffPanelHtml } from './ui/cards';
+import { feelOn, impactKind } from './render/feel';
 import { queueTime, renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
 import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
-import { roomCheckpoint, roomSimulation, stepRoom, SURGE_TICKS, targetTick } from './net/roomSim';
+import { roomCheckpoint, roomSimulation, stepRoom, targetTick } from './net/roomSim';
 import { normalizeDisplayName, type RoomView } from './net/roomWire';
 import { loadProfile, recordResult, tierOf, type RatingChange } from './modes/mmr';
 import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
 import { attackStyle } from './data/attackStyles';
 import { castEffectFor, skillArtKey } from './render/skillSheet';
-import { combatArtKey, loadArt, posterUrl, propTex } from './render/art';
+import { charArt, combatArtKey, loadArt, posterUrl, propTex } from './render/art';
 import { DEPTH } from './render/depth';
 import { Juice } from './render/juice';
 import { Scene, type Layout } from './render/scene';
@@ -53,10 +59,11 @@ export interface MatchSpec {
   /** cards a side starts with on top of its draft (Story) */
   startCards?: [string[], string[]];
   /** the draft and pacing recorded in a share link */
-  sharedDraft?: { log: Pick[]; legacy: boolean; contextual?: boolean };
+  sharedDraft?: { log: Pick[]; legacy: boolean; contextual?: boolean; families?: boolean };
   /** how many of the picks fight for Blue (default: half). Story handicaps are 1 vs 2. */
   blue?: number;
   /** the other player's picks (online PvP) */
+  cpuDraftSkill?: 'random' | 'smart';
   remote?: {
     pick(team: Team, pick: number, offers: (reroll: number) => Card[]): Promise<string>;
     send(team: Team, pick: number, reroll: number, id: string): void;
@@ -75,6 +82,7 @@ const ROYALE_RESULTS = '<button class="primary" data-act="pvprematch">Rematch</b
 interface RoomRun {
   match: number;
   draft: number;
+  waitingSince?: number;
   report: string;
   repair: string;
   blocked: boolean;
@@ -135,6 +143,11 @@ export class Game {
   /** picks loaded from a share link: used instead of asking anyone */
   private drafting = false;
   draft!: DraftOverlay;
+  /** game-feel pass: which special cast already showed its impact frame, per fighter */
+  private specialFrames = new Map<number, number>();
+  /** whether a person picked in the last draft round (plays the exit and the resume beat) */
+  private lastDraftHuman = false;
+  liveDraft!: LiveDraftTray;
   title!: TitleScreen;
   private buffsEl!: HTMLElement;
   private ended = false;
@@ -147,6 +160,7 @@ export class Game {
     this.cutscene = new Cutscene(stage);
     this.intro = new Intro(stage, () => this.skipIntro());
     this.draft = new DraftOverlay(stage);
+    this.liveDraft = new LiveDraftTray(stage);
     this.title = new TitleScreen(stage);
     const poster = posterUrl(document.body.classList.contains('portrait'));
     if (poster) document.documentElement.style.setProperty('--poster', `url('${poster}')`);
@@ -184,10 +198,11 @@ export class Game {
     const s = q.get('seed');
     this.urlSeed = s ? Number(s) : null;
     // ?g=0.0.hard-hat,1.0.phoenix,…  = a Gacha match's whole draft (team.pick.card)
-    const g = q.get('g');
+    const families = q.has('g2');
+    const g = q.get('g2') ?? q.get('g');
     if (g) {
-      const log = g.split(',').map((x) => x.split('.')).filter((x) => x.length === 3 && CARD_BY_ID.has(x[2])).map(([t, p, id]) => ({ team: Number(t) as Team, pick: Number(p), id }));
-      this.spec = { kind: 'cpu', gacha: true, control: ['cpu', 'cpu'], sharedDraft: { log, legacy: !['2', '3'].includes(q.get('gv') ?? ''), contextual: q.get('gv') === '3' } };
+      const log = g.split(',').map((x) => x.split('.')).filter((x) => x.length === 3 && /^[01]$/.test(x[0]) && /^\d{1,2}$/.test(x[1]) && (families ? FAMILY_BY_ID : CARD_BY_ID).has(x[2])).map(([t, p, id]) => ({ team: Number(t) as Team, pick: Number(p), id }));
+      this.spec = { kind: 'cpu', gacha: true, control: ['cpu', 'cpu'], sharedDraft: { log, families, legacy: !families && !['2', '3'].includes(q.get('gv') ?? ''), contextual: families || q.get('gv') === '3' } };
     }
     const arena = q.get('arena');
     if (arena !== null && isArenaId(arena)) this.spec = { ...this.spec, arena };
@@ -287,8 +302,9 @@ export class Game {
     u.searchParams.set('seed', String(this.seed));
     if (this.scene.arenaId !== DEFAULT_ARENA) u.searchParams.set('arena', this.scene.arenaId);
     if (this.spec.gacha && this.draftLog.length) {
-      u.searchParams.set('g', this.draftLog.map((p) => `${p.team}.${p.pick}.${p.id}`).join(','));
-      if (!this.spec.sharedDraft?.legacy) u.searchParams.set('gv', this.spec.sharedDraft && !this.spec.sharedDraft.contextual ? '2' : '3');
+      const families = !this.spec.sharedDraft || this.spec.sharedDraft.families;
+      u.searchParams.set(families ? 'g2' : 'g', this.draftLog.map((p) => `${p.team}.${p.pick}.${p.id}`).join(','));
+      if (!families && !this.spec.sharedDraft?.legacy) u.searchParams.set('gv', this.spec.sharedDraft && !this.spec.sharedDraft.contextual ? '2' : '3');
     }
     return u.toString();
   }
@@ -361,6 +377,7 @@ export class Game {
     this.started = false;
     this.drafting = false;
     this.draft?.cancel();
+    this.liveDraft?.cancel();
     this.chat?.reset();
     this.hideBuffs();
     this.paused = false;
@@ -753,7 +770,7 @@ export class Game {
 
     if (!view.lineups) return;
     const run = this.roomRun ??= { match: view.match, draft: -1, report: '', repair: '', blocked: false, shownResult: false, fightBuilt: false };
-    if (view.phase === 'draft' && view.pick === 0 && !run.fightBuilt) {
+    if (view.phase === 'draft' && view.pick < 2 && !run.fightBuilt) {
       this.panel.classList.remove('show', 'wide');
       document.body.classList.remove('selecting');
       document.body.classList.add('pvp', 'drafting');
@@ -774,14 +791,18 @@ export class Game {
       };
       this.draftLog = view.log;
       this.started = true;
-      this.newFight(view.seed, royale || PVP_MODES[view.mode].manual ? roomSimulation(view) : undefined);
+      this.newFight(view.seed, roomSimulation(view));
       document.body.classList.add('pvp');
       run.fightBuilt = true;
     }
     this.draftLog = view.log;
     if (view.phase !== 'draft') {
-      this.draft.cancel();
+      if (this.draft.visible) void this.draft.outro(); // the room resolved the draft: play the exit
       document.body.classList.remove('drafting');
+    }
+    if (!view.live) this.liveDraft.cancel();
+    if (view.auto?.includes(view.team) && view.log.some(p => p.pick === view.pick && p.team === view.team) && run.draft === view.pick) {
+      this.liveDraft.feedback('Auto-picked');
     }
     if (view.phase === 'result' && view.result) {
       if (!run.shownResult) this.showRoomResult(view, run);
@@ -791,7 +812,7 @@ export class Game {
     if (view.repair && run.repair !== view.repair.hash) {
       run.repair = view.repair.hash;
       const repaired = roomSimulation(view);
-      const draft = SURGE_TICKS.indexOf(view.repair.tick) + 1;
+      const draft = REVAMP.goldenPicks.find(pick => draftTick(pick) === view.repair!.tick);
       const log = draft ? view.log.filter((pick) => pick.pick < draft) : view.log;
       stepRoom(repaired, log, view.repair.tick);
       if (roomCheckpoint(repaired) === view.repair.hash) {
@@ -804,7 +825,7 @@ export class Game {
         this.hud.callout('Simulation differs. Waiting for the room result.', '#ffb02e');
       }
     }
-    if (view.phase === 'draft') this.showRoomDraft(room, view, run);
+    if (view.phase === 'draft' || view.live) this.showRoomDraft(room, view, run);
   }
 
   private showRoyaleLobby(room: RoomClient, view: RoomView) {
@@ -838,44 +859,45 @@ export class Game {
   private showRoomDraft(room: RoomClient, view: RoomView, run: RoomRun) {
     if (run.draft === view.pick) return;
     run.draft = view.pick;
+    if (view.eligible && !view.eligible.includes(view.team) || view.chosen) return;
     this.hideBuffs();
-    if (view.eligible && !view.eligible.includes(view.team)) {
-      this.hud.callout('SURVIVORS ARE DRAFTING');
-      return;
-    }
-    if (view.chosen) {
-      document.body.classList.remove('drafting');
-      this.hud.callout('WAITING FOR OTHER PICKS');
+    const { team, pick } = view;
+    const fighters = view.lineups![team].map(id => byId(id)!);
+    const loadout = loadoutOf(view.log, team);
+    const golden = goldenDraft(pick);
+    let reroll = view.rerolls;
+    const offers = () => offersFor(view.seed, team, pick, reroll, fighters, loadout, gachaFormat(PVP_MODES[view.mode]));
+    const rerollCards = () => {
+      room.send({ t: 'reroll', match: view.match, pick, reroll: ++reroll });
+      return offers();
+    };
+    const submit = (card: Card) => {
+      if (this.roomLink === room && room.view.match === view.match && room.view.pick === pick && (room.view.phase === 'draft' || room.view.live)) {
+        room.send({ t: 'card', match: view.match, pick, reroll, id: card.id });
+      }
+    };
+    if (view.live) {
+      this.liveDraft.show(offers(), loadout, rerollsFor(pick) - reroll, rerollCards, submit, this.select.detailed);
+      this.liveDraft.update(Math.max(0, (view.live.closeAt - room.clock()) / 1000));
+      this.sfx.ui('tab');
       return;
     }
     this.chat.close(false);
     document.body.classList.add('drafting');
-    const team = view.team;
-    const fighters = view.lineups![team].map((id) => byId(id)!);
-    const owned = (side: BattleSide) => view.log.filter((p) => p.team === side).map((p) => p.id);
-    let reroll = view.rerolls;
-    const offers = () => offersFor(view.seed, team, view.pick, reroll, fighters, owned(team), gachaFormat(PVP_MODES[view.mode]));
-    void this.draft.pick({
-      title: view.pick === 0 ? 'Choose your first card' : `Card pick ${view.pick + 1}`,
-      subtitle: PVP_MODES[view.mode].royale ? 'The fight resumes when all survivors are ready.' : 'Both players resume together after the draft.',
-      offers: offers(), rerollsLeft: GACHA.rerolls - reroll,
-      timer: Math.max(1, Math.ceil((view.at - room.clock()) / 1000)), serverDeadline: true,
-      detailed: this.select.detailed, team: fighters, owned: owned(team),
-      rivalOwned: PVP_MODES[view.mode].royale ? [] : owned((1 - team) as Team),
-      rivalName: PVP_MODES[view.mode].royale ? '' : view.playerNames[1 - team],
-    }, () => {
-      reroll++;
-      room.send({ t: 'reroll', match: view.match, pick: view.pick, reroll });
-      return offers();
-    }).then((card) => {
-      if (this.roomLink === room && room.view.match === view.match && room.view.phase === 'draft' && room.view.pick === view.pick) {
-        room.send({ t: 'card', match: view.match, pick: view.pick, reroll, id: card.id });
-        if (PVP_MODES[view.mode].royale) {
-          document.body.classList.remove('drafting');
-          this.hud.callout('WAITING FOR OTHER PICKS');
-        }
-      }
-    });
+    if (golden) this.sfx.jingle('intro');
+    void (async () => {
+      if (pick !== 1 || !this.draft.visible) await this.draft.intro(...this.draftBanner(pick, golden, REVAMP.schedule.length), golden);
+      if (this.roomLink !== room || room.view.match !== view.match || room.view.pick !== pick || room.view.phase !== 'draft') return;
+      const card = await this.draft.pick({
+        title: this.draftTitle(pick, golden),
+        subtitle: pick < 2 ? 'Build your opening loadout.' : 'Combat resumes when everyone has picked.',
+        offers: offers(), rerollsLeft: rerollsFor(pick) - reroll,
+        timer: Math.max(1, Math.ceil((room.view.at - room.clock()) / 1000)), serverDeadline: true,
+        detailed: this.select.detailed, team: fighters, owned: [],
+        rivalOwned: [], rivalName: '', loadout, golden, pick,
+      }, rerollCards);
+      submit(card);
+    })();
   }
 
   private showRoomResult(view: RoomView, run: RoomRun) {
@@ -962,6 +984,7 @@ export class Game {
     const view = room.view;
     if (!run.fightBuilt || run.shownResult || run.blocked || !this.started) return 0;
     const current = room.clock();
+    if (view.live) this.liveDraft.update(Math.max(0, (view.live.closeAt - current) / 1000));
     if (view.phase === 'fight' && current < view.at) return 0;
     if (this.introT > 0) {
       if (view.phase === 'fight') {
@@ -1007,6 +1030,11 @@ export class Game {
         for (const event of events) if (event.type === 'ko') this.showElimination(event);
       }
     }, view.inputs);
+    const pending = this.sim.pendingDraft;
+    if (pending?.live && this.sim.tick >= pending.applyAt && target >= pending.applyAt) {
+      run.waitingSince ??= current;
+      if (current - run.waitingSince >= 1500) this.hud.callout('Waiting for the room’s draft result', '#ffd23f');
+    } else run.waitingSince = undefined;
     if (this.sim.over || (this.sim.paused && !manual)) {
       const id = `${this.sim.tick}:${this.sim.over}`;
       if (run.report !== id) {
@@ -1123,7 +1151,10 @@ export class Game {
         pick: (t, n, offers) => Promise.race([
           sess.wait((m): m is Extract<Msg, { t: 'card' }> => m.t === 'card' && m.team === t && m.pick === n &&
             offers(m.reroll).some((card) => card.id === m.id)).then((m) => m.id),
-          closed.then(() => cpuPick(seed, t, n, offers(0))?.id ?? ''),
+          closed.then(() => {
+            const ids = [...(this.spec.startCards?.[t] ?? []), ...this.draftLog.filter(p => p.team === t && p.pick < n).map(p => p.id)];
+            return cpuPick(seed, t, n, offers(0) as FamilyCard[], loadoutFromCards(ids))?.id ?? '';
+          }),
         ]),
         send: (t, n, reroll, id) => sess.send({ t: 'card', team: t, pick: n, reroll, id }),
       },
@@ -1267,7 +1298,7 @@ export class Game {
     this.tourney = null;
     const o = l.opts ?? {};
     const extra: Partial<SimOpts> = {};
-    for (const k of ['teamHpMul', 'timeLimit', 'hpMul', 'startHpPct', 'surgeEvery'] as const) if (o[k] !== undefined) (extra as Record<string, unknown>)[k] = o[k];
+    for (const k of ['teamHpMul', 'timeLimit', 'hpMul', 'startHpPct', 'draftRules'] as const) if (o[k] !== undefined) (extra as Record<string, unknown>)[k] = o[k];
     if (l.classic && !extra.timeLimit) extra.timeLimit = 99;
     let outcome = { won: false, stars: 0, reason: '' };
     let recruits: FighterDef[] = [];
@@ -1279,6 +1310,7 @@ export class Game {
       control: ['human', 'cpu'],
       names: ['You', enemies.map((d) => d.displayName).join(' & ')],
       startCards: [o.myCards ?? [], o.enemyCards ?? []],
+      cpuDraftSkill: l.chapter === 1 && !l.id.endsWith('-4') ? 'random' : 'smart',
       extra,
       onEnd: (sim) => {
         outcome = judge(l, sim);
@@ -1409,9 +1441,9 @@ export class Game {
       document.body.classList.add('drafting');
       this.sfx.mood('menu');
       const spec = this.spec;
-      const ok = await this.draftRound(0);
+      if (!await this.draftRound(0) || spec !== this.spec) return;
+      if ((!spec.sharedDraft || spec.sharedDraft.families) && (!await this.draftRound(1) || spec !== this.spec)) return;
       document.body.classList.remove('drafting');
-      if (!ok || spec !== this.spec) return; // left during the draft
     }
     this.started = true;
     this.newFight(seed);
@@ -1419,10 +1451,13 @@ export class Game {
 
   /** Sim options for the current match (Gacha settings, Story twists, starting cards). */
   private simOpts(): SimOpts {
-    const pre = (t: Team) => [...(this.spec.startCards?.[t] ?? []), ...this.draftLog.filter((p) => p.team === t && p.pick === 0).map((p) => p.id)];
-    const format = this.spec.sharedDraft && !this.spec.sharedDraft.contextual ? undefined : gachaFormat({ tag: this.picks.length === 4, manual: !!this.spec.extra?.manual });
-    const base: SimOpts = this.spec.gacha ? gachaOpts([pre(0), pre(1)], format) : { cards: [pre(0), pre(1)] };
-    if (this.spec.sharedDraft?.legacy) Object.assign(base, { hpMul: 4.2, timeLimit: 180, surgeEvery: 20, overtimeAt: 100 });
+    const shared = this.spec.sharedDraft;
+    const families = this.spec.gacha && (!shared || shared.families);
+    const pre = (t: Team) => [...(this.spec.startCards?.[t] ?? []), ...this.draftLog.filter(p => p.team === t && p.pick < (families ? 2 : 1)).map(p => p.id)];
+    const format = shared && !shared.contextual ? undefined : gachaFormat({ tag: this.teams().some(team => team.length > 1), manual: !!this.spec.extra?.manual });
+    const start = [pre(0), pre(1)];
+    const base: SimOpts = families ? gachaOpts(start, format) : this.spec.gacha ? legacyOpts(start, format) : { cards: start };
+    if (shared?.legacy) Object.assign(base, { hpMul: 4.2, timeLimit: 180, surgeEvery: 20, overtimeAt: 100 });
     return { ...base, ...this.spec.extra };
   }
 
@@ -1441,65 +1476,115 @@ export class Game {
    * the draft overlay for you, a seeded random pick for the CPU, the network for a remote player.
    * Resolves false if the match was abandoned meanwhile.
    */
-  private async draftRound(pick: number): Promise<boolean> {
+  private draftTitle(pick: number, golden: boolean) {
+    return pick === 0 ? 'Choose an opening tool' : pick === 1 ? 'Choose an opening perk' : golden ? 'Golden draft' : 'Card draft';
+  }
+
+  private async draftRound(pick: number, live = false): Promise<boolean> {
     const spec = this.spec;
     const teams = this.teams();
-    const format = gachaFormat({ tag: teams.every((team) => team.length === 2), manual: !!spec.extra?.manual });
-    const owned = (t: Team) => [...(spec.startCards?.[t] ?? []), ...this.draftLog.filter((p) => p.team === t).map((p) => p.id)];
-    const choose = async (t: Team): Promise<string> => {
+    const rules = spec.extra?.draftRules ?? REVAMP;
+    const format = gachaFormat({ tag: teams.some(team => team.length > 1), manual: !!spec.extra?.manual });
+    const families = !spec.sharedDraft || spec.sharedDraft.families;
+    const golden = !!families && goldenDraft(pick, rules);
+    let humanDrafted = false;
+    const choose = async (team: Team): Promise<string> => {
       let reroll = 0;
-      const preset = spec.sharedDraft?.log.find((p) => p.team === t && p.pick === pick);
+      const preset = spec.sharedDraft?.log.find(p => p.team === team && p.pick === pick);
       if (preset) return preset.id;
-      const offers = (attempt = reroll) => offersFor(this.seed, t, pick, attempt, teams[t], owned(t), format);
-      const side = spec.control[t];
-      if (side === 'cpu') return cpuPick(this.seed, t, pick, offers())?.id ?? '';
-      if (side === 'remote') return spec.remote ? spec.remote.pick(t, pick, offers) : '';
-      const first = offers();
-      if (!first.length) return '';
-      const names = spec.names ?? ['You', 'CPU'];
-      this.chat.close(false);
-      const card: Card = await this.draft.pick({
-        title: pick === 0 ? 'Choose your first card' : `Card pick ${pick + 1}`,
-        subtitle: pick === 0 ? `Draft every ${spec.extra?.surgeEvery ?? GACHA.surgeEvery} seconds of combat. Both sides share the round’s rarity.` : `${Math.round(this.sim?.t ?? 0)}s · the fight is paused`,
-        offers: first,
-        rerollsLeft: GACHA.rerolls - reroll,
-        timer: pick === 0 ? 25 : 12,
-        detailed: this.select.detailed,
-        team: teams[t],
-        owned: owned(t),
-        rivalOwned: owned((1 - t) as Team),
-        rivalName: names[1 - t],
-      }, () => {
+      const ids = [...(spec.startCards?.[team] ?? []), ...this.draftLog.filter(p => p.team === team && p.pick < pick).map(p => p.id)];
+      if (!families) return legacyCpu(this.seed, team, pick, legacyOffers(this.seed, team, pick, 0, teams[team], ids, format))?.id ?? '';
+      const loadout = loadoutFromCards(ids);
+      const offers = (attempt = reroll) => offersFor(this.seed, team, pick, attempt, teams[team], loadout, format, rules.goldenPicks);
+      const fallback = () => cpuPick(this.seed, team, pick, offers(), loadout, spec.cpuDraftSkill);
+      if (spec.control[team] === 'cpu') return fallback().id;
+      if (spec.control[team] === 'remote') return spec.remote?.pick(team, pick, offers) ?? '';
+      const rerollCards = () => {
         reroll++;
         this.sfx.ui('tab');
         return offers();
-      });
+      };
+      const count = rerollsFor(pick, rules.goldenPicks);
+      let card: Card;
+      if (live) {
+        card = await new Promise<Card>(resolve => this.liveDraft.show(offers(), loadout, count, rerollCards, resolve, this.select.detailed, fallback));
+      } else {
+        this.chat.close(false);
+        if (golden) this.sfx.jingle('intro');
+        // the second opening pick follows straight on from the first: no second banner
+        if (pick !== 1 || !this.draft.visible) await this.draft.intro(...this.draftBanner(pick, golden, rules.schedule.length), golden);
+        if (spec !== this.spec) return '';
+        humanDrafted = true;
+        card = await this.draft.pick({
+          title: this.draftTitle(pick, golden),
+          subtitle: pick === 0 ? 'Tools act on their own.' : pick === 1 ? 'Level a paired tool to level 3 to evolve it in a golden draft.' : 'Combat is paused while you draft.',
+          offers: offers(), rerollsLeft: count, timer: pick < 2 ? 25 : 12,
+          detailed: this.select.detailed, team: teams[team], owned: [], rivalOwned: [], rivalName: '',
+          loadout, golden, pick, fallback,
+        }, rerollCards);
+      }
       this.sfx.ui('go');
-      spec.remote?.send(t, pick, reroll, card.id);
+      spec.remote?.send(team, pick, reroll, card.id);
       return card.id;
     };
     const ids = await Promise.all(([0, 1] as Team[]).map(choose));
     if (spec !== this.spec) return false;
-    ids.forEach((id, t) => id && this.draftLog.push({ team: t as Team, pick, id }));
+    ids.forEach((id, team) => { if (id) this.draftLog.push({ team: team as Team, pick, id }); });
+    // the overlay stays up (with its waiting note) until every side has picked; the first opening
+    // pick leads straight into the second, so it doesn't play the exit
+    if (humanDrafted && pick !== 0) await this.draft.outro();
+    if (spec !== this.spec) return false;
+    this.lastDraftHuman = humanDrafted;
     return true;
   }
 
-  /** Replays: re-apply a surge's recorded picks without asking anyone. */
-  private autoSurge(sim: Sim) {
-    for (const p of this.draftLog) if (p.pick === sim.surges) sim.addCard(p.team, p.id);
-    sim.resume();
+  /** Slow the last half second before a draft pauses the fight, so it settles instead of stopping dead. */
+  private draftWindDown() {
+    if (this.roomLink || this.replaying || !this.spec.gacha || !this.spec.control.includes('human')) return 1;
+    const left = this.sim.nextDraftIn;
+    return left === null || left > 0.5 ? 1 : Math.max(0.3, left / 0.5);
   }
 
-  /** A surge during the live fight: everyone picks, then the cards land and the fight resumes. */
+  /** The intro banner for a draft: what kind of pick and which number of the match. */
+  private draftBanner(pick: number, golden: boolean, total: number): [string, string] {
+    if (pick === 0) return ['Card draft', 'Choose an opening tool, then a perk'];
+    if (golden) return ['Golden draft', `Pick ${pick + 1} of ${total} · evolutions unlock here`];
+    return ['Card draft', `Pick ${pick + 1} of ${total} · the fight is paused`];
+  }
+
+  /** Replays re-apply recorded picks at the original tick. */
+  private autoSurge(sim: Sim) {
+    if (sim.pendingDraft) {
+      const missing = sim.pendingDraft.sides.filter(team => !this.draftLog.some(p => p.team === team && p.pick === sim.pendingDraft!.pick));
+      if (missing.length) {
+        for (const team of missing) {
+          const loadout = sim.fighters.find(f => f.team === team)!.loadout!;
+          const pick = sim.pendingDraft.pick;
+          const offers = offersFor(sim.seed, team, pick, 0, sim.fighters.filter(f => f.team === team).map(f => f.baseDef), loadout, sim.opts.gachaFormat, sim.opts.draftRules?.goldenPicks);
+          this.draftLog.push({ team, pick, id: cpuPick(sim.seed, team, pick, offers, loadout).id });
+        }
+      }
+      sim.resolveDraft(this.draftLog);
+    } else {
+      for (const p of this.draftLog) if (p.pick === sim.surges) sim.addCard(p.team, p.id);
+      sim.resume();
+    }
+  }
+
   private async surge() {
     if (this.drafting) return;
     this.drafting = true;
     const sim = this.sim, n = sim.surges;
-    this.hud.callout('CARD PICK!', '#a35cff');
-    const ok = await this.draftRound(n);
-    if (!ok || sim !== this.sim) return;
-    for (const p of this.draftLog) if (p.pick === n) sim.addCard(p.team, p.id);
-    sim.resume();
+    const watching = this.spec.control.every((c) => c !== 'human');
+    if (watching) this.hud.callout('CARD PICK!', '#a35cff');
+    if (!await this.draftRound(n) || sim !== this.sim) return;
+    if (sim.pendingDraft) this.handle(sim.resolveDraft(this.draftLog) ?? []);
+    else this.autoSurge(sim);
+    if (this.lastDraftHuman) {
+      // ease back into the fight instead of snapping to full speed
+      this.juice.slowmo(0.35, 0.55);
+      this.hud.callout('FIGHT!', '#ffd23f');
+    }
     this.drafting = false;
   }
 
@@ -1509,13 +1594,15 @@ export class Game {
     if (this.buffsEl.classList.contains('show')) return this.hideBuffs();
     if (this.sim.opts.royale && this.roomLink?.view.phase === 'draft' && this.draft.open) return;
     if (this.sim.opts.royale) {
-      this.buffsEl.innerHTML = buffPanelHtml(this.sim.fighters.map((f) => this.spec.names?.[f.team] ?? f.def.displayName), this.sim.fighters.map((f) => f.cards), this.select.detailed);
+      this.buffsEl.innerHTML = buffPanelHtml(this.sim.fighters.map((f) => this.spec.names?.[f.team] ?? f.def.displayName), this.sim.fighters.map((f) => f.cards), this.select.detailed,
+        this.sim.opts.draftRules ? this.sim.fighters.map((f) => f.loadout ?? {}) : undefined);
       this.buffsEl.classList.add('show');
       return;
     }
     const cards: [string[], string[]] = [0, 1].map((t) => this.sim.fighters.find((f) => f.team === t)?.cards ?? []) as [string[], string[]];
     const names = this.spec.names ?? [this.teams()[0].map((d) => d.displayName).join(' & '), this.teams()[1].map((d) => d.displayName).join(' & ')];
-    this.buffsEl.innerHTML = buffPanelHtml(names as [string, string], cards, this.select.detailed);
+    const loadouts = this.sim.opts.draftRules ? [0, 1].map((t) => this.sim.fighters.find((f) => f.team === t)?.loadout ?? {}) : undefined;
+    this.buffsEl.innerHTML = buffPanelHtml(names as [string, string], cards, this.select.detailed, loadouts);
     this.buffsEl.classList.add('show');
     this.paused = true;
   }
@@ -1554,15 +1641,32 @@ export class Game {
         if (this.juice.hitstop > 0) {
           this.juice.hitstop -= dt;
         } else if (!this.sim.over) {
-          this.acc += dt * COMBAT_PACE * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale;
+          this.acc += dt * COMBAT_PACE * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale * this.draftWindDown();
           while (this.acc >= DT && !this.sim.over) {
+            const pending = this.sim.pendingDraft;
+            if (pending?.live) {
+              const seconds = Math.max(0, (pending.applyAt - this.sim.tick) * DT);
+              this.liveDraft.update(seconds);
+              if (!seconds) {
+                if (this.replaying) this.autoSurge(this.sim);
+                else {
+                  const events = this.sim.resolveDraft(this.draftLog);
+                  if (!events) { this.acc = 0; break; }
+                  this.handle(events);
+                }
+              }
+            }
             this.acc -= DT;
             simDt += DT;
             if (this.manualBattle) {
               this.sim.setManualInput(0, this.manualControls.sample());
               this.manualControls.consume();
             }
-            this.handle(this.sim.step());
+            const events = this.sim.step();
+            this.handle(events);
+            const live = events.find(event => event.type === 'draft');
+            if (live?.type === 'draft' && !this.replaying) void this.draftRound(live.n, true);
+            if (this.sim.over) this.liveDraft.cancel();
             if (this.manualBattle && !this.sim.over) this.juice.hitstop = Math.min(0.03, this.juice.hitstop);
             if (this.sim.paused) {
               // gacha surge: replays re-apply the recorded picks; live fights ask each side
@@ -1596,16 +1700,17 @@ export class Game {
       const active = !!battle && (!room || room.inputReady) && !this.paused && this.introT <= 0 && !this.chat.open && !this.panel.classList.contains('show');
       this.manualControls.show(visible, active && !spectating, spectating);
       if (active && !spectating) this.manualControls.update(fighter, this.sim.targetInReach(fighter));
+      const battlefield = this.scene.syncBattlefield(this.sim, this.spec.localSide);
       for (const combatant of this.sim.fighters) {
         const attacking = combatant.state === 'windup' || combatant.state === 'charge';
-        const aiming = active && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
+        const aiming = active && this.sim.battlefield(combatant) === battlefield && (attacking || (combatant === fighter && this.manualControls.aimingAttack));
         this.scene.showAttackRange(combatant.team, combatant, this.sim.foeOf(combatant),
-          aiming, this.sim.targetInReach(combatant), alpha, dt);
+          aiming, this.sim.targetInReach(combatant), alpha, dt, this.sim.reachOf(combatant));
       }
     }
-    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0));
+    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide);
     this.hud.trackFighters(!!battle && this.introT <= 0 && !this.replaying, this.scene.app.screen,
-      idx => this.scene.views[idx]?.overheadAnchor());
+      idx => this.scene.views[idx]?.root.visible ? this.scene.views[idx].overheadAnchor() : undefined);
     const audible = battle && !this.paused && this.introT <= 0;
     for (const f of this.sim.fighters)
       this.sfx.charge(f.idx, audible && !frozen && f.state === 'charge' ? Math.min(1, f.stateT / f.stateDur) : null);
@@ -1676,14 +1781,27 @@ export class Game {
       fx.damage(target, () => view(target).point('chest'), amount, critical);
 
     const localAction = (i: number) => this.manualBattle && F[i].team === (this.spec.localSide ?? 0);
+    const battlefield = this.scene.syncBattlefield(this.sim, this.spec.localSide);
     for (let k = 0; k < events.length; k++) {
       const e = events[k];
+      if (e.type === 'hit') this.lastHitBy[e.b] = e.a;
+      if (e.type !== 'ko' && e.type !== 'end') {
+        const source = 'a' in e ? F[e.a] : 'b' in e && e.b !== undefined ? F[e.b] : undefined;
+        if (source && this.sim.battlefield(source) !== battlefield) continue;
+        if (e.type === 'hazard') {
+          const hazard = this.sim.hazards.find(h => h.id === e.id);
+          if (hazard && this.sim.hazardBattlefield(hazard) !== battlefield) continue;
+        }
+      }
       switch (e.type) {
         case 'swing': {
           // Keep the actual wind-up and swing pose readable on misses.
           const a = F[e.a];
           const sh = view(e.a).point('shoulder');
           const { style, prop } = attackStyle(a.def.id);
+          const variant = srVariant(a);
+          const variantAttack = variant && variant !== 'mounted' ? `sr-${variant}${a.def.id === 'stage-magician' ? '-bolt' : ''}` : undefined;
+          const srBasic = variantAttack ?? ({ 'drone-operator': 'sr-drone-bolt', 'observatory-keeper': 'sr-star-bolt', puppeteer: 'sr-puppet-whip' } as Record<string, string>)[a.def.id];
           if (localAction(e.a) && !e.inReach) this.manualControls.outcome(e.path?.cover ? 'Blocked by cover' : 'Out of reach', 'miss');
           if (e.path) {
             const flip = e.path.x >= a.x ? 1 : -1;
@@ -1692,7 +1810,8 @@ export class Game {
             const y = e.path.y + (origin.y - a.y);
             const art = skillArtKey(a.def.id, e.heavy ? 'heavy-effect' : 'basic-effect');
             const skillArt = skillArtKey(a.def.id, 'active-effect');
-            const projectile = (propTex(art) ? art : prop ?? (propTex(skillArt) ? skillArt : undefined));
+            const combat = combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
+            const projectile = [srBasic, art, prop, skillArt, combat].find(key => propTex(key));
             if (style === 'shoot') {
               this.sfx.fire();
               fx.propPop(propTex(art) && !e.heavy ? art : undefined, origin.x, origin.y, 40, .1, { flip });
@@ -1719,17 +1838,17 @@ export class Game {
               start.y + Math.sin(heading) * a.def.range * .65, a.def.accent, .1);
             break;
           }
-          const trail = combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
+          const trail = propTex(srBasic) ? srBasic : combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
           if (on && (localAction(e.a) || (e.inReach && (e.heavy || (!royale && propTex(trail)))))) {
             const tip = view(e.a).point('tip');
             const flip = Math.cos(a.face) >= 0 ? 1 : -1;
             const angle = Math.atan2(Math.sin(a.face) * DEPTH.k * flip, Math.abs(Math.cos(a.face)));
-            const painted = fx.propPop(trail, (sh.x + tip.x) / 2, (sh.y + tip.y) / 2, a.def.range * (e.heavy ? .76 : .52), e.heavy ? .24 : .16, {
+            const painted = fx.propPop(trail, (sh.x + tip.x) / 2, (sh.y + tip.y) / 2, this.sim.reachOf(a) * (e.heavy ? .76 : .52), e.heavy ? .24 : .16, {
               angle, flip, alpha: e.inReach ? .88 : .4, layer: 'under',
             });
             if (painted) break;
             const tint = !e.inReach ? 0xa4adb4 : e.heavy ? 0xffc04a : TEAM_COLORS[a.team];
-            fx.slash(sh.x, sh.y, a.face, a.def.range * 0.68, tint, e.heavy, e.inReach ? .82 : .42);
+            fx.slash(sh.x, sh.y, a.face, this.sim.reachOf(a) * .68, tint, e.heavy, e.inReach ? .82 : .42);
           }
           break;
         }
@@ -1758,19 +1877,40 @@ export class Game {
           const y = e.y - HEIGHT * sc(e.b);
           const heavy = e.heavy;
           this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill);
-          this.lastHitBy[e.b] = e.a;
           if (localAction(e.a)) this.manualControls.outcome(e.crit ? 'Critical hit' : e.heavy ? 'Heavy hit' : 'Hit', 'hit', e.dmg);
           if (!this.firstBlood && !this.replaying) {
             this.firstBlood = true;
             this.sfx.firstBlood();
             if (!royale) fx.text(e.x, y - 130, 'FIRST BLOOD!', { color: 0xff5a46, size: on ? 44 : 28, toss: false, dur: 1.3 });
           }
-          view(e.b).hitFlash();
-          view(e.b).squash(heavy ? 10 : 6, heavy ? -9 : -6);
-          j.addHitstop(heavy ? 0.09 : e.crit ? 0.11 : 0.05);
+          const attacker = F[e.a];
+          const feel = feelOn(attacker.def.id);
+          if (feel) {
+            // new feel (render/feel.ts): the victim sells the hit, the attacker rocks back, the camera kicks
+            view(e.b).hurt(e.dx, e.dy, heavy, e.crit);
+            if (!e.skill) view(e.a).recoil(e.dx, heavy);
+            j.addHitstop(heavy ? 0.11 : e.crit ? 0.12 : e.skill ? 0.06 : 0.065);
+            j.kick(e.dx, e.dy, royale ? 2 : heavy ? 12 : e.crit ? 9 : e.skill ? 5 : 3);
+          } else {
+            view(e.b).hitFlash();
+            view(e.b).squash(heavy ? 10 : 6, heavy ? -9 : -6);
+            j.addHitstop(heavy ? 0.09 : e.crit ? 0.11 : 0.05);
+          }
           j.addTrauma(heavy ? 0.23 : e.crit ? 0.25 : e.skill ? 0.10 : 0.04);
           if (!royale && (e.crit || heavy)) j.addPunch(heavy ? 0.04 : 0.03);
-          if (on) {
+          const specialLanded = feel && e.skill && attacker.state === 'cast' && attacker.casting === 'special' &&
+            this.specialFrames.get(e.a) !== attacker.stats.specials;
+          if (specialLanded) {
+            this.specialFrames.set(e.a, attacker.stats.specials);
+            j.addHitstop(0.15);
+            j.addPunch(0.05);
+          }
+          if (on && feel) {
+            if (!e.skill && (!royale || heavy)) fx.propPop(combatArtKey(attacker.def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 });
+            fx.impact(impactKind(attacker, e.skill), e.x, y, e.dx, e.dy, heavy, e.crit);
+            if (specialLanded && !royale) fx.impactFrame(e.x, y, attacker.def.accent);
+            if (heavy) fx.dust(b.x, b.y, 8, e.dx, e.dy);
+          } else if (on) {
             const mech = F[e.a];
             const mechSpark = mech.def.id === 'mechanic' && (mech.kit.mechUntil ?? 0) > this.sim.t &&
               fx.propPop(skillArtKey(mech.def.id, 'mech-impact'), e.x, y, 73, .18);
@@ -1957,6 +2097,7 @@ export class Game {
           const b = F[e.b];
           this.sfx.ko();
           if (royale && !this.replaying) this.showElimination(e);
+          if (!this.sim.over && this.sim.battlefield(b) !== battlefield) break;
           if (!this.sim.over) {
             this.sfx.down();
             // a tag-team partner falls but the fight goes on: big hit, no slow-mo or zoom
@@ -1984,7 +2125,7 @@ export class Game {
         }
         case 'card': {
           // a card landed: flash it over that side's fighters
-          const c = CARD_BY_ID.get(e.id);
+          const c = (this.sim.opts.draftRules ? FAMILY_BY_ID : CARD_BY_ID).get(e.id);
           if (!c || this.replaying) break;
           for (const f of F) if (f.team === e.team && f.state !== 'ko') {
             if (royale) continue; // The draft and Cards panel already show the choice.
@@ -2000,9 +2141,32 @@ export class Game {
           this.sfx.status('empower');
           break;
         }
+        case 'device': {
+          // a tool levelled up or evolved: its new look pops in with a burst (the sprite swap is in the scene)
+          if (this.replaying || (e.kind !== 'upgrade' && e.kind !== 'evolve' && e.kind !== 'absorb')) break;
+          const f = F[e.a];
+          if (!f || f.state === 'ko') break;
+          const evolved = e.kind === 'evolve';
+          if (e.kind === 'absorb') {
+            if (on) fx.ring(f.x, f.y, 0x8fb8ff, 70, .25, 4);
+            break;
+          }
+          const name = FAMILY_BY_ID.get(e.id)?.name ?? e.id;
+          const hd = view(f.idx).point('head');
+          if (evolved) {
+            fx.text(hd.x, hd.y - 92, 'EVOLVED!', { color: 0xffd23f, size: on ? 34 : 24, toss: false, dur: 1.8 });
+            fx.text(hd.x, hd.y - 62, name, { color: 0xfff1b8, size: on ? 20 : 16, toss: false, dur: 1.8 });
+          } else fx.text(hd.x, hd.y - 70, `${name} ★${e.level ?? ''}`, { color: 0x8fb8ff, size: on ? 22 : 17, toss: false, dur: 1.1 });
+          if (on) {
+            fx.ring(f.x, f.y, evolved ? 0xffd23f : 0x4c8dff, evolved ? 150 : 90, evolved ? .7 : .4, evolved ? 8 : 5);
+            fx.propPop(evolved ? 'fx-epic' : 'fx-pick', f.x, f.y - 30, evolved ? 210 : 120, evolved ? .9 : .5, { additive: true, layer: evolved ? 'under' : undefined });
+          }
+          this.sfx.status(evolved ? 'empower' : 'haste');
+          break;
+        }
         case 'proc': {
           // a card effect went off (Golden Parachute, Phoenix, Chain Reaction, …)
-          const c = CARD_BY_ID.get(e.source ?? e.card);
+          const c = (this.sim.opts.draftRules ? FAMILY_BY_ID : CARD_BY_ID).get(e.source ?? e.card) ?? CARD_BY_ID.get(e.card);
           const a = F[e.a];
           if (!c) break;
           const big = ['golden-parachute', 'phoenix', 'second-wind', 'second-opinion'].includes(e.card);
@@ -2069,7 +2233,7 @@ export class Game {
     if (!v) return;
     const a = F[i];
     const tint = special ? 0xffd23f : col;
-    if (!this.juice.enabled) return;
+    if (!this.juice.enabled || charArt(a.def.id)?.sr) return;
     const c = v.point('chest');
     const key = combatArtKey(a.def.id, special ? 'special' : 'active');
     // The painted cast cue starts at the caster. The kit still controls travel,
@@ -2105,25 +2269,57 @@ export class Game {
     const at = (i: number, part: 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') => this.scene.views[i].point(part);
     const effect = castEffectFor(a.def.id, e);
     const artKey = effect && skillArtKey(a.def.id, effect);
-    const art = artKey && propTex(artKey) ? artKey : undefined;
+    const art = e.prop && propTex(e.prop) ? e.prop : artKey && propTex(artKey) ? artKey : undefined;
     const flip = Math.cos(e.angle) < 0 ? -1 : 1;
     const paint = (x: number, y: number, size: number, duration: number, layer: 'under' | 'over' = 'over') =>
       fx.propPop(art, x, y, size, duration, { layer, alpha: .92, flip });
+    if (e.prop === 'sr-fossil-jaw-warning') {
+      fx.directionWarning(e.x, e.y, e.angle, { reach: 114, cone: .64 }, e.dur, TEAM_COLORS[a.team]);
+      return;
+    }
+    if (e.prop === 'sr-bulldog-lunge') return; // The bulldog's own sprite shows the lunge.
+    if (e.prop === 'sr-bulldog-bite') {
+      fx.propPop(combatArtKey(a.def.id, 'impact'), e.x, e.y - 18, 42, .18);
+      return;
+    }
+    if (e.prop?.startsWith('sr-boxer-')) {
+      const pose = e.prop === 'sr-boxer-standing-eight' ? 'sr-boxer-count' : e.prop + '-pose';
+      this.scene.views[e.a].combatPose(pose, e.prop === 'sr-boxer-standing-eight' ? .55 : Math.min(e.dur, .30));
+    } else if (a.def.id === 'astronaut') {
+      const action = ({ 'sr-thruster': 'brake', 'sr-leap': 'land', 'sr-orbit-launch': 'launch', 'sr-orbit-return': 'return' } as Record<string, string>)[e.prop ?? ''];
+      if (action) this.scene.views[e.a].combatPose('sr-astronaut-' + action, .34);
+    }
+    if (e.prop === 'sr-author-letter' || e.prop === 'sr-author-ink') {
+      const point = at(e.a, 'tip');
+      const end = Math.min(310, this.sim.arenaSize * .52);
+      const letter = e.prop === 'sr-author-letter'
+        ? ['sr-author-letter', 'sr-author-letter-and', 'sr-author-letter-r'][this.sim.tick % 3] : e.prop;
+      fx.tracer(point.x, point.y, point.x + Math.cos(e.angle) * end, point.y + Math.sin(e.angle) * end, a.def.accent, e.dur, letter);
+      return;
+    }
+    if (e.prop === 'sr-xray-skeleton') return; // FighterView follows the scan's actual status duration.
+    if (e.prop === 'sr-gallop') {
+      fx.propPop(combatArtKey(a.def.id, 'special'), e.x, e.y - 12, 145, .25, { flip, layer: 'under' });
+      return;
+    }
+    if (e.prop === 'sr-lightning') {
+      if (!fx.propPop(art ?? combatArtKey(a.def.id, 'special'), e.x, e.y - 45, 145, .24)) fx.ring(e.x, e.y, 0xffdc75, 55, .25);
+      return;
+    }
     switch (e.fx) {
       case 'premium-active':
       case 'premium': {
-        if (a.def.id === 'stage-magician' && e.fx === 'premium') {
-          const portal = skillArtKey(a.def.id, 'curtain-portal');
-          if (fx.propPop(portal, e.x, e.y - h(e.a) * .65, 140, .33, { layer: 'under' })) {
-            if (e.prop === 'curtain-entry') {
-              fx.propPop(skillArtKey(a.def.id, 'curtain-fold'), e.x, e.y - h(e.a) * .72, 148, .19, {
-                flip: Math.cos(a.face) < 0 ? -1 : 1,
-              });
-            }
-            fx.propPop(skillArtKey(a.def.id, 'curtain-impact'), e.x, e.y - h(e.a) * .4, 118, .27, { delay: .13 });
-            break;
-          }
-          if (e.prop === 'curtain-entry') break;
+        const warning = srStrikeWarning(e.prop);
+        if (warning) {
+          fx.directionWarning(e.x, e.y, e.angle, warning, e.dur, TEAM_COLORS[a.team]);
+          break;
+        }
+        if (e.prop?.startsWith('sr-') || e.prop === 'event-horizon' || e.prop === 'gravity-implosion') {
+          const srEffect = art ?? combatArtKey(a.def.id, e.fx === 'premium' ? 'special' : 'active');
+          const directional = a.def.id === 'stage-magician' || (a.def.id === 'blacksmith' && e.prop !== 'sr-anvil');
+          const offset = directional ? (e.fx === 'premium' ? 82 : 50) : 0;
+          if (fx.propPop(srEffect, e.x + Math.cos(e.angle) * offset, e.y + Math.sin(e.angle) * offset - 23,
+            offset ? 155 : 105, .28, { angle: directional ? Math.atan2(Math.sin(e.angle) * DEPTH.k, Math.abs(Math.cos(e.angle))) : 0, flip, alpha: .82 })) break;
         }
         const active = e.fx === 'premium-active';
         const key = art ?? combatArtKey(a.def.id, active ? 'active' : 'special');
@@ -2223,13 +2419,15 @@ export class Game {
         j.addTrauma(0.25);
         break;
       case 'shot': {
-        const o = at(e.a, 'tip'), c = at(e.b, 'chest');
+        const drone = e.prop === 'sr-drone-bolt' || e.prop === 'sr-drone-bolt-amber';
+        const o = drone ? { x: e.x, y: e.y - 58 / DEPTH.k } : at(e.a, 'tip');
+        const c = at(e.b, 'chest');
         this.sfx.whoosh(false, 0.5);
         fx.tracer(o.x, o.y, c.x, c.y, e.color ?? 0xffffff, e.dur || 0.15, art ?? e.prop);
         break;
       }
       case 'drop':
-        fx.dropObj(e.x, e.y, e.color ?? 0x8a7560, e.dur, art ?? e.prop, art ? (a.def.id === 'builder' ? 140 : 82) : undefined);
+        fx.dropObj(e.x, e.y, e.color ?? 0x8a7560, e.dur, art ?? e.prop, art ? (a.def.id === 'builder' || e.prop === 'falling-star' ? 140 : 82) : undefined);
         if (e.dur > 0.05) this.sfx.whoosh(true, 0.6);
         else { this.sfx.wallSlam(); j.addTrauma(0.3); }
         break;
@@ -2243,6 +2441,11 @@ export class Game {
         break;
       }
       case 'burst': {
+        if (e.prop?.startsWith('sr-drone-hit')) {
+          const point = at(e.b, 'chest');
+          if (this.juice.enabled) fx.propPop(art, point.x, point.y, 48, e.dur, { alpha: .72, delay: .09 });
+          break;
+        }
         const c = e.prop === 'burrow-emerge' ? { x: e.x, y: e.y - 23 } : e.a === e.b ? at(e.a, 'chest') : { x: e.x, y: e.y - h(e.b) };
         this.sfx.status();
         if (!paint(c.x, c.y, effect === 'special-effect' ? 152 : 102, .35)) {

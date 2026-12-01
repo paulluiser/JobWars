@@ -155,10 +155,10 @@ export interface ProcessReport {
   warnings: string[];
 }
 
-interface Manifest {
+export interface Manifest {
   version: 1;
   stamp: number;
-  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: typeof DEFAULT_FLOOR }>;
   props: Record<string, string>;
   cards?: Record<string, string>;
@@ -220,13 +220,22 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
     }
 
     if (id === 'ui') {
-      // one 5 × 4 sheet → menu mode emblems, rank insignia, district emblems (art/PROMPTS_UI.md)
-      const sheet = readdirSync(dir).find((f) => f.endsWith('.png'));
-      if (sheet) {
-        const { sliceGrid } = await import('./props');
-        manifest.ui = await sliceGrid(join(dir, sheet), outDir, UI_NAMES, 5, 4, 'ui', 192, { defringe: () => 'icon' });
-        const n = Object.keys(manifest.ui).length;
-        report.files.push({ src: join(dir, sheet), out: `${outDir}/ (${n} UI emblems)`, bgRemoved: 0, size: [192, 192], warnings: n < UI_NAMES.length ? [`only ${n} of ${UI_NAMES.length} emblems found`] : [] });
+      const { sliceGrid } = await import('./props');
+      const sheets = [
+        { file: readdirSync(dir).find((name) => name.endsWith('.png') && name !== 'utility.png'), names: UI_NAMES, cols: 5, size: 192 },
+        {
+          file: 'utility.png', names: ['back', 'settings', 'heroes', 'manual', 'random', 'swap', 'sound', 'effects',
+            'cutscene', 'layout', 'details', 'info', 'pause', 'play', 'more', 'cards'].map((name) => `icon-${name}`),
+          cols: 4, size: 96,
+        },
+      ];
+      for (const { file, names, cols, size } of sheets) {
+        if (!file || !existsSync(join(dir, file))) continue;
+        const src = join(dir, file);
+        const images = await sliceGrid(src, outDir, names, cols, 4, 'ui', size, { defringe: () => 'icon' });
+        Object.assign(manifest.ui ??= {}, images);
+        const n = Object.keys(images).length;
+        report.files.push({ src, out: `${outDir}/ (${n} UI images)`, bgRemoved: 0, size: [size, size], warnings: n < names.length ? [`only ${n} of ${names.length} UI images found`] : [] });
       }
       continue;
     }
@@ -251,7 +260,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       const { sliceGrid } = await import('./props');
       const { CARD_ART_NAMES, EXPANSION_ART_SHEETS } = await import('./cardnames');
       const baseSheet = existsSync(join(dir, 'sheet.png')) ? 'sheet.png' : readdirSync(dir).find((file) =>
-        file.endsWith('.png') && !EXPANSION_ART_SHEETS.some((sheet) => sheet.file === file));
+        file.endsWith('.png') && !file.startsWith('g2-') && !EXPANSION_ART_SHEETS.some((sheet) => sheet.file === file));
       const sheets = [
         ...(baseSheet ? [{ file: baseSheet, names: CARD_ART_NAMES, cols: 10, rows: 9 }] : []),
         ...EXPANSION_ART_SHEETS,
@@ -274,7 +283,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       const sheet = readdirSync(dir).find((f) => f.endsWith('.png'));
       if (sheet) {
         const { sliceProps } = await import('./props');
-        manifest.props = await sliceProps(join(dir, sheet), outDir);
+        Object.assign(manifest.props, await sliceProps(join(dir, sheet), outDir));
         report.files.push({ src: join(dir, sheet), out: `${outDir}/ (${Object.keys(manifest.props).length} props)`, bgRemoved: 0, size: [256, 256], warnings: Object.keys(manifest.props).length < 30 ? [`only ${Object.keys(manifest.props).length} of 30 props found`] : [] });
       }
       continue;
@@ -288,7 +297,8 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
         const img = await load(join(dir, f));
         await pngOut(toSharp(img).resize(TARGET.arena.size, TARGET.arena.size, { fit: 'cover' })).toFile(join(outDir, outF));
         const r = (rigs as any).arenas?.[name];
-        manifest.arenas[name] = { src: `arena/${outF}`, floor: { ...DEFAULT_FLOOR, ...(r?.floor ?? {}) } };
+        if (name === 'moon-crater') manifest.props['sr-moon-crater'] = `arena/${outF}`;
+        else manifest.arenas[name] = { src: `arena/${outF}`, floor: { ...DEFAULT_FLOOR, ...(r?.floor ?? {}) } };
         report.files.push({ src: join(dir, f), out: join(outDir, outF), bgRemoved: 0, size: [TARGET.arena.size, TARGET.arena.size], warnings });
       }
       continue;
@@ -322,7 +332,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
         .png().toBuffer();
       const H = TARGET[part].height;
       const outPath = join(outDir, `${part}.${EXT}`);
-      const buf = await pngOut(sharp(padded).resize({ height: H })).toBuffer({ resolveWithObject: true });
+      const buf = await pngOut(sharp(padded).resize({ height: H, withoutEnlargement: part === 'bust' && has('sr2-main') })).toBuffer({ resolveWithObject: true });
       writeFileSync(outPath, buf.data);
       entry[part] = `${id}/${part}.${EXT}`;
       report.files.push({ src: join(dir, `${part}.png`), out: outPath, bgRemoved, size: [buf.info.width, buf.info.height], warnings });
@@ -337,7 +347,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
         .resize(TARGET.icon.size, TARGET.icon.size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })).toFile(iconOut);
       entry.icon = `${id}/icon.${EXT}`;
       report.files.push({ src: join(dir, 'icon.png'), out: iconOut, bgRemoved, size: [TARGET.icon.size, TARGET.icon.size], warnings });
-    } else if (entry.bust) {
+    } else if (entry.bust && !has('sr2-main')) {
       const bust = sharp(join(outDir, `bust.${EXT}`));
       const meta = await bust.metadata();
       const side = Math.round(Math.min(meta.width!, meta.height! * 0.55));
@@ -435,7 +445,9 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       const skill = kind === 'skill' ? skillSheetLayout(id) : ATTACK_SHEET_LAYOUT;
       const { sliceGrid } = await import('./props');
       const sheet = await sliceGrid(join(dir, `${kind}.png`), outDir, skill.cells.map((name) => `${kind}-${name}`), 3, 2, id, 256, {
-        footedCount: skill.poses, clampFrom: skill.poses, defringe: (i) => i < skill.poses ? 'icon' : 'glow',
+        footedCount: skill.poses, clampFrom: skill.poses,
+        // Joe's mech reference carries a translucent white rim around otherwise opaque poses.
+        defringe: (i) => i >= skill.poses ? 'glow' : id === 'mechanic' && kind === 'skill' ? 'solid' : 'icon',
       });
       const entrySheet: SkillSheet = { poses: {}, effects: {}, tips: kind === 'skill' ? SKILL_TIPS[id] : undefined };
       entry[kind] = entrySheet;
@@ -479,10 +491,28 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       report.files.push({ src, out, bgRemoved, size: [info.width, info.height], warnings });
     }
 
+    if (has('sr2-main')) {
+      const { processSr2Art } = await import('./sr2');
+      Object.assign(entry, await processSr2Art(id, dir, opts.out, { extra: has('sr2-extra'), identity: has('sr2-identity'), motion: has('sr2-motion'), bust: entry.bust }));
+    }
+
+    if (has('sr-peripheral')) {
+      const { processSrArt } = await import('./sr');
+      const sr = await processSrArt(id, dir, opts.out, has);
+      if (Object.keys(sr.motion).length) entry.srMotion = sr.motion;
+      if (Object.keys(sr.combat).length) entry.combat = { ...entry.combat, ...sr.combat };
+      if (Object.keys(sr.effects).length) entry.srProps = sr.effects;
+    }
+
     if (!entry.body !== !entry.weapon) report.warnings.push(`${id}: needs BOTH body.png and weapon.png to replace the placeholder puppet`);
     manifest.characters[id] = entry;
   }
 
+  const gachaRaw = join(opts.raw, 'cards');
+  if (existsSync(join(gachaRaw, 'g2-base.png'))) {
+    const { processGachaArt } = await import('./gacha');
+    await processGachaArt(gachaRaw, opts.out, manifest);
+  }
   writeFileSync(join(opts.out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return report;
 }

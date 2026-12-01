@@ -10,20 +10,18 @@ it('gives every job a unique personal display name', () => {
   expect(new Set(names).size).toBe(ROSTER.length);
 });
 
-it('gives every special a distinct positive charge time', () => {
-  const times = ROSTER.map((fighter) => fighter.special.cooldown);
-  expect(Math.min(...times)).toBeGreaterThan(0);
-  expect(new Set(times).size).toBe(ROSTER.length);
+it('gives no special a cooldown: specials are ready whenever rage is full', () => {
+  for (const fighter of ROSTER) expect(fighter.special, fighter.id).not.toHaveProperty('cooldown');
 });
 
-it('adds 20 S tier jobs with 60 skill names distinct from the original roster', () => {
+it('includes 30 expanded-roster jobs with 90 skill names distinct from the original roster', () => {
   const premium = ROSTER.filter((fighter) => fighter.premium);
   const standard = ROSTER.filter((fighter) => !fighter.premium);
   const names = (fighters: typeof ROSTER) => fighters.flatMap((fighter) =>
     [fighter.passive.name, fighter.active.name, fighter.special.name].map((name) => name.toLowerCase()));
-  expect(premium).toHaveLength(20);
+  expect(premium).toHaveLength(30);
   expect(standard).toHaveLength(30);
-  expect(new Set(names(premium)).size).toBe(60);
+  expect(new Set(names(premium)).size).toBe(90);
   const standardNames = new Set(names(standard));
   expect(names(premium).filter((name) => standardNames.has(name))).toEqual([]);
 });

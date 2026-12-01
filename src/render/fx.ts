@@ -1,4 +1,5 @@
 import type { MotifShape } from './skillMotifs';
+import { IMPACT_COLORS, type ImpactKind } from './feel';
 import { Container, Graphics, Sprite, Text, Texture, type Renderer } from 'pixi.js';
 import { DEPTH } from './depth';
 import { propTex } from './art';
@@ -135,6 +136,20 @@ export class Fx {
         .stroke({ color: 0x231913, alpha: .55, width: 5 })
         .stroke({ color, alpha: .85, width: 2.5 });
       g.circle(x, y, radius * p).fill({ color, alpha: .13 });
+    }, false, true);
+  }
+
+  directionWarning(x: number, y: number, heading: number, shape: { reach: number; cone: number } | { reach: number; width: number }, duration: number, color: number) {
+    this.timedGfx(duration, this.under, (p, g) => {
+      g.clear().position.set(x, y);
+      g.rotation = heading;
+      if ('cone' in shape) {
+        const angle = Math.acos(shape.cone);
+        g.moveTo(0, 0).lineTo(Math.cos(angle) * shape.reach, -Math.sin(angle) * shape.reach)
+          .arc(0, 0, shape.reach, -angle, angle).closePath();
+      } else g.rect(0, -shape.width, shape.reach, shape.width * 2);
+      g.fill({ color, alpha: .10 + p * .13 }).stroke({ color: 0x231913, width: 5, alpha: .55 })
+        .stroke({ color, width: 2.5, alpha: .87 });
     }, false, true);
   }
 
@@ -338,6 +353,70 @@ export class Fx {
     layer.addChild(g);
     this.timed.push({ obj: g, life: dur, max: dur, update, simulationTimed });
     return g;
+  }
+
+  /**
+   * Weapon-specific impact (game-feel pass): blunt hits burst outward in chunks, blades leave a bright
+   * cut across the target, piercing hits spray along the line of attack and energy hits ring and sparkle.
+   * Every kind starts with a hot white core pop so the contact frame reads instantly.
+   */
+  impact(kind: ImpactKind, x: number, y: number, dx: number, dy: number, heavy: boolean, crit: boolean) {
+    const [core, rim] = IMPACT_COLORS[kind];
+    const a = Math.atan2(dy || 0, dx || 1);
+    const big = heavy || crit;
+    this.timedGfx(big ? 0.11 : 0.08, this.over, (p, g) => {
+      g.clear().circle(x, y, (big ? 30 : 20) + p * (big ? 26 : 16)).fill({ color: core, alpha: 1 - p });
+    }, true);
+    switch (kind) {
+      case 'blunt':
+        this.burstRing(x, y, big ? 14 : 8, rim, big ? 540 : 380, big ? 13 : 10);
+        this.ring(x, y, core, big ? 120 : 80, 0.24, big ? 9 : 6);
+        this.sparks(x, y, dx, dy, big ? 8 : 4, rim, 620);
+        break;
+      case 'slash': {
+        const cut = a + Math.PI / 2 + (Math.random() - 0.5) * 0.7;
+        const len = big ? 120 : 84;
+        this.timedGfx(big ? 0.22 : 0.16, this.over, (p, g) => {
+          g.clear();
+          const l = len * Math.min(1, p * 4);
+          const ex = Math.cos(cut) * l, ey = Math.sin(cut) * l * 0.7;
+          g.moveTo(x - ex, y - ey).lineTo(x + ex, y + ey).stroke({ width: (big ? 14 : 9) * (1 - p) + 1, color: rim, alpha: 1 - p });
+          g.moveTo(x - ex, y - ey).lineTo(x + ex, y + ey).stroke({ width: (big ? 5 : 3) * (1 - p) + 1, color: core, alpha: 1 - p });
+        }, true);
+        this.sparks(x, y, dx, dy, big ? 9 : 5, rim, 700);
+        break;
+      }
+      case 'pierce':
+        this.streaks(x, y, a + Math.PI, rim);
+        this.ring(x, y, core, big ? 90 : 60, 0.2, 5);
+        break;
+      case 'energy':
+        this.ring(x, y, rim, big ? 130 : 86, 0.28, big ? 8 : 5, 0.7);
+        this.ring(x, y, core, big ? 70 : 46, 0.18, 4, 0.7);
+        for (let i = 0; i < (big ? 6 : 3); i++) this.sparkle(x + (Math.random() - 0.5) * 50, y + (Math.random() - 0.5) * 40, rim);
+        break;
+    }
+  }
+
+  /**
+   * Impact frame for a landed special: the arena drops to near-black for a couple of frames while white
+   * speed lines burst from the hit, then everything snaps back. Kept short so it never hides the fight.
+   */
+  impactFrame(x: number, y: number, color: number) {
+    this.timedGfx(0.07, this.over, (p, g) => {
+      g.clear().rect(x - 3000, y - 3000, 6000, 6000).fill({ color: 0x0b0710, alpha: 0.62 * (1 - p * p) });
+      g.circle(x, y, 70 + 40 * p).fill({ color: 0xffffff, alpha: 0.95 * (1 - p) });
+    });
+    const lines = Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2 + Math.random() * 0.2);
+    this.timedGfx(0.2, this.over, (p, g) => {
+      g.clear();
+      for (const a of lines) {
+        const r0 = 60 + 380 * p, r1 = r0 + 140 * (1 - p);
+        g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.7).lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1 * 0.7)
+          .stroke({ width: 6 * (1 - p) + 1, color: 0xffffff, alpha: 0.85 * (1 - p) });
+      }
+      g.circle(x, y, 40 + 120 * p).stroke({ width: 10 * (1 - p) + 2, color, alpha: 1 - p });
+    }, true);
   }
 
   /** Wok fire: a fan of flames in the facing direction. */

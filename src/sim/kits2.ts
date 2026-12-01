@@ -22,7 +22,7 @@ function delayedBlast(sim: Sim, f: Fighter, at: { x: number; y: number }, delay:
   radius: number, power: number, opts: Parameters<Sim['skillHit']>[3], color: number) {
   const { x, y } = at;
   sim.warnArea(f, x, y, radius, delay);
-  sim.after(delay, () => {
+  sim.afterCast(f, delay, () => {
     if (!sim.alive(f)) return;
     sim.fx('ground-impact', f.idx, f.idx, x, y, 0, .28, color);
     for (const rival of sim.enemiesOf(f)) {
@@ -128,9 +128,8 @@ const builder: Kit = {
       const at = { x: foe.x, y: foe.y };
       sim.fx('drop', f.idx, foe.idx, at.x, at.y, angleTo(f, foe), .48, 0x5a5a64, 'wreckingBall');
       delayedBlast(sim, f, at, .48, 108, 3.1, { knock: 670, statuses: [{ kind: 'armorBreak', duration: 4, value: .35 }] }, 0x5a5a64);
-      sim.after(.48, () => {
-        if (!sim.alive(f)) return;
-        for (const wall of mine(sim, f, 'wall')) if (near(at, wall, 108 + wall.r)) wall.dead = true;
+      sim.afterCast(f, .48, () => {
+        for (const wall of mine(sim, f, 'wall')) if (sim.hazardBattlefield(wall) === sim.battlefield(f) && near(at, wall, 108 + wall.r)) wall.dead = true;
       });
     },
   },
@@ -726,8 +725,8 @@ const scientist: Kit = {
       if (!foe) return;
       const { x, y } = foe;
       sim.fx('drop', f.idx, foe.idx, x, y, 0, .3, 0x80ff9a, 'flask');
-      sim.after(.3, () => {
-        if (sim.alive(f)) sim.spawnHazard({ kind: 'zone', owner: f.idx, x, y, vx: 0, vy: 0, r: 108, life: 4.5, data: { type: 1 } });
+      sim.afterCast(f, .3, () => {
+        sim.spawnHazard({ kind: 'zone', owner: f.idx, x, y, vx: 0, vy: 0, r: 108, life: 4.5, data: { type: 1 } });
       });
     },
   },

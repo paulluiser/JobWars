@@ -129,8 +129,8 @@ export const BALANCE: Record<string, { atk: number; hp: number }> = {
     "hp": 0.9
   },
   "blacksmith": {
-    "atk": 1.091,
-    "hp": 1.073
+    "atk": 1.29,
+    "hp": 1.24
   },
   "locksmith": {
     "atk": 1.081,
@@ -149,8 +149,8 @@ export const BALANCE: Record<string, { atk: number; hp: number }> = {
     "hp": 1.099
   },
   "stage-magician": {
-    "atk": 1.499,
-    "hp": 1.389
+    "atk": 1.32,
+    "hp": 1.255
   },
   "customs-inspector": {
     "atk": 1.02,
@@ -201,7 +201,17 @@ export const BALANCE: Record<string, { atk: number; hp: number }> = {
     "hp": 1.068
   },
   "observatory-keeper": {
-    "atk": 1.232,
-    "hp": 1.183
-  }
+    "atk": 1.34,
+    "hp": 1.265
+  },
+  "paleontologist": { "atk": 1.64, "hp": 1.38 },
+  "meteorologist": { "atk": 1.31, "hp": 1.34 },
+  "royal-guard": { "atk": 1.17, "hp": 1.19 },
+  "astronaut": { "atk": 1.30, "hp": 1.32 },
+  "boxer": { "atk": 0.92, "hp": 0.91 },
+  "animal-trainer": { "atk": 1.02, "hp": 1.04 },
+  "x-ray-technician": { "atk": 1.10, "hp": 1.10 },
+  "priest": { "atk": 1.03, "hp": 1.02 },
+  "pharmacist": { "atk": 1.07, "hp": 1.08 },
+  "author": { "atk": 1.10, "hp": 1.11 }
 };

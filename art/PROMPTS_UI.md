@@ -88,12 +88,13 @@ Row 4 — more districts and menu icons:
 
 ---
 
-## 4. UI icon sheet (4 columns × 4 rows), optional
+## 4. Painted utility icons (4 columns × 4 rows)
 
-The game currently draws these utility icons as ink-and-paper SVGs (`src/ui/icons.ts`). This sheet is the
-painted replacement. The ingest step does not map it yet: once the sheet exists, add a 4 × 4 grid order like
-`UI_NAMES` in `tools/art/process.ts` (names `icon-back`, `icon-settings`, …) and have `icon()` prefer
-`uiArtUrl('icon-<name>')` when it is present.
+Save the approved transparent PNG as `art/raw/ui/utility.png` and run `npm run art`. The UI processor
+reads the order below into `public/art/ui/icon-*.webp` and registers each file in the UI manifest.
+Keep `art/raw/ui/sheet.png` for the separate 5 × 4 emblem sheet. `icon()` uses the painted art through
+`uiArtUrl` when available and uses the SVG glyph when the manifest entry is absent. Review both the
+cut sheet and the actual controls at their display size before replacing an icon.
 
 ```
 Match the art style of the attached images exactly: original hand-painted 2D game art for a mobile action RPG, clean dark warm-brown outlines (#2a1d14), cel shading with 2–3 tones plus a soft rim light, light from the top-left, saturated warm colours, painted texture (not flat vector, not 3D, not pixel art).

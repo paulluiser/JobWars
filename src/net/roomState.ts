@@ -1,13 +1,13 @@
 import { ACTIVE, ATTACK, CHARGE, MANUAL_INPUT_INTERVAL_MS, SPECIAL, type ManualEvent } from '../sim/manual';
 import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
-import { GACHA } from '../data/cards';
 import { byId } from '../data/roster';
-import { cpuPick, gachaFormat, offersFor, type Pick } from '../modes/gacha';
+import { draftTick, gachaFormat, goldenDraft, liveApplyTick, type Pick } from '../modes/gacha';
+import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from '../modes/gachaDraft';
 import { COMBAT_TICKS_PER_SECOND } from '../sim/constants';
 import type { BattleSide, Team } from '../sim/types';
 import { PVP_MODES, type PvpMode } from './pvpModes';
-import { roomBoundary, roomCheckpoint, roomSimulation, stepRoom, SURGE_TICKS, targetTick } from './roomSim';
-import { normalizeDisplayName, type Checkpoint, type Outcome, type Phase, type RoomAction, type RoomView } from './roomWire';
+import { roomBoundary, roomCheckpoint, roomSimulation, stepRoom, targetTick } from './roomSim';
+import { normalizeDisplayName, type LiveDraft, type Checkpoint, type Outcome, type Phase, type RoomAction, type RoomView } from './roomWire';
 
 interface Seat { token: string; mmr: number; displayName?: string }
 type Report = Checkpoint & { winner?: BattleSide | -1 };
@@ -25,6 +25,9 @@ export class Room {
   at = 0;
   tick = 0;
   pick = 0;
+  draftVersion = 2;
+  live: LiveDraft | null = null;
+  auto: BattleSide[] = [];
   expires: number;
   log: Pick[] = [];
   inputs: ManualEvent[] = [];
@@ -53,7 +56,9 @@ export class Room {
   }
 
   static restore(state: RoomState) {
-    return Object.assign(new Room(state.mode, 0), state);
+    const room = Object.assign(new Room(state.mode, 0), state);
+    if (PVP_MODES[state.mode].gacha && state.draftVersion !== 2 && (state.phase === 'draft' || state.phase === 'fight')) room.phase = 'closed';
+    return room;
   }
 
   private get rules() { return PVP_MODES[this.mode]; }
@@ -63,9 +68,15 @@ export class Room {
     return Math.min(this.phaseAlarmAt, this.verifyAt ?? Infinity);
   }
 
+  private wallAt(tick: number) { return this.at + Math.ceil((tick - this.tick) * 1000 / COMBAT_TICKS_PER_SECOND); }
+
   private get phaseAlarmAt() {
     switch (this.phase) {
-      case 'fight': return this.at + Math.ceil((this.boundary - this.tick) * 1000 / COMBAT_TICKS_PER_SECOND) + 1000;
+      case 'fight': {
+        if (this.live) return this.live.closeAt;
+        const pickAt = this.rules.gacha ? draftTick(this.pick + 1) : Infinity;
+        return this.wallAt(Math.min(pickAt, this.boundary)) + (pickAt < this.boundary ? 0 : 1000);
+      }
       case 'draft': return this.at;
       default: return this.expires;
     }
@@ -91,7 +102,8 @@ export class Room {
       present, rematch, rivalMmr: this.rules.royale ? 1000 : this.seats[other(team as Team)]?.mmr ?? 1000,
       ...(this.rules.manual ? { inputs: this.inputs } : {}),
       ...(this.rules.royale ? { occupied: this.seats.map(Boolean) } : {}),
-      ...(this.rules.royale && phase === 'draft' ? { eligible: this.eligible } : {}),
+      ...((this.rules.royale && phase === 'draft') || this.live ? { eligible: this.eligible } : {}),
+      live: this.live, ...(this.auto.length ? { auto: this.auto } : {}),
       chosen: this.selections[team] !== null, reported: this.reports[team]?.tick ?? null, rerolls: this.rerolls[team], result, repair,
     };
   }
@@ -114,22 +126,32 @@ export class Room {
       }
     }
     if (now < this.phaseAlarmAt) return changed;
-    if (this.phase === 'draft') this.finishDraft(now);
+    if (this.phase === 'draft' || this.live) this.finishDraft(now);
     else if (this.phase === 'fight') {
-      this.tick = this.boundary;
-      const canDraft = this.rules.gacha && this.pick < SURGE_TICKS.length;
+      const next = this.pick + 1;
+      const canDraft = this.rules.gacha && next < REVAMP.schedule.length;
+      const tick = canDraft ? draftTick(next) : this.boundary;
+      const live = REVAMP.liveDrafts && canDraft && !goldenDraft(next);
       const [first, second] = this.reports;
-      const agreedPause = !this.rules.royale && first?.tick === this.tick && second?.tick === this.tick &&
+      const agreedPause = !live && !this.rules.royale && first?.tick === tick && second?.tick === tick &&
         first.winner === undefined && second.winner === undefined && first.hash === second.hash;
-      const verified = !canDraft || !agreedPause ? this.replay(this.tick) : null;
+      const verified = !canDraft || !agreedPause ? this.replay(tick) : null;
       if (verified?.over || !canDraft) {
         this.finish({ tick: verified!.tick, hash: roomCheckpoint(verified!), winner: verified!.winner ?? -1 }, now);
       } else {
-        this.pick++;
+        this.pick = next;
         this.rerolls.fill(0);
-        if (this.rules.royale) this.eligible = verified!.livingSides();
-        this.phase = 'draft';
-        this.at = now + 12_000;
+        this.auto = [];
+        if (verified) this.eligible = verified.livingSides();
+        if (live) {
+          const applyTick = liveApplyTick(next);
+          this.live = { applyTick, closeAt: this.wallAt(applyTick) - 500 };
+          if (now >= this.live.closeAt) this.finishDraft(now);
+        } else {
+          this.tick = tick;
+          this.phase = 'draft';
+          this.at = now + 12_000;
+        }
       }
     } else this.phase = 'closed';
     return true;
@@ -172,17 +194,17 @@ export class Room {
         if (this.rules.royale) this.expires = now + ROOM_IDLE_MS;
         return true;
       case 'reroll':
-        if (this.phase !== 'draft' || !this.eligible.includes(team) || action.pick !== this.pick || this.selections[team] || now >= this.at
-          || action.reroll !== this.rerolls[team] + 1 || action.reroll > GACHA.rerolls) return false;
+        if (!this.canDraft(team, action.pick, now)
+          || action.reroll !== this.rerolls[team] + 1 || action.reroll > rerollsFor(this.pick)) return false;
         this.rerolls[team] = action.reroll;
         return true;
       case 'card': {
-        if (this.phase !== 'draft' || !this.eligible.includes(team) || action.pick !== this.pick || this.selections[team] || now >= this.at) return false;
-        if (!Number.isInteger(action.reroll) || action.reroll < this.rerolls[team] || action.reroll > GACHA.rerolls) return false;
+        if (!this.canDraft(team, action.pick, now)) return false;
+        if (!Number.isInteger(action.reroll) || action.reroll < this.rerolls[team] || action.reroll > rerollsFor(this.pick)) return false;
         if (!this.offers(team, action.reroll).some((card) => card.id === action.id)) return false;
         this.rerolls[team] = action.reroll;
         this.selections[team] = action.id;
-        if (this.eligible.every((side) => this.selections[side])) this.finishDraft(now);
+        if (!this.live && this.eligible.every((side) => this.selections[side])) this.finishDraft(now);
         return true;
       }
       case 'report':
@@ -230,23 +252,39 @@ export class Room {
     this.at = now + (this.phase === 'draft' ? 25_000 : 2700);
   }
 
+  private canDraft(team: BattleSide, pick: number, now: number) {
+    return (this.phase === 'draft' || !!this.live) && this.eligible.includes(team) && pick === this.pick &&
+      !this.selections[team] && now < (this.live?.closeAt ?? this.at);
+  }
+
   private offers(team: BattleSide, reroll: number) {
     const lineup = this.lineups![team].map((id) => byId(id)!);
-    return offersFor(this.seed, team, this.pick, reroll, lineup, this.log.filter((p) => p.team === team).map((p) => p.id), gachaFormat(this.rules));
+    return offersFor(this.seed, team, this.pick, reroll, lineup, loadoutOf(this.log, team), gachaFormat(this.rules));
   }
 
   private finishDraft(now: number) {
+    this.auto = this.eligible.filter(team => !this.selections[team]);
     const picked = this.eligible.map((team) => ({
       team,
       pick: this.pick,
-      id: this.selections[team] ?? cpuPick(this.seed, team, this.pick, this.offers(team, this.rerolls[team])).id,
+      id: this.selections[team] ?? cpuPick(this.seed, team, this.pick, this.offers(team, this.rerolls[team]), loadoutOf(this.log, team)).id,
     }));
     this.log.push(...picked);
     this.selections.fill(null);
+    if (this.live) {
+      this.live = null;
+      return;
+    }
+    if (this.pick === 0) {
+      this.pick = 1;
+      this.rerolls.fill(0);
+      this.at = now + 25_000;
+      return;
+    }
     this.reports.fill(null);
     this.verifyAt = null;
     this.phase = 'fight';
-    this.at = now + (this.pick === 0 ? 2700 : 650);
+    this.at = now + (this.pick === 1 ? 2700 : 650);
   }
 
   private replay(tick: number) {
@@ -295,6 +333,7 @@ export class Room {
 
   private finish(result: Outcome, now: number) {
     this.result = result;
+    this.live = null;
     this.verifyAt = null;
     this.phase = 'result';
     this.at = now;

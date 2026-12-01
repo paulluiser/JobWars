@@ -1,7 +1,8 @@
 import type { ManualEvent } from '../sim/manual';
 import { byId } from '../data/roster';
 import { GACHA } from '../data/cards';
-import { gachaFormat, gachaOpts, type Pick } from '../modes/gacha';
+import { draftTick, gachaFormat, gachaOpts, type Pick } from '../modes/gacha';
+import { REVAMP } from '../modes/gachaDraft';
 import { DT, COMBAT_TICKS_PER_SECOND, TIME_LIMIT } from '../sim/constants';
 import { Sim } from '../sim/sim';
 import type { BattleSide, SimEvent } from '../sim/types';
@@ -18,12 +19,16 @@ function ticksAt(times: number[]): number[] {
   });
 }
 
-export const SURGE_TICKS = ticksAt(
+export const LEGACY_SURGE_TICKS = ticksAt(
   Array.from({ length: Math.ceil(GACHA.timeLimit / GACHA.surgeEvery) - 1 }, (_, i) => (i + 1) * GACHA.surgeEvery),
 );
 const [classicEnd, gachaEnd] = ticksAt([TIME_LIMIT, GACHA.timeLimit]);
-export const roomBoundary = (mode: PvpMode, pick: number) =>
-  PVP_MODES[mode].gacha ? SURGE_TICKS[pick] ?? gachaEnd : classicEnd;
+export const SURGE_TICKS = REVAMP.schedule.slice(2).map((_, index) => draftTick(index + 2));
+export const roomBoundary = (mode: PvpMode, pick: number) => {
+  if (!PVP_MODES[mode].gacha) return classicEnd;
+  const next = REVAMP.liveDrafts ? REVAMP.goldenPicks.find(n => n > pick) : pick + 1 < REVAMP.schedule.length ? pick + 1 : undefined;
+  return next === undefined ? gachaEnd : draftTick(next);
+};
 
 export function targetTick(segment: { tick: number; at: number; boundary: number }, now: number) {
   return Math.min(segment.boundary, segment.tick + Math.max(0, Math.floor((now - segment.at) * COMBAT_TICKS_PER_SECOND / 1000 + 1e-8)));
@@ -32,7 +37,7 @@ export function targetTick(segment: { tick: number; at: number; boundary: number
 export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: string[][] | null; log: Pick[] }) {
   if (!match.lineups) throw new Error('Fighter lineups must lock before combat.');
   const jobs = match.lineups.map((lineup) => lineup.map((id) => byId(id)!));
-  const cards = jobs.map((_, side) => match.log.filter((p) => p.pick === 0 && p.team === side).map((p) => p.id));
+  const cards = jobs.map((_, side) => match.log.filter((p) => p.pick < 2 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards, gachaFormat(rules)) : {};
   const manual = rules.manual ? jobs.flatMap((team, side) => team.length ? [side as BattleSide] : []) : undefined;
@@ -57,7 +62,14 @@ function recordEvents(sim: Sim, events: SimEvent[]) {
 /** Advance exactly to the requested tick, stopping at any draft without every eligible pick. */
 export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present?: (events: SimEvent[]) => void, inputs: readonly ManualEvent[] = []) {
   while (!sim.over) {
-    if (sim.paused) {
+    if (sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt) {
+      const events = sim.resolveDraft(log);
+      if (!events) return;
+      if (events.length) {
+        recordEvents(sim, events);
+        present?.(events);
+      }
+    } else if (sim.paused) {
       const cards = log.filter((p) => p.pick === sim.surges);
       const eligible = sim.livingSides();
       if (cards.length !== eligible.length || !eligible.every((side) => cards.some((card) => card.team === side))) return;
@@ -72,7 +84,8 @@ export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present
       sim.resume();
     }
     // Sim announces a surge before consuming the next tick.
-    const atSurge = sim.surgeEvery && sim.tick === SURGE_TICKS[sim.surges];
+    const rules = sim.opts.draftRules;
+    const atSurge = rules ? sim.tick === draftTick(sim.surges + 1, rules) : sim.surgeEvery && sim.tick === LEGACY_SURGE_TICKS[sim.surges];
     if (sim.tick >= target && !atSurge) return;
     if (sim.opts.manual) {
       let cursor = inputCursors.get(sim) ?? 0;

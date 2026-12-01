@@ -3,15 +3,12 @@ import { byId, ROSTER } from '../src/data/roster';
 import { triggerPassive } from '../src/sim/passive';
 import { Sim } from '../src/sim/sim';
 
-test('all fighters have distinct recovery profiles and specials take longer than normal skills', () => {
-  expect(ROSTER).toHaveLength(50);
-  const profiles = ROSTER.map(({ passive, active, special }) => {
-    expect(special.cooldown).toBeGreaterThan(active.cooldown);
-    const timers = [passive.cooldown, active.cooldown, special.cooldown].filter(t => t !== undefined);
-    expect(new Set(timers).size).toBe(timers.length);
-    return timers.join('/');
-  });
-  expect(new Set(profiles).size).toBe(50);
+test('active skills have recovery timers while specials have none (rage alone gates them)', () => {
+  expect(ROSTER).toHaveLength(60);
+  for (const { id, active, special } of ROSTER) {
+    expect(active.cooldown, id).toBeGreaterThan(0);
+    expect(special, id).not.toHaveProperty('cooldown');
+  }
 });
 
 function duel(id: string) {
@@ -22,7 +19,7 @@ function duel(id: string) {
   return { sim, fighter, rival };
 }
 
-test('passive recovery begins on proc, and both casts consume their configured recovery', () => {
+test('passive recovery begins on proc, the active uses its recovery and the special spends rage', () => {
   const { sim, fighter } = duel('electrician');
   const recovery = fighter.def.passive.cooldown!;
   expect(triggerPassive(fighter, 2)).toBe(true);
@@ -31,7 +28,8 @@ test('passive recovery begins on proc, and both casts consume their configured r
   sim.castActive(fighter);
   expect(fighter.activeCd).toBe(fighter.def.active.cooldown);
   sim.castSpecial(fighter);
-  expect(fighter.specialCd).toBe(fighter.def.special.cooldown);
+  expect(fighter.special).toBe('locked');
+  expect(fighter.rage).toBe(0);
 });
 
 test('Wrecking Ball hits the marked ground instead of following a rival who dodges', () => {
@@ -43,7 +41,7 @@ test('Wrecking Ball hits the marked ground instead of following a rival who dodg
   expect(rival.hp).toBe(hp);
 });
 
-test('Foundry Hammer spends heat at cast and its payoff lands after the warning', () => {
+test('Masterwork Quench spends heat at cast and its payoff lands after the warning', () => {
   const { sim, fighter, rival } = duel('blacksmith');
   fighter.kit.heat = 4;
   const hp = rival.hp;
@@ -53,18 +51,4 @@ test('Foundry Hammer spends heat at cast and its payoff lands after the warning'
   expect(rival.hp).toBe(hp);
   for (let tick = 0; tick < 3; tick++) sim.step();
   expect(rival.hp).toBeLessThan(hp);
-});
-
-test('Flight Corridor hits on two separate passes', () => {
-  const { sim, fighter, rival } = duel('drone-operator');
-  sim.castSpecial(fighter);
-  const damage: number[] = [];
-  for (let tick = 0; tick < 62; tick++) {
-    Object.assign(rival, { x: 530, y: 400, vx: 0, vy: 0 });
-    for (const e of sim.step()) {
-      if (e.type === 'hit' && e.a === fighter.idx && e.b === rival.idx) damage.push(e.dmg);
-    }
-  }
-  expect(damage).toHaveLength(2);
-  expect(damage[1]).toBeGreaterThan(damage[0]);
 });

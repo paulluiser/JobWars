@@ -13,6 +13,9 @@ test('the room alarm waits for the slowed combat segment to finish', () => {
   const room = new Room('gacha1', 0);
   room.phase = 'fight';
   room.at = 2_000;
+  room.pick = 8; // after the last draft the alarm waits for the end of combat
   const fightMs = Math.ceil(room.boundary * 1000 / 48);
   expect(room.alarmAt).toBe(room.at + fightMs + 1_000);
+  room.pick = 4; // before a golden draft the alarm keeps the same one-second reporting grace
+  expect(room.alarmAt).toBe(room.at + Math.ceil(room.boundary * 1000 / 48) + 1_000);
 });

@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ALL_CARDS, BASE_CARDS, CARD_BY_ID, CARDS, CLASS_CARDS, EXPANSION_CARDS, JOB_CARDS, augOf } from '../src/data/cards';
 import { COMMON_ROSTER, ROSTER, byId } from '../src/data/roster';
-import { offersFor, poolFor, replayGacha, runGacha } from '../src/modes/gacha';
+import { offersFor, poolFor, replayGachaLegacy as replayGacha, runGacha } from '../src/modes/gachaLegacy';
+import { loadoutFromCards } from '../src/modes/gacha';
+import { FAMILY_BY_ID } from '../src/data/cardFamilies';
 import { LEVELS, STARTERS, judge } from '../src/modes/story';
 import { delta, expected, rankOf } from '../src/modes/mmr';
 import { CARD_ART_NAMES } from '../tools/art/cardnames';
 import { Sim } from '../src/sim/sim';
-import { SURGE_TICKS } from '../src/net/roomSim';
+import { LEGACY_SURGE_TICKS as SURGE_TICKS } from '../src/net/roomSim';
 
 const def = (id: string) => byId(id)!;
 
@@ -157,7 +159,13 @@ describe('story', () => {
     expect(new Set(unlocks).size).toBe(unlocks.length);
     expect(new Set([...STARTERS, ...unlocks])).toEqual(new Set(COMMON_ROSTER.map((d) => d.id)));
     expect(new Set(LEVELS.map((l) => l.id)).size).toBe(LEVELS.length);
-    for (const l of LEVELS) for (const id of [...(l.opts?.enemyCards ?? []), ...(l.opts?.myCards ?? [])]) expect(ALL_CARDS.some((c) => c.id === id), `${l.id}: ${id}`).toBe(true);
+    for (const l of LEVELS) for (const id of [...(l.opts?.enemyCards ?? []), ...(l.opts?.myCards ?? [])]) expect(FAMILY_BY_ID.has(id), `${l.id}: ${id}`).toBe(true);
+    // every gift builds into a real loadout (repeated ids are levels); the finale boss starts evolved
+    for (const l of LEVELS) for (const ids of [l.opts?.enemyCards ?? [], l.opts?.myCards ?? []]) {
+      const loadout = loadoutFromCards(ids);
+      expect(Object.values(loadout).reduce((n, level) => n + level, 0) + (loadout['backup-generator'] ? 3 : 0), l.id).toBe(ids.length);
+    }
+    expect(loadoutFromCards(LEVELS.find((l) => l.id === '6-4')!.opts!.enemyCards!)['backup-generator']).toBe(1);
     for (const l of LEVELS) for (const id of [...l.enemies, ...l.intro.map((x) => x.who), ...l.win.map((x) => x.who)]) if (id !== 'you') expect(byId(id), `${l.id}: ${id}`).toBeDefined();
   });
 

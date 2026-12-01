@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { skillPose } from '../src/render/skillSheet';
 import { byId } from '../src/data/roster';
 import { Sim } from '../src/sim/sim';
@@ -46,35 +46,14 @@ test('High-Pressure Hose flags an out-of-range pulse as falling short', () => {
 });
 
 test('a supplemental cast pose follows the real release and clears on interruption', () => {
-  const sim = new Sim([[byId('blacksmith')!], [byId('chef')!]], 48);
-  const [tomas] = sim.fighters;
-  Object.assign(tomas, { state: 'move', activeCd: 0 });
-  expect(skillPose(tomas, 0, 0, 0)).toBeUndefined();
-  sim.castActive(tomas);
-  expect(skillPose(tomas, 0, 0, 0)).toBe('active-ready');
-  tomas.stateT = .22;
-  expect(skillPose(tomas, .22, 0, 0)).toBe('active-release');
-  sim.applyStun(tomas, .6);
-  expect(skillPose(tomas, .22, 0, 0)).toBeUndefined();
-});
-
-test('Flight Corridor keeps both warning and sweep aligned to the captured lane', () => {
-  const sim = new Sim([[byId('drone-operator')!], [byId('chef')!]], 19, { manual: [0, 1], arenaSize: 1000 });
-  const [tiago, rival] = sim.fighters;
-  Object.assign(tiago, { x: 300, y: 400, targetIdx: 1, special: 'ready' });
-  Object.assign(rival, { x: 520, y: 400 });
-  const emitted = vi.spyOn(sim, 'emit');
-  sim.castSpecial(tiago);
-  expect(emitted).toHaveBeenCalledWith({
-    type: 'skillLane', a: 0, from: { x: 300, y: 400 }, to: { x: 520, y: 400 },
-    width: 53, duration: .48, impact: false,
-  });
-  Object.assign(rival, { x: 540, y: 700 });
-  const events = Array.from({ length: 60 }, () => sim.step()).flat();
-  const sweeps = events.filter(e => e.type === 'skillLane' && e.impact);
-  expect(sweeps).toMatchObject([
-    { from: { x: 300, y: 400 }, to: { x: 520, y: 400 }, width: 53 },
-    { from: { x: 300, y: 400 }, to: { x: 520, y: 400 }, width: 75 },
-  ]);
-  expect(rival.hp).toBe(rival.maxHp);
+  const sim = new Sim([[byId('firefighter')!], [byId('chef')!]], 48);
+  const [fighter] = sim.fighters;
+  Object.assign(fighter, { state: 'move', activeCd: 0 });
+  expect(skillPose(fighter, 0, 0, 0)).toBeUndefined();
+  sim.castActive(fighter);
+  expect(skillPose(fighter, 0, 0, 0)).toBe('hose-start');
+  fighter.stateT = .23;
+  expect(skillPose(fighter, .23, 0, 0)).toBe('hose-recoil');
+  sim.applyStun(fighter, .6);
+  expect(skillPose(fighter, .23, 0, 0)).toBeUndefined();
 });

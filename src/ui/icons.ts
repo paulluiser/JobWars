@@ -1,8 +1,6 @@
-/**
- * Small ink-and-paper UI icons (thick warm-brown outline, flat badge colours) for buttons that had no art.
- * Painted replacements can be generated from art/PROMPTS_UI.md ("UI icon sheet"); until then these SVGs
- * keep every utility button recognisable at a glance.
- */
+import { uiArtUrl } from '../render/art';
+
+// Keep the ink-and-paper SVG fallback when the painted art is missing.
 const INK = '#2a1d14';
 const wrap = (body: string, label = '') =>
   `<svg class="ui-icon" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -29,4 +27,9 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export const icon = (name: IconName, label = '') => wrap(ICONS[name], label);
+export function icon(name: IconName, label = '') {
+  const src = uiArtUrl(name === 'trophy' ? 'trophy' : `icon-${name}`);
+  return src
+    ? `<img class="ui-icon" src="${src}" alt="${label}" draggable="false">`
+    : wrap(ICONS[name], label);
+}

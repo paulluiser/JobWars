@@ -25,6 +25,16 @@ const STYLES: Record<string, { style: AttackStyle; prop?: string; useSkillPose?:
   cartographer: { style: 'cast', useSkillPose: true }, puppeteer: { style: 'cast', useSkillPose: true },
   'sound-engineer': { style: 'cast', useSkillPose: true }, jeweler: { style: 'thrust' },
   'pastry-sculptor': { style: 'strike' }, 'observatory-keeper': { style: 'cast' },
+  'paleontologist': { style: 'cast' },
+  'meteorologist': { style: 'cast' },
+  'royal-guard': { style: 'thrust' },
+  'astronaut': { style: 'bash' },
+  'boxer': { style: 'strike' },
+  'animal-trainer': { style: 'strike' },
+  'x-ray-technician': { style: 'cast' },
+  'priest': { style: 'bash' },
+  'pharmacist': { style: 'toss' },
+  'author': { style: 'cast' },
 };
 
 const MELEE = { style: 'strike' } as const;

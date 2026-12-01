@@ -111,3 +111,12 @@ body.tag.portrait #overtime-indicator { width: min-content; min-width: 76px; }
 .rage-track { position: absolute; inset: auto 2px 1px; height: 2px; border-radius: 2px; background: #241914; }
 .rage-track i { display: block; height: 100%; border-radius: inherit; background: #ffd166; }
 .skill-meter.special .meter-value { bottom: 3px; }
+
+
+#hud .sr-readout {
+  margin-top: 4px; color: #593579;
+  font: 800 clamp(8px, .8cqw, 13px)/1.15 var(--ui);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+body.royale:not(.portrait) #hud:has(.sr-readout:not([hidden])) .clock { top: 108px; }

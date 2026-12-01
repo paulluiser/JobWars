@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest';
 import { COMMON_ROSTER, ROSTER } from '../src/data/roster';
-import { A_TIER_IDS, B_TIER_IDS, TIERS, tierOf } from '../src/ui/tiers';
+import { A_TIER_IDS, B_TIER_IDS, SR_TIER_IDS, TIERS, tierOf } from '../src/ui/tiers';
 import { emptyFilter, matchesFilter } from '../src/ui/rosterFilter';
 import { LEVELS } from '../src/modes/story';
 
 const count = (tier: string) => ROSTER.filter((fighter) => tierOf(fighter) === tier).length;
 
-it('splits the roster into 15 B, 15 A and 20 S heroes, with SR, SSR and UR reserved', () => {
+it('splits the roster into 15 B, 15 A, 15 S and 15 SR heroes, with SSR and UR reserved', () => {
   expect(TIERS).toEqual(['B', 'A', 'S', 'SR', 'SSR', 'UR']);
   expect(count('B')).toBe(15);
   expect(count('A')).toBe(15);
-  expect(count('S')).toBe(20);
-  for (const tier of ['SR', 'SSR', 'UR']) expect(count(tier), tier).toBe(0);
+  expect(count('S')).toBe(15);
+  expect(count('SR')).toBe(15);
+  for (const tier of ['SSR', 'UR']) expect(count(tier), tier).toBe(0);
 });
 
 it('names every standard hero in exactly one of the B and A lists', () => {
@@ -21,8 +22,8 @@ it('names every standard hero in exactly one of the B and A lists', () => {
   expect([...B_TIER_IDS].filter((id) => A_TIER_IDS.has(id))).toEqual([]);
 });
 
-it('makes every former premium hero S tier', () => {
-  for (const fighter of ROSTER.filter((d) => d.premium)) expect(tierOf(fighter), fighter.id).toBe('S');
+it('preserves S and SR among the premium art roster', () => {
+  for (const fighter of ROSTER.filter((d) => d.premium)) expect(tierOf(fighter), fighter.id).toBe(SR_TIER_IDS.has(fighter.id) ? 'SR' : 'S');
 });
 
 it('starts Story with B tier heroes and recruits only B tier in chapter 1', () => {

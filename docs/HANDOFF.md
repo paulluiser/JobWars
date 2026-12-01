@@ -1,8 +1,8 @@
 # Job Wars: Handoff Document
 
-_Last updated: 2026-12-01. Describes `main` after the UI revision (shared screen system), hero tiers and the roster filter pill. These are frontend-only changes: the room rules fingerprint is unchanged, so the Worker needs no redeploy for them._
+_Last updated: 2026-12-01. Includes 15 SR fighters, the shared screen system, the roster tier filter, and the Orbital Deck arena. The new kits change the room rules fingerprint. Deploy the frontend and Worker from the same commit._
 
-Job Wars is a browser arena game with 50 named fighters: 15 B tier, 15 A tier and 20 S tier (tier ladder B, A, S, SR, SSR, UR). Auto battles
+Job Wars is a browser arena game with 60 named fighters: 15 B tier, 15 A tier, 15 S tier and 15 SR tier (tier ladder B, A, S, SR, SSR, UR). Auto battles
 use momentum, wall bounces and job-themed moves. In manual modes players steer, attack and use skills directly.
 Gacha adds card drafts to supported formats. Vercel hosts the Vite, PixiJS and TypeScript frontend. Cloudflare
 Workers and Durable Objects provide the room service for online play.
@@ -39,15 +39,15 @@ reference.
 
 | Area | State |
 |---|---|
-| Combat simulation | Deterministic 60 Hz steps, 0.8× combat pace, 50 fighter kits, weapon-specific attacks and rage specials. |
+| Combat simulation | Deterministic 60 Hz steps, 0.8× combat pace, 60 fighter kits, weapon-specific attacks and rage specials. |
 | Modes | CPU Duel, Tag Team, Tournament, Manual vs CPU, Story with 24 levels, and 10 online PvP variants. |
-| Gacha | 132 cards, shared draft rarity, two rerolls per draft, mode-aware offers, 15 s default draft interval. |
+| Gacha | Card families (12 tools, 18 perks, 12 evolutions, 67 signatures, 6 bonus) per `docs/gachacardsrevamp.md`. Two opening picks, live drafts that don't pause, golden drafts at 0:50 and 1:30. Devices change look per level. Old `?g=` links replay through the frozen legacy catalog. |
 | Online PvP | Cloudflare room service with reconnect, cross-network transport, match chat, emotes and rematch votes. PeerJS fallback supports auto Duel and Tag Team. |
 | MMR and ranks | Browser-local Elo for ranked auto Duel and Tag Team. Reports show applied rating movement. |
-| Art | 50 fighters, 7 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
+| Art | 60 fighters, 8 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
 | Audio | Oculus Audio Pack 01 SFX (CC BY 4.0) and procedural music. No voice lines. |
-| UI | Shared screen frame (full-viewport menus, one header, segmented controls, SVG utility icons). Responsive picker with lineup, spotlight and a roster filtered by one Tier/Role pill. Hero tiers B–UR shown as letters over full-bleed avatars. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
-| Verification | Latest recorded run passed 180 Vitest tests across 24 files. A Playwright truncation check covering 15 screens at 7 viewports (360×740 to 1920×1080) found no clipped text or elements. |
+| UI | Shared screen frame (full-viewport menus, one header, segmented controls, painted utility icons). Responsive picker with lineup, spotlight and a roster filtered by one Tier/Role pill. Hero tiers B–UR shown as letters over full-bleed avatars. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
+| Verification | The 60-fighter update passed the full Vitest suite. The earlier Playwright truncation check covering 15 screens at 7 viewports (360×740 to 1920×1080) found no clipped text or elements. |
 | Deployment | Vercel frontend and Cloudflare Worker. See §12 for environment settings and release steps. |
 
 ---
@@ -109,7 +109,7 @@ workers/pvp.ts          Cloudflare Worker entry point, Durable Object queue and 
   render/               PixiJS: scene/camera/arena, fighter puppets & sprite rigs, fx, juice, art loader
   ui/                   DOM screens: menu, select, draft, cards, bracket, story/pvp screens, HUD, intro,
                         title, cutscene, base styles and feature stylesheets (picker, report, HUD, chat)
-                        system.css (shared screen frame, loaded last), icons.ts (SVG utility icons),
+                        system.css (shared screen frame, loaded last), icons.ts (painted utility icons with SVG fallbacks),
                         tiers.ts (hero tier labels), rosterFilter.ts (Tier/Role filter pill)
   audio/                sfx.ts (bus + procedural), samples.ts (recorded clip player), sfxmap.ts, music.ts
   tools/rig.ts          rig tuner page logic
@@ -231,28 +231,57 @@ least 9 rating points and each attribute has a single champion (enforced by test
 Rage (0–100) fills from elapsed combat time (1.8 per second), attacks landed (actual HP lost by the target,
 divided by its max HP, ×80), and attacks received (actual HP lost by the fighter, divided by its max HP, ×92).
 Shield absorption and non-attack attrition do not count as HP lost to an attack. Use `RAGE` in `constants.ts`
-as the source of truth. A special is ready when rage is full and the job's countdown
-has elapsed. Casting spends rage and restarts the countdown. Cooldowns vary by fighter and ability. Longer
-timers should support stronger damage or utility. In full cutscene mode, the first special per
+as the source of truth. **Specials have no cooldown**: these three rage sources alone decide when a special is
+ready, the moment the bar is full. Casting spends the rage (Encore cards keep a share). Active skills and
+passives keep their per-hero cooldowns in `data/skillBalance.ts`. Measured pace after the change: about one
+special per 17 s per fighter in Classic and per 36 s in Gacha. In full cutscene mode, the first special per
 fighter gets the full cutscene and repeats get the short one.
 
-### 5.6 Gacha cards (`data/cards.ts`)
+#### SR mechanics
 
-A card is **pure data**: a partial `Aug` profile (≈45 numeric fields: `atk`, `hpMul`, `lifesteal`, `rageMul`,
-`chain`, `phoenix` …). A fighter's cards are merged by `augOf()` (fields ending in `Mul` multiply, others add, with
-caps: encore ≤ 0.7, cooldown ≥ ×0.4, evasion ≤ 0.2). The sim reads `f.aug` at its hook points; static changes
-(HP, reach, size, weight, speed) are applied to the fighter's own copy of its def, and re-applied (keeping HP %) when a
-card is added mid-fight. Cards apply to the whole team.
+- **Zahara, Stage Magician.** Quick Change and Grand Illusion independently roll Mirror, Ember or Silk from the match seed. Each form lasts 7 seconds and can repeat. Forms change basic reach and the first clean hit grants evasion, applies burn or applies slow. Grand Illusion commits to a visible cone or lane before damage.
+- **Tiago, Drone Operator.** Up to two drones pursue rivals during their 8.5-second lifetime. Their bolts are dodgeable. Twin Intercept staggers the two drones' shots and splits targets when possible.
+- **Marek, Puppeteer.** Places up to two stationary puppets with their own health. Rival attacks can destroy them. Final Act warns around each puppet and resolves at most once per rival, then collapses the puppets. A weaker fallback puppet is created if none are active.
+- **Vesper, Observatory Keeper.** Stores up to three stars through basic hits. Falling Star marks the floor and leaves a core. Event Horizon consumes the newest core for a larger gravity well. Rooted and armored fighters resist the pull. The implosion resolves within the marked area.
+- **Tomas, Blacksmith.** Cycles Cleaver, Rapier and Greatblade, then returns to his hammer when the 8-second timer or four strikes run out. Basic attacks use blade-specific reach, attack timing and effects. Masterwork Quench consumes stored heat and warns before the blade-specific strike.
 
-- 45 general cards (15 common, 15 rare, 15 epic), 7 class cards (one per role, rare), 30 job cards (one per job,
-  epic), plus 50 expansion cards (132 total). Expansion offers can depend on the format. Exclusives require
-  an eligible class/job and receive the configured weight bonus. See `cards.ts`, `cardsExpansion.ts` and `gacha.ts`.
-- Draft: pick 1 of 3 before the fight, then every 15 s (`surgeEvery`) the sim pauses (`paused`, `surge` event) until
-  every side has picked. Rarity is rolled once per round from the match seed and draft number (`PICK_ODDS`).
-  Eligible players share that rarity, including after rerolls. Each player gets two rerolls per draft. Pick
-  timers are 25 s before combat and 12 s during combat. CPU picks at random, seeded. The HUD shows when
-  the next draft approaches.
-- Offers are a pure function of (seed, team, pick, rerolls, jobs, owned), so PvP sends choices and reroll counts.
+The second SR group adds ten new jobs and extends the roster to 60:
+
+- Samira (Paleontologist) cycles Jaw, Tail and Claw, using fragile one-hit fossils and a staggered stampede.
+- Mira (Meteorologist) cycles wind, rain and lightning. Rain changes traction and the bigger weather effects have explicit floor cues.
+- Aveline (Royal Guard) mounts a horse, gains reach and builds speed while charging in a straight line. Heavy disruption ends a ride or charge.
+- Ari (Astronaut) brakes heavy knockback, leaps along a marked path and takes caught rivals to a natural lunar crater. Low Orbit is a sure hit: the rival it was cast at is always caught, even outside the ring, and counters can't negate it. The original arena and Moon use independent interaction layers for 4.5 seconds. The affected group returns together. While on the Moon, Ari gets +25% attack damage and +18% movement speed. Both bonuses end on return. The separate **Orbital Deck** is a normal arena choice and Ari's home arena.
+- Malik (Boxer) survives a first lethal hit at 1 HP before Gacha revival effects are considered. Low HP increases damage. A clean opener unlocks the remaining combo.
+- Renata (Animal Trainer) starts behind a targetable, enraged bulldog that chases and bites on its own. The bulldog has 50% of Renata’s max HP, bites for 50% of her ATK, and can intercept incoming attacks. Losing it upgrades her movement and attacks for the rest of the match.
+- Sana (X-Ray Technician) applies a timed 12% incoming attack vulnerability with a visible skeleton overlay and a follow-up bonus.
+- Lucian (Priest) earns Resolve through actual healing. He cleanses one debuff or channels a sanctuary that opponents can interrupt.
+- Hana (Pharmacist) counts new debuffs toward self-healing and combines two patches for a stronger overlap effect.
+- Idris (Author) writes a manuscript between attacks and spends it on letter waves. His special also resets the manuscript.
+
+Tier describes the kit's presentation and mechanics. The revised fighters share the same draft and matchmaking rules as the rest of the roster. Form rolls, summon state, core placement and blade cycling are simulated and checkpointed with the rest of combat.
+
+### 5.6 Gacha cards (`data/cardFamilies.ts`, spec in `docs/gachacardsrevamp.md`)
+
+New matches use card **families**:
+- **Tools:** 12 active devices, levels 1–3.
+- **Perks:** 18 passive attributes, levels 1–3.
+- **Evolutions:** 12. A tool at level 3 plus its paired perk evolves in a golden draft.
+- **Signatures:** 7 class, 30 standard job and 30 S/SR job cards.
+- **Bonus:** 6 instant cards.
+
+Slots are 3 tools and 3 perks, plus at most 2 signatures. Picking an owned card raises its level.
+
+- **Draft logic.** It lives in `modes/gachaDraft.ts`:
+  - The schedule is `REVAMP.schedule = [0, 0, 12, 24, 36, 50, 70, 90, 115]` with golden picks 5 and 7.
+  - Picks 0–1 happen before the fight: an opening tool, then an opening perk. The perk offer includes the tool's pair in half of seeds.
+  - Every draft pauses the fight (`REVAMP.liveDrafts = false`) and plays a sequence: HUD countdown, wind-down, banner, face-down deal and flip, a waiting note until all sides pick, then an outro and a slow-motion ease back in. See `docs/gachacardsrevamp.md` §2.7.
+  - Golden picks pause the fight and offer an eligible evolution first. At 0:50 a side with nothing ready gets its missing piece instead.
+- **Offers.** They are a pure function of (seed, team, pick, reroll, jobs, loadout), so PvP sends only picks.
+- **Devices.** They run in `sim/tools.ts`, are drawn by `Scene.drawDevice`, and use `g2-<tool>-<1..4>` art (`art/GACHA_DEVICE_PROMPTS.md`). Until that art exists, code-drawn stand-ins are used.
+- **Legacy.** `data/cardsLegacy.ts` and `modes/gachaLegacy.ts` keep the old 132-card catalog and draft for `?g=` share links. New links use the family catalog.
+- **Game feel (all heroes).** `render/feel.ts` adds a hurt reaction, attacker recoil, strike smear and follow-through, idle breathing, a directional camera kick, per-weapon impact sets (blunt, slash, pierce, energy: the `WEAPON` map) and a special impact frame. It is render-only and on for every hero. Compare with `?feel=off`, or `?feel=pilot` for the original three pilot heroes. In Battle Royale the camera kick is minimal and the impact frame is skipped.
+- **Signatures in kits.** All 30 S/SR signature cards are wired into their kits through `hasSig()` (`sim/signatures.ts`). Mainspring and Flawless are stats only. `tests/signatures.test.ts` checks that every kit-specific card has a hook.
+- **Balance.** `npm run tune:gacha` has not been rerun for the families.
 
 ### 5.7 Gacha match rules
 
@@ -306,8 +335,7 @@ time attack, survive a 1-vs-2, bosses (HP multiplier + epic cards), power surge 
 Manual vs CPU is available offline. Online manual formats use the room service. Touch and drag on the left
 half of the arena or use WASD / arrow keys to steer. Tap Attack or Space for a basic attack. Holding Attack
 for 600 ms starts the charge. After the windup, the charge releases when the target enters reach before
-it expires. Use the skill icons or Q and E for the active and special. A special needs full rage and a
-completed cooldown. Range and hit feedback are deliberately brief so the arena stays readable.
+it expires. Use the skill icons or Q and E for the active and special. A special has no cooldown and is ready at full rage. Range and hit feedback are deliberately brief so the arena stays readable.
 
 ### 6.5 Battlefield items
 
@@ -399,13 +427,14 @@ rules below and `docs/UI_AUDIT.md`). Put new cross-screen rules there rather tha
    paper-coloured title, then one optional right-hand item. Tournament uses the same header with Quit.
 3. Two button heights: 40 px (`--sys-btn`) and 34 px compact (`--sys-btn-sm`). One yellow primary per screen.
 4. One segmented control (`.seg-control`) for tabs, PvP views and rules, and every Settings option.
-   Rosters filter with `.role-chip` buttons, not selects.
+   Rosters use the shared Tier and Role filter pill.
 5. Tiers show as a gradient letter with an ink outline, laid over the corner of the full-bleed avatar
    (no box): B bronze, A silver, S gold, SR amethyst, SSR crimson-gold, UR animated prismatic. The
    spotlight shows the same letter beside the role.
    The internal `premium` flag only drives art and effect plumbing; never show it to players.
-6. Utility icons come from `icon()` in `src/ui/icons.ts`. Style them as `svg.ui-icon`: the legacy
-   `.portrait svg` rule matches every SVG once `body.portrait` is set.
+6. Utility icons come from `icon()` in `src/ui/icons.ts`. The 4 × 4 source sheet at
+   `art/raw/ui/utility.png` supplies 16 painted icons. Shared sizing covers both image and SVG glyphs.
+   SVGs remain available for an older or incomplete art manifest.
 7. Seeds are never shown (HUD, bracket, report). Rematch lives under More during a live fight.
 8. In portrait the arena is anchored under the HUD; `Scene` publishes `--arena-bottom` and the fight
    controls sit just below it (manual modes keep the bottom for the joystick).
@@ -492,6 +521,10 @@ and special poses, three skill icons, five combat effects and dedicated knockout
 cast equipment poses, projectiles and persistent effect sprites where the move calls for them. Reuse
 compatible existing art. Keep each fighter's identity and follow-through readable, especially for shooters,
 casters and fighters with separate weapon or offhand layers. Verify assembly in motion before shipping.
+For the first five SR fighters, `art/SR_FIGHTER_PROMPTS.md` records the alternate motion and peripheral sheet layouts. Place these source sheets directly in the matching `art/raw/<job>/` directory and run `npm run art`. The SR art uses the existing portraits and knockout poses. Zahara also reuses her base motion sheet. Variant poses and peripheral effects load when a fighter first enters the arena.
+
+The ten new SR jobs use the 5 × 4 baseline sheet and supplemental art described in `art/SR_EXPANSION_PROMPTS.md`. Use `npm run art` to rebuild the processed files from `art/raw`. Only the mounted version of Aveline's artwork was restyled. The lunar crater is a temporary backdrop with its own combat layer. The Orbital Deck is a selectable painting with ordinary arena geometry.
+
 The source emote sheets in `art/raw/emotes/` are processed to `public/art/emotes/` by `npm run art`.
 
 Workflow: put images (any file names) in folders named after the job / `Props` / `Cards` / `Poster` / `UI` /
@@ -566,7 +599,7 @@ kept) and stray edge fragments dropped. Rigs: `art/rig.json` (hand-fixed for all
 | `tests/art.test.ts` | pipeline: background removal, trim, folder matching, sheet slicing, auto-rig |
 | `tests/rooms.test.ts`, `tests/roomClient.test.ts`, `tests/manual.test.ts` | room lifecycle, input, reconnect and replay synchronization |
 | `tests/chat.test.ts`, `tests/mmr-report.test.ts`, `tests/overtime-rage.test.ts` | chat payloads, applied MMR at the rating floor, overtime and rage |
-| `tests/tiers.test.ts` | tier ladder, 15 B / 15 A / 20 S split, Story starters are B, combined tier and role filtering |
+| `tests/tiers.test.ts` | tier ladder, 15 B / 15 A / 15 S / 15 SR split, Story starters are B, combined tier and role filtering |
 
 Playwright was used for local visual and interaction checks. The implemented picker was checked in 17 states
 across eight Chromium viewports from 320×568 to 2560×1080. The report was checked at six sizes with unranked,
@@ -594,7 +627,7 @@ The temporary capture scripts and screenshots are not part of the repository.
 
 ### 16.1 Adding arenas (current pipeline)
 
-The original one-arena prototype now ships with seven calibrated arenas. Keep these assignments when
+The original one-arena prototype now ships with eight calibrated arenas. Keep these assignments when
 testing older Story levels and share links:
 
 | Arena | Used for |
@@ -606,6 +639,7 @@ testing older Story levels and share links:
 | City Hall & Campus | Story chapter 4 and civic/education home jobs |
 | Farm & Harbour | Story chapter 5 and rural/harbour home jobs |
 | Grand Theatre | Story chapter 6 before the finale and arts home jobs |
+| Orbital Deck | Selectable standalone arena and home stage for the Astronaut |
 
 1. Use `art/PROMPTS_ARENAS.md` and attach a shipped arena reference to keep perspective and walls
    consistent. Keep the square image’s playable floor clear.
@@ -659,7 +693,7 @@ level options), card synergies display, a codex of all 132 cards, collection tra
 | Decision | Choice |
 |---|---|
 | Genre | Momentum-driven auto battles plus direct-control manual modes |
-| Roster | 50 jobs in tiers: 15 B, 15 A, 20 S. Ladder B, A, S, SR, SSR, UR; SR and above are reserved. Story uses the recruited B and A heroes. |
+| Roster | 60 jobs in tiers: 15 B, 15 A, 15 S and 15 SR. The ladder is B, A, S, SR, SSR, UR. SSR and UR remain reserved. Story uses the recruited B and A heroes. |
 | Hero tiers | A rarity label only: no stat or balance effect. S heroes will be paid characters in future releases but are never labelled "Premium"; they show tier and class like everyone else. Tier data lives in `src/ui/tiers.ts`, outside the rules fingerprint. |
 | Visual style | Original hand-painted chibi RPG (Zenonia 4 as a quality bar only); workplace ID-badge UI |
 | Art source | Generated manually in ChatGPT from prompt packs; processed by our pipeline |
@@ -669,7 +703,7 @@ level options), card synergies display, a codex of all 132 cards, collection tra
 | Battlefield items | Deferred. The proposal specifies auto modes only and randomized 30-second drops. |
 | Character selection | Centered lineup, independently scrolling roster and art-led profile with expandable skills. |
 | Match report | Seed-free presentation. Rank and applied rating change appear for ranked results. |
-| Gacha | Shared tier and two rerolls per draft. Draft every 15 combat seconds by default. The catalog includes 50 expansion cards. |
+| Gacha | Card families with levels, slots and evolutions. Live drafts don't pause; golden drafts at 0:50 and 1:30 do. The 132-card legacy catalog only replays old links. |
 | PvP networking | Cloudflare Durable Objects and WebSockets. PeerJS remains the legacy fallback. |
 | MMR | Elo with job-title ranks, client-side |
 | Voice lines | None (ElevenLabs pipeline built, then removed by decision) |

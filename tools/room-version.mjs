@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 const files = [
   ...['src/sim', 'src/data', 'src/ai'].flatMap((dir) =>
     readdirSync(dir).filter((file) => file.endsWith('.ts')).map((file) => dir + '/' + file)),
-  'src/modes/gacha.ts', 'src/net/roomSim.ts', 'src/net/roomState.ts', 'src/net/roomWire.ts', 'src/net/pvpModes.ts',
+  'src/modes/gacha.ts', 'src/modes/gachaDraft.ts', 'src/modes/gachaLegacy.ts', 'src/net/roomSim.ts', 'src/net/roomState.ts', 'src/net/roomWire.ts', 'src/net/pvpModes.ts',
 ].sort();
 const hash = createHash('sha256');
 for (const file of files) hash.update(file).update('\0').update(readFileSync(file)).update('\0');

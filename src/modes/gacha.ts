@@ -1,120 +1,92 @@
-import { ALL_CARDS, CARD_BY_ID, GACHA, oddsFor, type Card, type GachaFormat, type Rarity } from '../data/cards';
-import { Rng } from '../sim/rng';
-import { Sim, type SimOpts } from '../sim/sim';
-import type { BattleSide, FighterDef, Team } from '../sim/types';
+import { FAMILY_BY_ID } from '../data/cardFamilies';
+import { GACHA, CARD_BY_ID, mergeAugs, type GachaFormat } from '../data/cardsLegacy';
 import { GACHA_BALANCE } from '../data/gachaBalance';
+import { TICK_RATE } from '../sim/constants';
+import { Sim, type SimOpts } from '../sim/sim';
+import type { BattleSide, FighterDef } from '../sim/types';
+import { REVAMP, applyPick, cpuPick, offersFor, type Loadout } from './gachaDraft';
 
-/**
- * The Gacha draft: before the fight each side picks 1 of 3 cards, then the fight pauses every
- * 15 s for another pick. Each round rolls one rarity shared by all sides. Online PvP
- * generates the choices deterministically, so only the picks travel.
- */
+export { gachaFormat, replayGachaLegacy, type Pick } from './gachaLegacy';
+import { gachaFormat, type Pick } from './gachaLegacy';
+export { cpuPick, offersFor, loadoutOf, evolutionReady } from './gachaDraft';
 
-const mix = (...n: number[]) => n.reduce((h, x) => (Math.imul(h ^ (x + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13)) >>> 0, 2166136261);
-
-/** cards a team may be offered: general ones, plus exclusives for its jobs and classes */
-export function gachaFormat({ tag, royale, manual }: { tag?: boolean; royale?: boolean; manual?: boolean }): GachaFormat {
-  if (royale) return manual ? 'manual-royale' : 'royale';
-  if (tag) return 'tag';
-  return manual ? 'manual-duel' : 'duel';
+export interface DraftRules {
+  schedule: readonly number[];
+  goldenPicks: readonly number[];
 }
+export const draftTick = (pick: number, rules: DraftRules = REVAMP) =>
+  Math.round((rules.schedule[pick] ?? Infinity) * TICK_RATE);
+export const liveApplyTick = (pick: number, rules: DraftRules = REVAMP) =>
+  draftTick(pick, rules) + REVAMP.liveWindow * TICK_RATE;
+export const goldenDraft = (pick: number, rules: DraftRules = REVAMP) => rules.goldenPicks.includes(pick);
 
-export function poolFor(jobs: FighterDef[], format: GachaFormat = gachaFormat({ tag: jobs.length > 1 })): Card[] {
-  const ids = new Set(jobs.map((d) => d.id));
-  const roles = new Set(jobs.map((d) => d.role));
-  return ALL_CARDS.filter((c) => (!c.formats || c.formats.includes(format)) &&
-    ((!c.job && !c.role) || (c.job && ids.has(c.job)) || (c.role && roles.has(c.role))));
-}
-
-/** The `offers` cards for a team's pick #`pick` (0 = pre-fight), after `reroll` rerolls. */
-export function offersFor(seed: number, team: BattleSide, pick: number, reroll: number, jobs: FighterDef[], owned: readonly string[], format?: GachaFormat): Card[] {
-  const [common, rare] = oddsFor(pick);
-  const roll = new Rng(mix(seed, pick, 99)).next();
-  const rarity: Rarity = roll < common ? 'common' : roll < common + rare ? 'rare' : 'epic';
-  const pool = poolFor(jobs, format).filter((c) => c.rarity === rarity && !owned.includes(c.id));
-  let previous: Card[] = [];
-  for (let attempt = 0; attempt <= reroll; attempt++) {
-    const rng = new Rng(mix(seed, team, pick, attempt));
-    const fresh = pool.filter((c) => !previous.includes(c));
-    const opts = fresh.length >= GACHA.offers ? fresh : pool.slice();
-    const offers: Card[] = [];
-    while (offers.length < GACHA.offers && opts.length) {
-      const weights = opts.map((c) => (c.job || c.role ? GACHA.exclusiveWeight : 1));
-      let roll = rng.next() * weights.reduce((sum, weight) => sum + weight, 0);
-      let index = 0;
-      while (index < opts.length - 1 && (roll -= weights[index]) >= 0) index++;
-      offers.push(opts.splice(index, 1)[0]);
-    }
-    previous = offers;
-  }
-  return previous;
-}
-
-/** The CPU picks at random (as the design asks), but reproducibly from the seed. */
-export function cpuPick(seed: number, team: BattleSide, pick: number, offers: Card[]): Card {
-  return offers[Math.floor(new Rng(mix(seed, team, pick, 77)).next() * offers.length)];
-}
-
-export const gachaOpts = (cards: readonly (readonly string[])[], format?: GachaFormat): SimOpts => ({
-  cards,
-  gachaFormat: format,
-  hpMul: GACHA.hpMul,
-  timeLimit: GACHA.timeLimit,
-  surgeEvery: GACHA.surgeEvery,
-  overtimeAt: GACHA.overtimeAt,
-  balance: GACHA_BALANCE,
-});
-
-/** One recorded choice; a match's whole draft is a list of these (replays and share links use it). */
-export interface Pick { team: BattleSide; pick: number; id: string }
-
-/**
- * Run a whole Gacha match without rendering: `choose` makes every pick (CPU, tests, balancing).
- * Returns the finished sim and the draft log.
- */
-export function runGacha(teams: [FighterDef[], FighterDef[]], seed: number, choose: (team: Team, pick: number, offers: Card[]) => Card = (t, p, o) => cpuPick(seed, t, p, o)) {
-  const format = gachaFormat({ tag: teams.every((team) => team.length > 1) });
-  const log: Pick[] = [];
-  const owned: [string[], string[]] = [[], []];
-  const pickFor = (team: Team, pick: number) => {
-    const offers = offersFor(seed, team, pick, 0, teams[team], owned[team], format);
-    if (!offers.length) return null;
-    const c = choose(team, pick, offers);
-    owned[team].push(c.id);
-    log.push({ team, pick, id: c.id });
-    return c.id;
+export function gachaOpts(cards: readonly (readonly string[])[], format?: GachaFormat, rules: DraftRules = REVAMP): SimOpts {
+  return {
+    cards, gachaFormat: format, hpMul: GACHA.hpMul, timeLimit: GACHA.timeLimit,
+    overtimeAt: GACHA.overtimeAt, draftRules: rules, balance: GACHA_BALANCE,
   };
-  pickFor(0, 0);
-  pickFor(1, 0);
-  const sim = new Sim(teams, seed, gachaOpts(owned, format));
-  while (!sim.over) {
-    sim.step();
-    if (sim.paused) {
-      for (const team of [0, 1] as Team[]) {
-        const id = pickFor(team, sim.surges);
-        if (id) sim.addCard(team, id);
-      }
-      sim.resume();
+}
+
+export function loadoutFromCards(ids: readonly string[]): Loadout {
+  return ids.reduce<Loadout>((loadout, id) => {
+    const card = FAMILY_BY_ID.get(id);
+    return card ? applyPick(loadout, card) : loadout;
+  }, {});
+}
+
+export function augFromLoadout(loadout: Loadout, fighter: FighterDef, format?: GachaFormat) {
+  return mergeAugs(Object.entries(loadout).flatMap(([id, level]) => {
+    const card = FAMILY_BY_ID.get(id);
+    if (!card || card.job && card.job !== fighter.id || card.role && card.role !== fighter.role) return [];
+    return [card.levels?.[level - 1] ?? card.aug];
+  }), format);
+}
+
+export function runGacha(
+  teams: FighterDef[][],
+  seed: number,
+  choose: (team: BattleSide, pick: number, offers: ReturnType<typeof offersFor>, loadout: Loadout) => ReturnType<typeof cpuPick> =
+    (team, pick, offers, loadout) => cpuPick(seed, team, pick, offers, loadout),
+  extra: SimOpts = {},
+) {
+  const format = extra.gachaFormat ?? gachaFormat({ tag: teams.every(team => team.length > 1), royale: teams.length > 2, manual: !!extra.manual });
+  const log: Pick[] = [];
+  const cards: string[][] = teams.map((_, side) => [...(extra.cards?.[side] ?? [])]);
+  const rules = extra.draftRules ?? REVAMP;
+  const pickFor = (sides: readonly BattleSide[], pick: number) => {
+    for (const team of sides) {
+      const loadout = loadoutFromCards(cards[team]);
+      const offers = offersFor(seed, team, pick, 0, teams[team], loadout, format, rules.goldenPicks);
+      const card = choose(team, pick, offers, loadout);
+      if (!card) continue;
+      cards[team].push(card.id);
+      log.push({ team, pick, id: card.id });
     }
+  };
+  const sides = teams.flatMap((jobs, index) => jobs.length ? [index as BattleSide] : []);
+  pickFor(sides, 0);
+  pickFor(sides, 1);
+  const sim = new Sim(teams, seed, { ...gachaOpts(cards, format, rules), ...extra, cards, royale: extra.royale ?? teams.length > 2 });
+  while (!sim.over) {
+    const pending = sim.pendingDraft;
+    if (pending && sim.tick >= pending.applyAt) {
+      pickFor(pending.sides, pending.pick);
+      sim.resolveDraft(log);
+    }
+    sim.step();
   }
   return { sim, log };
 }
 
-/** Re-run a match from its draft log (KO replay, share links): picks are applied at the same pauses. */
-export function replayGacha(
-  teams: [FighterDef[], FighterDef[]], seed: number, log: Pick[], stopAt = Infinity,
-  format: GachaFormat | null = gachaFormat({ tag: teams.every((team) => team.length > 1) }),
-) {
-  const pre = (team: Team) => log.filter((p) => p.team === team && p.pick === 0).map((p) => p.id);
-  const sim = new Sim(teams, seed, gachaOpts([pre(0), pre(1)], format ?? undefined));
+export function replayGacha(teams: FighterDef[][], seed: number, log: Pick[], stopAt = Infinity, extra: SimOpts = {}) {
+  const format = extra.gachaFormat ?? gachaFormat({ tag: teams.every(team => team.length > 1), royale: teams.length > 2, manual: !!extra.manual });
+  const cards = teams.map((_, side) => [...(extra.cards?.[side] ?? []), ...log.filter(p => p.team === side && p.pick < 2).map(p => p.id)]);
+  const sim = new Sim(teams, seed, { ...gachaOpts(cards, format), ...extra, cards, royale: extra.royale ?? teams.length > 2 });
   while (!sim.over && sim.tick < stopAt) {
+    if (sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt && !sim.resolveDraft(log)) break;
     sim.step();
-    if (sim.paused) {
-      for (const p of log) if (p.pick === sim.surges) sim.addCard(p.team, p.id);
-      sim.resume();
-    }
   }
   return sim;
 }
 
-export const cardName = (id: string) => CARD_BY_ID.get(id)?.name ?? id;
+export const cardName = (id: string) => FAMILY_BY_ID.get(id)?.name ?? CARD_BY_ID.get(id)?.name ?? id;

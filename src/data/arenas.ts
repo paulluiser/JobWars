@@ -8,6 +8,7 @@ export const ARENA_NAMES = {
   'city-hall': 'City Hall & Campus',
   'farm-harbour': 'Farm & Harbour',
   theatre: 'Grand Theatre',
+  'orbit-deck': 'Orbital Deck',
 } as const;
 
 export type ArenaId = keyof typeof ARENA_NAMES;
@@ -20,15 +21,16 @@ export function isArenaId(id: string): id is ArenaId {
 
 const districts = ['downtown', 'construction', 'hospital', 'city-hall', 'farm-harbour', 'theatre'] as const;
 const homeJobs = [
-  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef', 'train-conductor', 'locksmith', 'photographer'],
-  ['builder', 'welder', 'electrician', 'engineer', 'plumber', 'blacksmith', 'architect', 'drone-operator', 'glassblower'],
-  ['nurse', 'doctor', 'scientist', 'programmer', 'mechanic', 'perfumer', 'observatory-keeper'],
-  ['teacher', 'accountant', 'lawyer', 'athlete', 'cartographer', 'clockmaker', 'jeweler'],
-  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter', 'lighthouse-keeper', 'customs-inspector', 'florist'],
-  ['tailor', 'barber', 'artist', 'musician', 'stage-magician', 'choreographer', 'puppeteer', 'sound-engineer', 'pastry-sculptor'],
+  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef', 'train-conductor', 'locksmith', 'photographer', 'boxer'],
+  ['builder', 'welder', 'electrician', 'engineer', 'plumber', 'blacksmith', 'architect', 'drone-operator', 'glassblower', 'paleontologist'],
+  ['nurse', 'doctor', 'scientist', 'programmer', 'mechanic', 'perfumer', 'observatory-keeper', 'pharmacist', 'x-ray-technician'],
+  ['teacher', 'accountant', 'lawyer', 'athlete', 'cartographer', 'clockmaker', 'jeweler', 'royal-guard', 'priest'],
+  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter', 'lighthouse-keeper', 'customs-inspector', 'florist', 'meteorologist', 'animal-trainer'],
+  ['tailor', 'barber', 'artist', 'musician', 'stage-magician', 'choreographer', 'puppeteer', 'sound-engineer', 'pastry-sculptor', 'author'],
 ];
 
 export function homeArena(job: string): ArenaId {
+  if (job === 'astronaut') return 'orbit-deck';
   return districts[homeJobs.findIndex((jobs) => jobs.includes(job))] ?? DEFAULT_ARENA;
 }
 

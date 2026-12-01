@@ -10,6 +10,11 @@ export class Juice {
   shakeX = 0;
   shakeY = 0;
   shakeRot = 0;
+  /** directional camera kick along the hit (springs back) */
+  kickX = 0;
+  kickY = 0;
+  private kickVX = 0;
+  private kickVY = 0;
   private t = 0;
 
   addTrauma(v: number) {
@@ -23,6 +28,14 @@ export class Juice {
   addHitstop(sec: number) {
     if (!this.enabled) return;
     this.hitstop = Math.max(this.hitstop, sec);
+  }
+  /** push the camera along a hit direction; `px` is the peak offset in world pixels */
+  kick(dx: number, dy: number, px: number) {
+    if (!this.enabled) return;
+    const len = Math.hypot(dx, dy) || 1;
+    const k = px * (this.reduceShake ? 0.35 : 1) * 80; // peak offset ≈ px with this spring
+    this.kickVX += (dx / len) * k;
+    this.kickVY += (dy / len) * k * 0.6;
   }
   slowmo(scale: number, sec: number) {
     if (!this.enabled) return;
@@ -44,5 +57,14 @@ export class Juice {
     this.shakeX = amt * 16 * n(37, 0);
     this.shakeY = amt * 16 * n(41, 2.1);
     this.shakeRot = amt * 0.026 * n(29, 4.2);
+    // critically damped spring back to centre
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    for (let i = 0; i < steps; i++) {
+      const h = dt / steps;
+      this.kickVX += (-this.kickX * 900 - this.kickVX * 52) * h;
+      this.kickVY += (-this.kickY * 900 - this.kickVY * 52) * h;
+      this.kickX += this.kickVX * h;
+      this.kickY += this.kickVY * h;
+    }
   }
 }

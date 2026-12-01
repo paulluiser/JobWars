@@ -1,3 +1,6 @@
+import { SR2_COMPANION_KITS } from './kitsSr2Companions';
+import { SR2_TERRAIN_KITS } from './kitsSr2Terrain';
+import { SR2_CASTER_KITS } from './kitsSr2Casters';
 import { DT } from './constants';
 import { triggerPassive } from './passive';
 import type { Sim } from './sim';
@@ -23,6 +26,11 @@ export interface Kit {
   onAttackRelease?(sim: Sim, fighter: Fighter): void;
   /** a swing connected (clean hit or blocked) */
   onLanded?(sim: Sim, a: Fighter, b: Fighter, blocked: boolean): void;
+  beforeMove?(sim: Sim, f: Fighter): void;
+  afterCollision?(sim: Sim, f: Fighter): void;
+  onDisplaced?(sim: Sim, f: Fighter, dx: number, dy: number): void;
+  onDodge?(sim: Sim, f: Fighter, attacker: Fighter): void;
+  saveLethal?(sim: Sim, f: Fighter): boolean;
   onDamaged?(sim: Sim, f: Fighter, dmg: number): void;
   onBump?(sim: Sim, f: Fighter, other: Fighter, force: number): void;
   critBonus?(sim: Sim, f: Fighter): number;
@@ -31,6 +39,10 @@ export interface Kit {
   atkMul?(sim: Sim, f: Fighter): number;
   defMul?(sim: Sim, f: Fighter): number;
   rhythmMul?(sim: Sim, f: Fighter): number;
+  rangeMul?(sim: Sim, f: Fighter): number;
+  attackTempoMul?(sim: Sim, f: Fighter): number;
+  windupMul?(sim: Sim, f: Fighter): number;
+  guardDamageBonus?(sim: Sim, f: Fighter): number;
   evasionBonus?(sim: Sim, f: Fighter): number;
   blockBonus?: number;
   parryMul?: number;
@@ -63,7 +75,7 @@ export interface Kit {
   /** runs every tick while the fighter is in its 'cast' state */
   castTick?(sim: Sim, f: Fighter, foe?: Fighter): void;
   active: { castTime: number; canCast(sim: Sim, f: Fighter, foe?: Fighter): boolean; cast(sim: Sim, f: Fighter, foe?: Fighter): void };
-  special: { castTime: number; cast(sim: Sim, f: Fighter, foe?: Fighter): void };
+  special: { castTime: number; canCast?(sim: Sim, f: Fighter, foe?: Fighter): boolean; cast(sim: Sim, f: Fighter, foe?: Fighter): void };
 }
 
 const gap = (sim: Sim, f: Fighter, foe: Fighter) => sim.dist(f, foe) - foe.def.radius;
@@ -133,7 +145,7 @@ const firefighter: Kit = {
       if (!foe) return;
       const { x, y } = foe;
       sim.warnArea(f, x, y, 95, .4);
-      sim.after(.4, () => {
+      sim.afterCast(f, .4, () => {
         if (!sim.alive(f)) return;
         sim.fx('explosion', f.idx, f.idx, x, y, 0, .6);
         for (const rival of sim.enemiesOf(f)) {
@@ -348,8 +360,7 @@ const fisher: Kit = {
       const { x, y } = foe;
       sim.fx('fish', f.idx, foe.idx, x, y, 0, .6);
       sim.warnArea(f, x, y, 115, .6);
-      sim.after(.6, () => {
-        if (!sim.alive(f)) return;
+      sim.afterCast(f, .6, () => {
         sim.fx('splash', f.idx, f.idx, x, y);
         for (const rival of sim.enemiesOf(f)) {
           if (dhypot(rival.x - x, rival.y - y) > 115 + rival.def.radius) continue;
@@ -368,5 +379,5 @@ const NONE: Kit = {
 export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS };
 
 export function kitOf(f: Fighter): Kit {
-  return KITS[f.def.id] ?? NONE;
+  return SR2_COMPANION_KITS[f.def.id] ?? SR2_TERRAIN_KITS[f.def.id] ?? SR2_CASTER_KITS[f.def.id] ?? KITS[f.def.id] ?? NONE;
 }

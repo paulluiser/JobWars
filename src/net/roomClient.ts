@@ -173,8 +173,8 @@ export class RoomClient {
       if (action.match !== room.match || room.phase === 'closed' ||
         (action.t === 'lock' && (!picking || ready)) ||
         (action.t === 'unlock' && (!picking || !ready)) ||
-        (action.t === 'card' && (room.chosen || room.pick !== action.pick || room.phase !== 'draft')) ||
-        (action.t === 'reroll' && (room.rerolls >= action.reroll || room.pick !== action.pick || room.phase !== 'draft')) ||
+        (action.t === 'card' && (room.chosen || room.pick !== action.pick || (room.phase !== 'draft' && !room.live))) ||
+        (action.t === 'reroll' && (room.rerolls >= action.reroll || room.pick !== action.pick || (room.phase !== 'draft' && !room.live))) ||
         (action.t === 'report' && (room.phase === 'result' || room.reported === action.tick || action.tick < room.tick)) ||
         (action.t === 'rematch' && room.rematch[room.team])) this.pending.delete(key);
     }

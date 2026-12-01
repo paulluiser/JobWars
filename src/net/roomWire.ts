@@ -53,6 +53,11 @@ export interface Checkpoint {
 export interface Outcome extends Checkpoint {
   winner: BattleSide | -1;
 }
+export interface LiveDraft {
+  applyTick: number;
+  closeAt: number;
+}
+
 export interface RoomView {
   match: number;
   mode: PvpMode;
@@ -72,6 +77,8 @@ export interface RoomView {
   rematch: boolean[];
   occupied?: boolean[];
   eligible?: BattleSide[];
+  live?: LiveDraft | null;
+  auto?: BattleSide[];
   rivalMmr: number;
   log: Pick[];
   rerolls: number;
