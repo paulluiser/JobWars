@@ -105,3 +105,16 @@
   .report-rating { margin-bottom: 6px; }
   .card.match-report .actions { margin-top: 8px; }
 }
+
+/* Gacha: what each team's cards did */
+.card-impact { margin-top: 12px; padding-top: 10px; border-top: 1px solid #c6af8d; }
+.card-impact h2 { margin: 0 0 8px; color: var(--ink); font: 400 18px/1.1 var(--display); }
+.card-impact-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.card-impact-team h3 { margin: 0 0 6px; padding-left: 8px; border-left: 4px solid var(--fighter-team); color: #3b281c; font-size: 13px; }
+.card-impact-team ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.card-impact-team li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 4px 6px; border-radius: 7px; background: #f3e9d8; }
+.card-impact-team .ci-icon { grid-row: span 2; display: grid; place-items: center; width: 26px; height: 26px; }
+.card-impact-team .ci-icon .cicon, .card-impact-team .ci-icon img { width: 24px; height: 24px; object-fit: contain; }
+.card-impact-team .ci-name { font-size: 13px; color: #2a1d14; overflow-wrap: anywhere; }
+.card-impact-team .ci-name small { color: #b07b16; }
+.card-impact-team .ci-sum { font-size: 12px; color: #624932; font-weight: 600; }

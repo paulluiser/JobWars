@@ -35,6 +35,7 @@ import { Cutscene, CUTSCENE_DUR, type CutsceneMode } from './ui/cutscene';
 import { Hud } from './ui/hud';
 import { randomJobs, renderResults, renderSelect, setMode, type Mode, type SelectResult, type SelectState } from './ui/screens';
 import { renderBracket } from './ui/bracket';
+import { CardLedger, type CardCallout } from './ui/cardLedger';
 import { Intro, INTRO_DUR } from './ui/intro';
 import { TitleScreen } from './ui/title';
 import { champion, createTournament, decide, describe, nextMatch, report, roundName, simulate, type Entry, type Format, type Tournament } from './modes/tournament';
@@ -919,7 +920,7 @@ export class Game {
     const rating = royale || PVP_MODES[view.mode].manual ? undefined : this.roomResultRating(view);
     renderResults(this.panel, this.sim, TEAM_HEX, {
       actions, names: view.playerNames, localSide: view.team,
-      winner: result.winner, unverified: !confirmed, rating,
+      winner: result.winner, unverified: !confirmed, rating, cardReport: this.cardReport(),
     });
   }
 
@@ -1189,7 +1190,7 @@ export class Game {
     const report = this.panel.querySelector('.match-report');
     if (report && this.panel.classList.contains('show')) {
       renderResults(this.panel, this.sim, TEAM_HEX, {
-        actions: spec.resultActions, names: spec.names, localSide: me, winner: this.legacyWinner, rating,
+        actions: spec.resultActions, names: spec.names, localSide: me, winner: this.legacyWinner, rating, cardReport: this.cardReport(),
       });
     }
     if (note) console.warn(note);
@@ -1750,7 +1751,7 @@ export class Game {
           this.panel.classList.remove('wide');
           this.panel.innerHTML = this.spec.result();
           this.panel.classList.add('show');
-        } else renderResults(this.panel, this.sim, TEAM_HEX, inBracket ? { tourney: roundName(this.tourney!, this.match!.r) } : { actions: this.spec.resultActions, names: this.spec.names, localSide: this.spec.localSide, winner: this.legacyWinner, rating: this.legacyRating });
+        } else renderResults(this.panel, this.sim, TEAM_HEX, inBracket ? { tourney: roundName(this.tourney!, this.match!.r), cardReport: this.cardReport() } : { actions: this.spec.resultActions, names: this.spec.names, localSide: this.spec.localSide, winner: this.legacyWinner, rating: this.legacyRating, cardReport: this.cardReport() });
       }
     }
   }
@@ -1759,6 +1760,59 @@ export class Game {
   replayOn = true;
   /** who last hit each fighter (for the replay camera) */
   private lastHitBy: Record<number, number> = {};
+  /** Gacha: which card did what (callouts and the match report); render-only */
+  private ledger: CardLedger | null = null;
+  /** Gacha: a freshly drafted tool's first trigger plays in slow motion */
+  private cardImpact = new Map<number, { id: string; until: number }>();
+  private calloutRow = new Map<number, { t: number; n: number }>();
+
+  /** the card report for the current Gacha match, if one was tracked */
+  private cardReport() {
+    return this.ledger && this.ledger.sim === this.sim && this.sim.opts.draftRules ? this.ledger.report() : undefined;
+  }
+
+  private showCardCallout(c: CardCallout, big = false) {
+    const fx = this.scene.fx;
+    const on = this.juice.enabled;
+    const v = this.scene.views[c.fighter];
+    if (!v) return;
+    // stack callouts that land close together so they don't overlap
+    const row = this.calloutRow.get(c.fighter);
+    const n = row && this.sim.t - row.t < .6 ? (row.n + 1) % 3 : 0;
+    this.calloutRow.set(c.fighter, { t: this.sim.t, n });
+    const hd = v.point('head');
+    const color = { dmg: 0xffb36b, heal: 0x6dff9a, block: 0x9fd8ff, shield: 0x9fd8ff, proc: 0xffd23f }[c.tone];
+    fx.text(hd.x + 46, hd.y - 34 - n * 24, c.text, { color: big ? 0xffd23f : color, size: big ? (on ? 28 : 22) : (on ? 19 : 15), toss: false, dur: big ? 1.6 : 1 });
+  }
+
+  /** card bookkeeping for one event: callouts, and the slow-motion first trigger of a new tool */
+  private trackCard(events: SimEvent[], k: number) {
+    if (!this.sim.opts.draftRules || this.replaying) return;
+    if (this.ledger?.sim !== this.sim) { this.ledger = new CardLedger(this.sim); this.cardImpact.clear(); }
+    const e = events[k];
+    const royale = !!this.sim.opts.royale;
+    let impact = false;
+    if (e.type === 'device' && e.kind === 'fire') {
+      const team = this.sim.fighters[e.a].team;
+      const want = this.cardImpact.get(team);
+      if (want && this.sim.t <= want.until && (want.id === e.id || FAMILY_BY_ID.get(want.id)?.evolves?.tool === e.id)) {
+        this.cardImpact.delete(team);
+        impact = !royale;
+        if (impact && this.juice.enabled) {
+          const f = this.sim.fighters[e.a];
+          if (!this.roomLink) this.juice.slowmo(0.3, 0.6);
+          this.scene.fx.ring(f.x, f.y, 0xffd23f, 130, 0.5, 6);
+        }
+      }
+    }
+    const call = this.ledger.observe(events, k);
+    if (royale) return;
+    if (impact && e.type === 'device') {
+      const card = FAMILY_BY_ID.get(e.id);
+      const level = e.level && e.level > 1 && e.level < 4 ? ` ★${e.level}` : '';
+      if (card) this.showCardCallout({ fighter: e.a, card, text: `${card.glyph} ${card.name}${level}`, tone: 'proc' }, true);
+    } else if (call) this.showCardCallout(call);
+  }
 
   // ---------------- events → feel ----------------
   private showElimination(event: Extract<SimEvent, { type: 'ko' }>) {
@@ -1793,6 +1847,7 @@ export class Game {
           if (hazard && this.sim.hazardBattlefield(hazard) !== battlefield) continue;
         }
       }
+      this.trackCard(events, k);
       switch (e.type) {
         case 'swing': {
           // Keep the actual wind-up and swing pose readable on misses.
@@ -2127,6 +2182,8 @@ export class Game {
           // a card landed: flash it over that side's fighters
           const c = (this.sim.opts.draftRules ? FAMILY_BY_ID : CARD_BY_ID).get(e.id);
           if (!c || this.replaying) break;
+          const fam = this.sim.opts.draftRules ? FAMILY_BY_ID.get(e.id)?.family : undefined;
+          if (fam === 'tool' || fam === 'evolution') this.cardImpact.set(e.team, { id: e.id, until: this.sim.t + 15 });
           for (const f of F) if (f.team === e.team && f.state !== 'ko') {
             if (royale) continue; // The draft and Cards panel already show the choice.
             const hd = view(f.idx).point('head');

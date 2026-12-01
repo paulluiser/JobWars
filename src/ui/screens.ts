@@ -12,6 +12,7 @@ import { bindFilterBar, emptyFilter, filterBarHtml, type RosterFilter } from './
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
 import { cardIcon, cardOf } from './cards';
+import type { CardReport } from './cardLedger';
 import { skillIcon, type SkillKind } from './skillArt';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
@@ -401,6 +402,19 @@ interface ResultOptions {
   winner?: BattleSide | -1;
   unverified?: boolean;
   rating?: RatingChange | { after: number };
+  /** Gacha: what each team's cards did (src/ui/cardLedger.ts) */
+  cardReport?: CardReport;
+}
+
+function cardReportHtml(sim: Sim, report: CardReport, teamHex: string[], opts: ResultOptions) {
+  const teams = Object.keys(report).map(Number).filter((team) => report[team].length);
+  if (!teams.length) return '';
+  return `<section class="card-impact" aria-label="What the cards did"><h2>What the cards did</h2><div class="card-impact-teams">${teams.map((team) => {
+    const members = sim.fighters.filter((f) => f.team === team);
+    const who = opts.names?.[team] ?? members.map((f) => f.def.displayName).join(' & ');
+    return `<div class="card-impact-team" style="--fighter-team:${teamHex[team] ?? '#93775a'}"><h3>${esc(who)}</h3><ul>${report[team].map((row) => `
+      <li><span class="ci-icon">${cardIcon(row.card)}</span><span class="ci-name"><b>${esc(row.card.name)}</b>${row.card.family === 'tool' || row.card.family === 'perk' ? ` <small>★${row.level}</small>` : ''}</span><span class="ci-sum">${esc(row.summary)}</span></li>`).join('')}</ul></div>`;
+  }).join('')}</div></section>`;
 }
 
 export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], opts: ResultOptions = {}) {
@@ -443,7 +457,8 @@ export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], o
             <tbody>${rows.map(([label, get], row) => `<tr><th scope="row">${label}</th>${fs.map((fighter) =>
               `<td>${reportNumber.format(get(fighter))}${row === 0 ? '%' : ''}</td>`).join('')}</tr>`).join('')}${cardsRow}</tbody>
           </table>
-        </div>`}
+        </div>
+        ${opts.cardReport ? cardReportHtml(sim, opts.cardReport, teamHex, opts) : ''}`}
       <div class="actions">
         ${opts.actions ? opts.actions : opts.tourney
           ? `<button class="primary" data-act="bracket">Back to bracket</button>

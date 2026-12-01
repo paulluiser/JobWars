@@ -368,7 +368,8 @@ export class Scene {
     const tool = TOOLS[(h.data.tool ?? 1) - 1];
     const level = Math.max(1, Math.min(4, h.data.level ?? 1));
     const evo = level === 4;
-    const size = evo ? 1.3 : 1 + (level - 1) * .1;
+    // devices read at a glance: ~1.45× the old size, and each level and the evolution grow visibly
+    const size = (evo ? 1.4 : 1 + (level - 1) * .14) * 1.45;
     const owner = sim.fighters[h.owner];
     const team = TEAM_COLORS[owner.team];
     const tint = DEVICE_TINT[tool?.attribute ?? 'offense'] ?? 0xe0644b;
@@ -383,8 +384,8 @@ export class Scene {
     switch (h.kind) {
       case 'device-follow': {
         const index = Math.max(0, owner.devices?.findIndex((d) => d.tool === h.data.tool) ?? 0);
-        const dx = [-30, 30, 0, -14, 14][index % 5];
-        const lift = [46, 46, 64, 58, 58][index % 5] + Math.sin(t * 3 + h.id) * 4;
+        const dx = [-44, 44, 0, -22, 22][index % 5];
+        const lift = [58, 58, 84, 74, 74][index % 5] + Math.sin(t * 3 + h.id) * 4;
         const x = h.x + dx, y = h.y - lift * k;
         g.ellipse(x, h.y, 12 * size, 5 * size).fill({ color: 0x000000, alpha: .18 });
         if (evo) g.circle(x, y, 17 * size).stroke({ width: 2, color: GOLD, alpha: .45 + .25 * Math.sin(t * 5) });
