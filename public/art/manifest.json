@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796110785750,
+  "stamp": 1796126251863,
   "characters": {
     "accountant": {
       "rig": {
@@ -20,15 +20,21 @@
       "body": "accountant/body.webp",
       "weapon": "accountant/weapon.webp",
       "bust": "accountant/bust.webp",
-      "icon": "accountant/icon.webp",
       "motion": {
         "src": "accountant/motion.webp",
         "cell": 256
       },
+      "icon": "accountant/sr2-icon.webp",
       "combat": {
-        "passive-icon": "accountant/passive-icon.webp",
-        "active-icon": "accountant/active-icon.webp",
-        "special-icon": "accountant/special-icon.webp"
+        "passive-icon": "accountant/sr2-passive-icon.webp",
+        "active-icon": "accountant/sr2-active-icon.webp",
+        "special-icon": "accountant/sr2-special-icon.webp",
+        "attack": "accountant/sr2-attack.webp",
+        "charge": "accountant/sr2-charge.webp",
+        "impact": "accountant/sr2-impact.webp",
+        "active": "accountant/sr2-active.webp",
+        "special": "accountant/sr2-special.webp",
+        "passive-prop": "accountant/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "accountant/combat.webp",
@@ -99,18 +105,24 @@
               262,
               262,
               256,
-              236
+              224
             ],
             "special-effect": [
               522,
               262,
-              256,
-              208
+              236,
+              256
             ]
           }
         }
       },
-      "knockout": "accountant/ko.webp"
+      "knockout": "accountant/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "accountant/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "artist": {
       "rig": {
@@ -129,15 +141,21 @@
       "body": "artist/body.webp",
       "weapon": "artist/weapon.webp",
       "bust": "artist/bust.webp",
-      "icon": "artist/icon.webp",
       "motion": {
         "src": "artist/motion.webp",
         "cell": 256
       },
+      "icon": "artist/sr2-icon.webp",
       "combat": {
-        "passive-icon": "artist/passive-icon.webp",
-        "active-icon": "artist/active-icon.webp",
-        "special-icon": "artist/special-icon.webp"
+        "passive-icon": "artist/sr2-passive-icon.webp",
+        "active-icon": "artist/sr2-active-icon.webp",
+        "special-icon": "artist/sr2-special-icon.webp",
+        "attack": "artist/sr2-attack.webp",
+        "charge": "artist/sr2-charge.webp",
+        "impact": "artist/sr2-impact.webp",
+        "active": "artist/sr2-active.webp",
+        "special": "artist/sr2-special.webp",
+        "passive-prop": "artist/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "artist/combat.webp",
@@ -208,18 +226,24 @@
               262,
               262,
               256,
-              93
+              201
             ],
             "special-effect": [
               522,
               262,
-              202,
-              256
+              256,
+              205
             ]
           }
         }
       },
-      "knockout": "artist/ko.webp"
+      "knockout": "artist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "artist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "athlete": {
       "rig": {
@@ -238,15 +262,21 @@
       "body": "athlete/body.webp",
       "weapon": "athlete/weapon.webp",
       "bust": "athlete/bust.webp",
-      "icon": "athlete/icon.webp",
       "motion": {
         "src": "athlete/motion.webp",
         "cell": 256
       },
+      "icon": "athlete/sr2-icon.webp",
       "combat": {
-        "passive-icon": "athlete/passive-icon.webp",
-        "active-icon": "athlete/active-icon.webp",
-        "special-icon": "athlete/special-icon.webp"
+        "passive-icon": "athlete/sr2-passive-icon.webp",
+        "active-icon": "athlete/sr2-active-icon.webp",
+        "special-icon": "athlete/sr2-special-icon.webp",
+        "attack": "athlete/sr2-attack.webp",
+        "charge": "athlete/sr2-charge.webp",
+        "impact": "athlete/sr2-impact.webp",
+        "active": "athlete/sr2-active.webp",
+        "special": "athlete/sr2-special.webp",
+        "passive-prop": "athlete/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "athlete/combat.webp",
@@ -317,13 +347,13 @@
               262,
               262,
               256,
-              107
+              88
             ],
             "special-effect": [
               522,
               262,
               256,
-              140
+              154
             ]
           }
         }
@@ -362,18 +392,24 @@
               262,
               262,
               256,
-              171
+              89
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              146
+              145
             ]
           }
         }
       },
-      "knockout": "athlete/ko.webp"
+      "knockout": "athlete/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "athlete/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "barber": {
       "rig": {
@@ -392,15 +428,21 @@
       "body": "barber/body.webp",
       "weapon": "barber/weapon.webp",
       "bust": "barber/bust.webp",
-      "icon": "barber/icon.webp",
       "motion": {
         "src": "barber/motion.webp",
         "cell": 256
       },
+      "icon": "barber/sr2-icon.webp",
       "combat": {
-        "passive-icon": "barber/passive-icon.webp",
-        "active-icon": "barber/active-icon.webp",
-        "special-icon": "barber/special-icon.webp"
+        "passive-icon": "barber/sr2-passive-icon.webp",
+        "active-icon": "barber/sr2-active-icon.webp",
+        "special-icon": "barber/sr2-special-icon.webp",
+        "attack": "barber/sr2-attack.webp",
+        "charge": "barber/sr2-charge.webp",
+        "impact": "barber/sr2-impact.webp",
+        "active": "barber/sr2-active.webp",
+        "special": "barber/sr2-special.webp",
+        "passive-prop": "barber/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "barber/combat.webp",
@@ -471,13 +513,13 @@
               262,
               262,
               256,
-              181
+              150
             ],
             "special-effect": [
               522,
               262,
               256,
-              190
+              185
             ]
           }
         }
@@ -516,18 +558,24 @@
               262,
               262,
               256,
-              80
+              147
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              207
+              180
             ]
           }
         }
       },
-      "knockout": "barber/ko.webp"
+      "knockout": "barber/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "barber/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "builder": {
       "rig": {
@@ -546,15 +594,21 @@
       "body": "builder/body.webp",
       "weapon": "builder/weapon.webp",
       "bust": "builder/bust.webp",
-      "icon": "builder/icon.webp",
       "motion": {
         "src": "builder/motion.webp",
         "cell": 256
       },
+      "icon": "builder/sr2-icon.webp",
       "combat": {
-        "passive-icon": "builder/passive-icon.webp",
-        "active-icon": "builder/active-icon.webp",
-        "special-icon": "builder/special-icon.webp"
+        "passive-icon": "builder/sr2-passive-icon.webp",
+        "active-icon": "builder/sr2-active-icon.webp",
+        "special-icon": "builder/sr2-special-icon.webp",
+        "attack": "builder/sr2-attack.webp",
+        "charge": "builder/sr2-charge.webp",
+        "impact": "builder/sr2-impact.webp",
+        "active": "builder/sr2-active.webp",
+        "special": "builder/sr2-special.webp",
+        "passive-prop": "builder/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "builder/combat.webp",
@@ -625,18 +679,24 @@
               262,
               262,
               256,
-              145
+              164
             ],
             "special-effect": [
               522,
               262,
-              209,
-              256
+              256,
+              245
             ]
           }
         }
       },
-      "knockout": "builder/ko.webp"
+      "knockout": "builder/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "builder/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "chef": {
       "rig": {
@@ -655,15 +715,21 @@
       "body": "chef/body.webp",
       "weapon": "chef/weapon.webp",
       "bust": "chef/bust.webp",
-      "icon": "chef/icon.webp",
+      "icon": "chef/sr2-icon.webp",
       "motion": {
         "src": "chef/motion.webp",
         "cell": 256
       },
       "combat": {
-        "passive-icon": "chef/passive-icon.webp",
-        "active-icon": "chef/active-icon.webp",
-        "special-icon": "chef/special-icon.webp"
+        "passive-icon": "chef/sr2-passive-icon.webp",
+        "active-icon": "chef/sr2-active-icon.webp",
+        "special-icon": "chef/sr2-special-icon.webp",
+        "attack": "chef/sr2-attack.webp",
+        "charge": "chef/sr2-charge.webp",
+        "impact": "chef/sr2-impact.webp",
+        "active": "chef/sr2-active.webp",
+        "special": "chef/sr2-special.webp",
+        "passive-prop": "chef/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "chef/combat.webp",
@@ -734,18 +800,24 @@
               262,
               262,
               256,
-              206
+              207
             ],
             "special-effect": [
               522,
               262,
               256,
-              215
+              218
             ]
           }
         }
       },
-      "knockout": "chef/ko.webp"
+      "knockout": "chef/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "chef/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "cleaner": {
       "rig": {
@@ -764,15 +836,21 @@
       "body": "cleaner/body.webp",
       "weapon": "cleaner/weapon.webp",
       "bust": "cleaner/bust.webp",
-      "icon": "cleaner/icon.webp",
       "motion": {
         "src": "cleaner/motion.webp",
         "cell": 256
       },
+      "icon": "cleaner/sr2-icon.webp",
       "combat": {
-        "passive-icon": "cleaner/passive-icon.webp",
-        "active-icon": "cleaner/active-icon.webp",
-        "special-icon": "cleaner/special-icon.webp"
+        "passive-icon": "cleaner/sr2-passive-icon.webp",
+        "active-icon": "cleaner/sr2-active-icon.webp",
+        "special-icon": "cleaner/sr2-special-icon.webp",
+        "attack": "cleaner/sr2-attack.webp",
+        "charge": "cleaner/sr2-charge.webp",
+        "impact": "cleaner/sr2-impact.webp",
+        "active": "cleaner/sr2-active.webp",
+        "special": "cleaner/sr2-special.webp",
+        "passive-prop": "cleaner/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "cleaner/combat.webp",
@@ -843,18 +921,24 @@
               262,
               262,
               256,
-              98
+              120
             ],
             "special-effect": [
               522,
               262,
               256,
-              149
+              160
             ]
           }
         }
       },
-      "knockout": "cleaner/ko.webp"
+      "knockout": "cleaner/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "cleaner/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "courier": {
       "rig": {
@@ -873,15 +957,21 @@
       "body": "courier/body.webp",
       "weapon": "courier/weapon.webp",
       "bust": "courier/bust.webp",
-      "icon": "courier/icon.webp",
       "motion": {
         "src": "courier/motion.webp",
         "cell": 256
       },
+      "icon": "courier/sr2-icon.webp",
       "combat": {
-        "passive-icon": "courier/passive-icon.webp",
-        "active-icon": "courier/active-icon.webp",
-        "special-icon": "courier/special-icon.webp"
+        "passive-icon": "courier/sr2-passive-icon.webp",
+        "active-icon": "courier/sr2-active-icon.webp",
+        "special-icon": "courier/sr2-special-icon.webp",
+        "attack": "courier/sr2-attack.webp",
+        "charge": "courier/sr2-charge.webp",
+        "impact": "courier/sr2-impact.webp",
+        "active": "courier/sr2-active.webp",
+        "special": "courier/sr2-special.webp",
+        "passive-prop": "courier/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "courier/combat.webp",
@@ -952,18 +1042,24 @@
               262,
               262,
               256,
-              108
+              157
             ],
             "special-effect": [
               522,
               262,
               256,
-              180
+              229
             ]
           }
         }
       },
-      "knockout": "courier/ko.webp"
+      "knockout": "courier/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "courier/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "doctor": {
       "rig": {
@@ -983,15 +1079,21 @@
       "body": "doctor/body.webp",
       "weapon": "doctor/weapon.webp",
       "bust": "doctor/bust.webp",
-      "icon": "doctor/icon.webp",
       "motion": {
         "src": "doctor/motion.webp",
         "cell": 256
       },
+      "icon": "doctor/sr2-icon.webp",
       "combat": {
-        "passive-icon": "doctor/passive-icon.webp",
-        "active-icon": "doctor/active-icon.webp",
-        "special-icon": "doctor/special-icon.webp"
+        "passive-icon": "doctor/sr2-passive-icon.webp",
+        "active-icon": "doctor/sr2-active-icon.webp",
+        "special-icon": "doctor/sr2-special-icon.webp",
+        "attack": "doctor/sr2-attack.webp",
+        "charge": "doctor/sr2-charge.webp",
+        "impact": "doctor/sr2-impact.webp",
+        "active": "doctor/sr2-active.webp",
+        "special": "doctor/sr2-special.webp",
+        "passive-prop": "doctor/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "doctor/combat.webp",
@@ -1062,7 +1164,7 @@
               262,
               262,
               256,
-              165
+              166
             ],
             "special-effect": [
               522,
@@ -1107,18 +1209,24 @@
               262,
               262,
               256,
-              190
+              121
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              137
+              133
             ]
           }
         }
       },
-      "knockout": "doctor/ko.webp"
+      "knockout": "doctor/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "doctor/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "electrician": {
       "rig": {
@@ -1138,15 +1246,21 @@
       "body": "electrician/body.webp",
       "weapon": "electrician/weapon.webp",
       "bust": "electrician/bust.webp",
-      "icon": "electrician/icon.webp",
       "motion": {
         "src": "electrician/motion.webp",
         "cell": 256
       },
+      "icon": "electrician/sr2-icon.webp",
       "combat": {
-        "passive-icon": "electrician/passive-icon.webp",
-        "active-icon": "electrician/active-icon.webp",
-        "special-icon": "electrician/special-icon.webp"
+        "passive-icon": "electrician/sr2-passive-icon.webp",
+        "active-icon": "electrician/sr2-active-icon.webp",
+        "special-icon": "electrician/sr2-special-icon.webp",
+        "attack": "electrician/sr2-attack.webp",
+        "charge": "electrician/sr2-charge.webp",
+        "impact": "electrician/sr2-impact.webp",
+        "active": "electrician/sr2-active.webp",
+        "special": "electrician/sr2-special.webp",
+        "passive-prop": "electrician/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "electrician/combat.webp",
@@ -1217,13 +1331,13 @@
               262,
               262,
               256,
-              212
+              216
             ],
             "special-effect": [
               522,
               262,
-              176,
-              256
+              256,
+              195
             ]
           }
         }
@@ -1262,18 +1376,24 @@
               262,
               262,
               256,
-              170
+              79
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              209
+              179
             ]
           }
         }
       },
-      "knockout": "electrician/ko.webp"
+      "knockout": "electrician/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "electrician/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "engineer": {
       "rig": {
@@ -1293,15 +1413,21 @@
       "body": "engineer/body.webp",
       "weapon": "engineer/weapon.webp",
       "bust": "engineer/bust.webp",
-      "icon": "engineer/icon.webp",
       "motion": {
         "src": "engineer/motion.webp",
         "cell": 256
       },
+      "icon": "engineer/sr2-icon.webp",
       "combat": {
-        "passive-icon": "engineer/passive-icon.webp",
-        "active-icon": "engineer/active-icon.webp",
-        "special-icon": "engineer/special-icon.webp"
+        "passive-icon": "engineer/sr2-passive-icon.webp",
+        "active-icon": "engineer/sr2-active-icon.webp",
+        "special-icon": "engineer/sr2-special-icon.webp",
+        "attack": "engineer/sr2-attack.webp",
+        "charge": "engineer/sr2-charge.webp",
+        "impact": "engineer/sr2-impact.webp",
+        "active": "engineer/sr2-active.webp",
+        "special": "engineer/sr2-special.webp",
+        "passive-prop": "engineer/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "engineer/combat.webp",
@@ -1372,18 +1498,24 @@
               262,
               262,
               256,
-              182
+              147
             ],
             "special-effect": [
               522,
               262,
               256,
-              236
+              245
             ]
           }
         }
       },
-      "knockout": "engineer/ko.webp"
+      "knockout": "engineer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "engineer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "farmer": {
       "rig": {
@@ -1402,15 +1534,21 @@
       "body": "farmer/body.webp",
       "weapon": "farmer/weapon.webp",
       "bust": "farmer/bust.webp",
-      "icon": "farmer/icon.webp",
       "motion": {
         "src": "farmer/motion.webp",
         "cell": 256
       },
+      "icon": "farmer/sr2-icon.webp",
       "combat": {
-        "passive-icon": "farmer/passive-icon.webp",
-        "active-icon": "farmer/active-icon.webp",
-        "special-icon": "farmer/special-icon.webp"
+        "passive-icon": "farmer/sr2-passive-icon.webp",
+        "active-icon": "farmer/sr2-active-icon.webp",
+        "special-icon": "farmer/sr2-special-icon.webp",
+        "attack": "farmer/sr2-attack.webp",
+        "charge": "farmer/sr2-charge.webp",
+        "impact": "farmer/sr2-impact.webp",
+        "active": "farmer/sr2-active.webp",
+        "special": "farmer/sr2-special.webp",
+        "passive-prop": "farmer/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "farmer/combat.webp",
@@ -1459,7 +1597,13 @@
           "scythe-spin": "farmer/skill-scythe-spin.webp"
         }
       },
-      "knockout": "farmer/ko.webp"
+      "knockout": "farmer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "farmer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "firefighter": {
       "rig": {
@@ -1478,15 +1622,21 @@
       "body": "firefighter/body.webp",
       "weapon": "firefighter/weapon.webp",
       "bust": "firefighter/bust.webp",
-      "icon": "firefighter/icon.webp",
+      "icon": "firefighter/sr2-icon.webp",
       "motion": {
         "src": "firefighter/motion.webp",
         "cell": 256
       },
       "combat": {
-        "passive-icon": "firefighter/passive-icon.webp",
-        "active-icon": "firefighter/active-icon.webp",
-        "special-icon": "firefighter/special-icon.webp"
+        "passive-icon": "firefighter/sr2-passive-icon.webp",
+        "active-icon": "firefighter/sr2-active-icon.webp",
+        "special-icon": "firefighter/sr2-special-icon.webp",
+        "attack": "firefighter/sr2-attack.webp",
+        "charge": "firefighter/sr2-charge.webp",
+        "impact": "firefighter/sr2-impact.webp",
+        "active": "firefighter/sr2-active.webp",
+        "special": "firefighter/sr2-special.webp",
+        "passive-prop": "firefighter/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "firefighter/combat.webp",
@@ -1537,19 +1687,25 @@
         "tips": {
           "hose-hold": [
             68,
-            -77
+            -82
           ],
           "hose-recoil": [
-            67,
-            -77
+            54,
+            -78
           ],
           "hose-finish": [
-            51,
-            -62
+            68,
+            -69
           ]
         }
       },
-      "knockout": "firefighter/ko.webp"
+      "knockout": "firefighter/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "firefighter/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "fisher": {
       "rig": {
@@ -1569,15 +1725,21 @@
       "body": "fisher/body.webp",
       "weapon": "fisher/weapon.webp",
       "bust": "fisher/bust.webp",
-      "icon": "fisher/icon.webp",
+      "icon": "fisher/sr2-icon.webp",
       "motion": {
         "src": "fisher/motion.webp",
         "cell": 256
       },
       "combat": {
-        "passive-icon": "fisher/passive-icon.webp",
-        "active-icon": "fisher/active-icon.webp",
-        "special-icon": "fisher/special-icon.webp"
+        "passive-icon": "fisher/sr2-passive-icon.webp",
+        "active-icon": "fisher/sr2-active-icon.webp",
+        "special-icon": "fisher/sr2-special-icon.webp",
+        "attack": "fisher/sr2-attack.webp",
+        "charge": "fisher/sr2-charge.webp",
+        "impact": "fisher/sr2-impact.webp",
+        "active": "fisher/sr2-active.webp",
+        "special": "fisher/sr2-special.webp",
+        "passive-prop": "fisher/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "fisher/combat.webp",
@@ -1627,20 +1789,20 @@
         },
         "tips": {
           "hook-start": [
-            -42,
-            -131
+            -71,
+            -93
           ],
           "hook-cast": [
-            69,
-            -88
+            77,
+            -96
           ],
           "hook-reel": [
-            75,
-            -117
+            79,
+            -93
           ],
           "hook-finish": [
-            72,
-            -89
+            79,
+            -91
           ]
         }
       },
@@ -1678,18 +1840,24 @@
               262,
               262,
               256,
-              93
+              88
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              155
+              148
             ]
           }
         }
       },
-      "knockout": "fisher/ko.webp"
+      "knockout": "fisher/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "fisher/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "lawyer": {
       "rig": {
@@ -1708,15 +1876,21 @@
       "body": "lawyer/body.webp",
       "weapon": "lawyer/weapon.webp",
       "bust": "lawyer/bust.webp",
-      "icon": "lawyer/icon.webp",
       "motion": {
         "src": "lawyer/motion.webp",
         "cell": 256
       },
+      "icon": "lawyer/sr2-icon.webp",
       "combat": {
-        "passive-icon": "lawyer/passive-icon.webp",
-        "active-icon": "lawyer/active-icon.webp",
-        "special-icon": "lawyer/special-icon.webp"
+        "passive-icon": "lawyer/sr2-passive-icon.webp",
+        "active-icon": "lawyer/sr2-active-icon.webp",
+        "special-icon": "lawyer/sr2-special-icon.webp",
+        "attack": "lawyer/sr2-attack.webp",
+        "charge": "lawyer/sr2-charge.webp",
+        "impact": "lawyer/sr2-impact.webp",
+        "active": "lawyer/sr2-active.webp",
+        "special": "lawyer/sr2-special.webp",
+        "passive-prop": "lawyer/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "lawyer/combat.webp",
@@ -1787,18 +1961,24 @@
               262,
               262,
               256,
-              176
+              202
             ],
             "special-effect": [
               522,
               262,
               256,
-              206
+              242
             ]
           }
         }
       },
-      "knockout": "lawyer/ko.webp"
+      "knockout": "lawyer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "lawyer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "mechanic": {
       "rig": {
@@ -1817,27 +1997,21 @@
       "body": "mechanic/body.webp",
       "weapon": "mechanic/weapon.webp",
       "bust": "mechanic/bust.webp",
-      "icon": "mechanic/icon.webp",
-      "skill": {
-        "poses": {
-          "mech-idle": "mechanic/skill-mech-idle.webp",
-          "mech-step-a": "mechanic/skill-mech-step-a.webp",
-          "mech-step-b": "mechanic/skill-mech-step-b.webp",
-          "mech-coil": "mechanic/skill-mech-coil.webp",
-          "mech-strike": "mechanic/skill-mech-strike.webp"
-        },
-        "effects": {
-          "mech-impact": "mechanic/skill-mech-impact.webp"
-        }
-      },
       "motion": {
         "src": "mechanic/motion.webp",
         "cell": 256
       },
+      "icon": "mechanic/sr2-icon.webp",
       "combat": {
-        "passive-icon": "mechanic/passive-icon.webp",
-        "active-icon": "mechanic/active-icon.webp",
-        "special-icon": "mechanic/special-icon.webp"
+        "passive-icon": "mechanic/sr2-passive-icon.webp",
+        "active-icon": "mechanic/sr2-active-icon.webp",
+        "special-icon": "mechanic/sr2-special-icon.webp",
+        "attack": "mechanic/sr2-attack.webp",
+        "charge": "mechanic/sr2-charge.webp",
+        "impact": "mechanic/sr2-impact.webp",
+        "active": "mechanic/sr2-active.webp",
+        "special": "mechanic/sr2-special.webp",
+        "passive-prop": "mechanic/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "mechanic/combat.webp",
@@ -1874,7 +2048,25 @@
           ]
         }
       },
-      "knockout": "mechanic/ko.webp"
+      "skill": {
+        "poses": {
+          "mech-idle": "mechanic/skill-mech-idle.webp",
+          "mech-step-a": "mechanic/skill-mech-step-a.webp",
+          "mech-step-b": "mechanic/skill-mech-step-b.webp",
+          "mech-coil": "mechanic/skill-mech-coil.webp",
+          "mech-strike": "mechanic/skill-mech-strike.webp"
+        },
+        "effects": {
+          "mech-impact": "mechanic/skill-mech-impact.webp"
+        }
+      },
+      "knockout": "mechanic/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "mechanic/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "merchant": {
       "rig": {
@@ -1893,15 +2085,21 @@
       "body": "merchant/body.webp",
       "weapon": "merchant/weapon.webp",
       "bust": "merchant/bust.webp",
-      "icon": "merchant/icon.webp",
       "motion": {
         "src": "merchant/motion.webp",
         "cell": 256
       },
+      "icon": "merchant/sr2-icon.webp",
       "combat": {
-        "passive-icon": "merchant/passive-icon.webp",
-        "active-icon": "merchant/active-icon.webp",
-        "special-icon": "merchant/special-icon.webp"
+        "passive-icon": "merchant/sr2-passive-icon.webp",
+        "active-icon": "merchant/sr2-active-icon.webp",
+        "special-icon": "merchant/sr2-special-icon.webp",
+        "attack": "merchant/sr2-attack.webp",
+        "charge": "merchant/sr2-charge.webp",
+        "impact": "merchant/sr2-impact.webp",
+        "active": "merchant/sr2-active.webp",
+        "special": "merchant/sr2-special.webp",
+        "passive-prop": "merchant/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "merchant/combat.webp",
@@ -1971,19 +2169,25 @@
             "active-effect": [
               262,
               262,
-              241,
-              256
+              256,
+              223
             ],
             "special-effect": [
               522,
               262,
               256,
-              192
+              190
             ]
           }
         }
       },
-      "knockout": "merchant/ko.webp"
+      "knockout": "merchant/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "merchant/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "miner": {
       "rig": {
@@ -2002,15 +2206,21 @@
       "body": "miner/body.webp",
       "weapon": "miner/weapon.webp",
       "bust": "miner/bust.webp",
-      "icon": "miner/icon.webp",
       "motion": {
         "src": "miner/motion.webp",
         "cell": 256
       },
+      "icon": "miner/sr2-icon.webp",
       "combat": {
-        "passive-icon": "miner/passive-icon.webp",
-        "active-icon": "miner/active-icon.webp",
-        "special-icon": "miner/special-icon.webp"
+        "passive-icon": "miner/sr2-passive-icon.webp",
+        "active-icon": "miner/sr2-active-icon.webp",
+        "special-icon": "miner/sr2-special-icon.webp",
+        "attack": "miner/sr2-attack.webp",
+        "charge": "miner/sr2-charge.webp",
+        "impact": "miner/sr2-impact.webp",
+        "active": "miner/sr2-active.webp",
+        "special": "miner/sr2-special.webp",
+        "passive-prop": "miner/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "miner/combat.webp",
@@ -2081,18 +2291,24 @@
               262,
               262,
               256,
-              222
+              227
             ],
             "special-effect": [
               522,
               262,
-              172,
-              256
+              256,
+              253
             ]
           }
         }
       },
-      "knockout": "miner/ko.webp"
+      "knockout": "miner/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "miner/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "musician": {
       "rig": {
@@ -2112,15 +2328,21 @@
       "body": "musician/body.webp",
       "weapon": "musician/weapon.webp",
       "bust": "musician/bust.webp",
-      "icon": "musician/icon.webp",
       "motion": {
         "src": "musician/motion.webp",
         "cell": 256
       },
+      "icon": "musician/sr2-icon.webp",
       "combat": {
-        "passive-icon": "musician/passive-icon.webp",
-        "active-icon": "musician/active-icon.webp",
-        "special-icon": "musician/special-icon.webp"
+        "passive-icon": "musician/sr2-passive-icon.webp",
+        "active-icon": "musician/sr2-active-icon.webp",
+        "special-icon": "musician/sr2-special-icon.webp",
+        "attack": "musician/sr2-attack.webp",
+        "charge": "musician/sr2-charge.webp",
+        "impact": "musician/sr2-impact.webp",
+        "active": "musician/sr2-active.webp",
+        "special": "musician/sr2-special.webp",
+        "passive-prop": "musician/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "musician/combat.webp",
@@ -2191,13 +2413,13 @@
               262,
               262,
               256,
-              189
+              172
             ],
             "special-effect": [
               522,
               262,
               256,
-              210
+              197
             ]
           }
         }
@@ -2236,18 +2458,24 @@
               262,
               262,
               256,
-              147
+              121
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              252
+              148
             ]
           }
         }
       },
-      "knockout": "musician/ko.webp"
+      "knockout": "musician/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "musician/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "nurse": {
       "rig": {
@@ -2267,15 +2495,21 @@
       "body": "nurse/body.webp",
       "weapon": "nurse/weapon.webp",
       "bust": "nurse/bust.webp",
-      "icon": "nurse/icon.webp",
       "motion": {
         "src": "nurse/motion.webp",
         "cell": 256
       },
+      "icon": "nurse/sr2-icon.webp",
       "combat": {
-        "passive-icon": "nurse/passive-icon.webp",
-        "active-icon": "nurse/active-icon.webp",
-        "special-icon": "nurse/special-icon.webp"
+        "passive-icon": "nurse/sr2-passive-icon.webp",
+        "active-icon": "nurse/sr2-active-icon.webp",
+        "special-icon": "nurse/sr2-special-icon.webp",
+        "attack": "nurse/sr2-attack.webp",
+        "charge": "nurse/sr2-charge.webp",
+        "impact": "nurse/sr2-impact.webp",
+        "active": "nurse/sr2-active.webp",
+        "special": "nurse/sr2-special.webp",
+        "passive-prop": "nurse/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "nurse/combat.webp",
@@ -2346,18 +2580,24 @@
               262,
               262,
               256,
-              127
+              155
             ],
             "special-effect": [
               522,
               262,
               256,
-              250
+              256
             ]
           }
         }
       },
-      "knockout": "nurse/ko.webp"
+      "knockout": "nurse/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "nurse/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "pilot": {
       "rig": {
@@ -2377,15 +2617,21 @@
       "body": "pilot/body.webp",
       "weapon": "pilot/weapon.webp",
       "bust": "pilot/bust.webp",
-      "icon": "pilot/icon.webp",
       "motion": {
         "src": "pilot/motion.webp",
         "cell": 256
       },
+      "icon": "pilot/sr2-icon.webp",
       "combat": {
-        "passive-icon": "pilot/passive-icon.webp",
-        "active-icon": "pilot/active-icon.webp",
-        "special-icon": "pilot/special-icon.webp"
+        "passive-icon": "pilot/sr2-passive-icon.webp",
+        "active-icon": "pilot/sr2-active-icon.webp",
+        "special-icon": "pilot/sr2-special-icon.webp",
+        "attack": "pilot/sr2-attack.webp",
+        "charge": "pilot/sr2-charge.webp",
+        "impact": "pilot/sr2-impact.webp",
+        "active": "pilot/sr2-active.webp",
+        "special": "pilot/sr2-special.webp",
+        "passive-prop": "pilot/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "pilot/combat.webp",
@@ -2456,13 +2702,13 @@
               262,
               262,
               256,
-              235
+              207
             ],
             "special-effect": [
               522,
               262,
-              209,
-              256
+              256,
+              241
             ]
           }
         }
@@ -2500,19 +2746,25 @@
             "basic-effect": [
               262,
               262,
-              225,
-              256
+              256,
+              242
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              125
+              126
             ]
           }
         }
       },
-      "knockout": "pilot/ko.webp"
+      "knockout": "pilot/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "pilot/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "plumber": {
       "rig": {
@@ -2531,15 +2783,21 @@
       "body": "plumber/body.webp",
       "weapon": "plumber/weapon.webp",
       "bust": "plumber/bust.webp",
-      "icon": "plumber/icon.webp",
       "motion": {
         "src": "plumber/motion.webp",
         "cell": 256
       },
+      "icon": "plumber/sr2-icon.webp",
       "combat": {
-        "passive-icon": "plumber/passive-icon.webp",
-        "active-icon": "plumber/active-icon.webp",
-        "special-icon": "plumber/special-icon.webp"
+        "passive-icon": "plumber/sr2-passive-icon.webp",
+        "active-icon": "plumber/sr2-active-icon.webp",
+        "special-icon": "plumber/sr2-special-icon.webp",
+        "attack": "plumber/sr2-attack.webp",
+        "charge": "plumber/sr2-charge.webp",
+        "impact": "plumber/sr2-impact.webp",
+        "active": "plumber/sr2-active.webp",
+        "special": "plumber/sr2-special.webp",
+        "passive-prop": "plumber/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "plumber/combat.webp",
@@ -2610,18 +2868,24 @@
               262,
               262,
               256,
-              78
+              101
             ],
             "special-effect": [
               522,
               262,
               256,
-              218
+              223
             ]
           }
         }
       },
-      "knockout": "plumber/ko.webp"
+      "knockout": "plumber/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "plumber/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "police": {
       "rig": {
@@ -2641,15 +2905,21 @@
       "body": "police/body.webp",
       "weapon": "police/weapon.webp",
       "bust": "police/bust.webp",
-      "icon": "police/icon.webp",
       "motion": {
         "src": "police/motion.webp",
         "cell": 256
       },
+      "icon": "police/sr2-icon.webp",
       "combat": {
-        "passive-icon": "police/passive-icon.webp",
-        "active-icon": "police/active-icon.webp",
-        "special-icon": "police/special-icon.webp"
+        "passive-icon": "police/sr2-passive-icon.webp",
+        "active-icon": "police/sr2-active-icon.webp",
+        "special-icon": "police/sr2-special-icon.webp",
+        "attack": "police/sr2-attack.webp",
+        "charge": "police/sr2-charge.webp",
+        "impact": "police/sr2-impact.webp",
+        "active": "police/sr2-active.webp",
+        "special": "police/sr2-special.webp",
+        "passive-prop": "police/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "police/combat.webp",
@@ -2720,13 +2990,13 @@
               262,
               262,
               256,
-              182
+              152
             ],
             "special-effect": [
               522,
               262,
               256,
-              152
+              168
             ]
           }
         }
@@ -2765,18 +3035,24 @@
               262,
               262,
               256,
-              169
+              133
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              209
+              177
             ]
           }
         }
       },
-      "knockout": "police/ko.webp"
+      "knockout": "police/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "police/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "programmer": {
       "rig": {
@@ -2796,15 +3072,21 @@
       "body": "programmer/body.webp",
       "weapon": "programmer/weapon.webp",
       "bust": "programmer/bust.webp",
-      "icon": "programmer/icon.webp",
       "motion": {
         "src": "programmer/motion.webp",
         "cell": 256
       },
+      "icon": "programmer/sr2-icon.webp",
       "combat": {
-        "passive-icon": "programmer/passive-icon.webp",
-        "active-icon": "programmer/active-icon.webp",
-        "special-icon": "programmer/special-icon.webp"
+        "passive-icon": "programmer/sr2-passive-icon.webp",
+        "active-icon": "programmer/sr2-active-icon.webp",
+        "special-icon": "programmer/sr2-special-icon.webp",
+        "attack": "programmer/sr2-attack.webp",
+        "charge": "programmer/sr2-charge.webp",
+        "impact": "programmer/sr2-impact.webp",
+        "active": "programmer/sr2-active.webp",
+        "special": "programmer/sr2-special.webp",
+        "passive-prop": "programmer/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "programmer/combat.webp",
@@ -2875,18 +3157,24 @@
               262,
               262,
               256,
-              212
+              218
             ],
             "special-effect": [
               522,
               262,
               256,
-              224
+              239
             ]
           }
         }
       },
-      "knockout": "programmer/ko.webp"
+      "knockout": "programmer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "programmer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "scientist": {
       "rig": {
@@ -2906,15 +3194,21 @@
       "body": "scientist/body.webp",
       "weapon": "scientist/weapon.webp",
       "bust": "scientist/bust.webp",
-      "icon": "scientist/icon.webp",
       "motion": {
         "src": "scientist/motion.webp",
         "cell": 256
       },
+      "icon": "scientist/sr2-icon.webp",
       "combat": {
-        "passive-icon": "scientist/passive-icon.webp",
-        "active-icon": "scientist/active-icon.webp",
-        "special-icon": "scientist/special-icon.webp"
+        "passive-icon": "scientist/sr2-passive-icon.webp",
+        "active-icon": "scientist/sr2-active-icon.webp",
+        "special-icon": "scientist/sr2-special-icon.webp",
+        "attack": "scientist/sr2-attack.webp",
+        "charge": "scientist/sr2-charge.webp",
+        "impact": "scientist/sr2-impact.webp",
+        "active": "scientist/sr2-active.webp",
+        "special": "scientist/sr2-special.webp",
+        "passive-prop": "scientist/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "scientist/combat.webp",
@@ -2985,18 +3279,24 @@
               262,
               262,
               256,
-              215
+              228
             ],
             "special-effect": [
               522,
               262,
-              256,
-              233
+              223,
+              256
             ]
           }
         }
       },
-      "knockout": "scientist/ko.webp"
+      "knockout": "scientist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "scientist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "soldier": {
       "rig": {
@@ -3016,15 +3316,21 @@
       "body": "soldier/body.webp",
       "weapon": "soldier/weapon.webp",
       "bust": "soldier/bust.webp",
-      "icon": "soldier/icon.webp",
       "motion": {
         "src": "soldier/motion.webp",
         "cell": 256
       },
+      "icon": "soldier/sr2-icon.webp",
       "combat": {
-        "passive-icon": "soldier/passive-icon.webp",
-        "active-icon": "soldier/active-icon.webp",
-        "special-icon": "soldier/special-icon.webp"
+        "passive-icon": "soldier/sr2-passive-icon.webp",
+        "active-icon": "soldier/sr2-active-icon.webp",
+        "special-icon": "soldier/sr2-special-icon.webp",
+        "attack": "soldier/sr2-attack.webp",
+        "charge": "soldier/sr2-charge.webp",
+        "impact": "soldier/sr2-impact.webp",
+        "active": "soldier/sr2-active.webp",
+        "special": "soldier/sr2-special.webp",
+        "passive-prop": "soldier/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "soldier/combat.webp",
@@ -3094,14 +3400,14 @@
             "active-effect": [
               262,
               262,
-              251,
-              256
+              256,
+              74
             ],
             "special-effect": [
               522,
               262,
               256,
-              106
+              141
             ]
           }
         }
@@ -3140,18 +3446,24 @@
               262,
               262,
               256,
-              209
+              107
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              34
+              82
             ]
           }
         }
       },
-      "knockout": "soldier/ko.webp"
+      "knockout": "soldier/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "soldier/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "tailor": {
       "rig": {
@@ -3171,15 +3483,21 @@
       "body": "tailor/body.webp",
       "weapon": "tailor/weapon.webp",
       "bust": "tailor/bust.webp",
-      "icon": "tailor/icon.webp",
       "motion": {
         "src": "tailor/motion.webp",
         "cell": 256
       },
+      "icon": "tailor/sr2-icon.webp",
       "combat": {
-        "passive-icon": "tailor/passive-icon.webp",
-        "active-icon": "tailor/active-icon.webp",
-        "special-icon": "tailor/special-icon.webp"
+        "passive-icon": "tailor/sr2-passive-icon.webp",
+        "active-icon": "tailor/sr2-active-icon.webp",
+        "special-icon": "tailor/sr2-special-icon.webp",
+        "attack": "tailor/sr2-attack.webp",
+        "charge": "tailor/sr2-charge.webp",
+        "impact": "tailor/sr2-impact.webp",
+        "active": "tailor/sr2-active.webp",
+        "special": "tailor/sr2-special.webp",
+        "passive-prop": "tailor/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "tailor/combat.webp",
@@ -3250,18 +3568,24 @@
               262,
               262,
               256,
-              127
+              134
             ],
             "special-effect": [
               522,
               262,
               256,
-              197
+              206
             ]
           }
         }
       },
-      "knockout": "tailor/ko.webp"
+      "knockout": "tailor/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "tailor/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "teacher": {
       "rig": {
@@ -3281,15 +3605,21 @@
       "body": "teacher/body.webp",
       "weapon": "teacher/weapon.webp",
       "bust": "teacher/bust.webp",
-      "icon": "teacher/icon.webp",
       "motion": {
         "src": "teacher/motion.webp",
         "cell": 256
       },
+      "icon": "teacher/sr2-icon.webp",
       "combat": {
-        "passive-icon": "teacher/passive-icon.webp",
-        "active-icon": "teacher/active-icon.webp",
-        "special-icon": "teacher/special-icon.webp"
+        "passive-icon": "teacher/sr2-passive-icon.webp",
+        "active-icon": "teacher/sr2-active-icon.webp",
+        "special-icon": "teacher/sr2-special-icon.webp",
+        "attack": "teacher/sr2-attack.webp",
+        "charge": "teacher/sr2-charge.webp",
+        "impact": "teacher/sr2-impact.webp",
+        "active": "teacher/sr2-active.webp",
+        "special": "teacher/sr2-special.webp",
+        "passive-prop": "teacher/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "teacher/combat.webp",
@@ -3360,18 +3690,24 @@
               262,
               262,
               256,
-              151
+              166
             ],
             "special-effect": [
               522,
               262,
               256,
-              226
+              250
             ]
           }
         }
       },
-      "knockout": "teacher/ko.webp"
+      "knockout": "teacher/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "teacher/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "waiter": {
       "rig": {
@@ -3391,15 +3727,21 @@
       "body": "waiter/body.webp",
       "weapon": "waiter/weapon.webp",
       "bust": "waiter/bust.webp",
-      "icon": "waiter/icon.webp",
       "motion": {
         "src": "waiter/motion.webp",
         "cell": 256
       },
+      "icon": "waiter/sr2-icon.webp",
       "combat": {
-        "passive-icon": "waiter/passive-icon.webp",
-        "active-icon": "waiter/active-icon.webp",
-        "special-icon": "waiter/special-icon.webp"
+        "passive-icon": "waiter/sr2-passive-icon.webp",
+        "active-icon": "waiter/sr2-active-icon.webp",
+        "special-icon": "waiter/sr2-special-icon.webp",
+        "attack": "waiter/sr2-attack.webp",
+        "charge": "waiter/sr2-charge.webp",
+        "impact": "waiter/sr2-impact.webp",
+        "active": "waiter/sr2-active.webp",
+        "special": "waiter/sr2-special.webp",
+        "passive-prop": "waiter/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "waiter/combat.webp",
@@ -3470,18 +3812,24 @@
               262,
               262,
               256,
-              97
+              98
             ],
             "special-effect": [
               522,
               262,
               256,
-              118
+              117
             ]
           }
         }
       },
-      "knockout": "waiter/ko.webp"
+      "knockout": "waiter/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "waiter/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "welder": {
       "rig": {
@@ -3501,15 +3849,21 @@
       "body": "welder/body.webp",
       "weapon": "welder/weapon.webp",
       "bust": "welder/bust.webp",
-      "icon": "welder/icon.webp",
       "motion": {
         "src": "welder/motion.webp",
         "cell": 256
       },
+      "icon": "welder/sr2-icon.webp",
       "combat": {
-        "passive-icon": "welder/passive-icon.webp",
-        "active-icon": "welder/active-icon.webp",
-        "special-icon": "welder/special-icon.webp"
+        "passive-icon": "welder/sr2-passive-icon.webp",
+        "active-icon": "welder/sr2-active-icon.webp",
+        "special-icon": "welder/sr2-special-icon.webp",
+        "attack": "welder/sr2-attack.webp",
+        "charge": "welder/sr2-charge.webp",
+        "impact": "welder/sr2-impact.webp",
+        "active": "welder/sr2-active.webp",
+        "special": "welder/sr2-special.webp",
+        "passive-prop": "welder/sr2-passive-prop.webp"
       },
       "combatSheet": {
         "src": "welder/combat.webp",
@@ -3580,18 +3934,24 @@
               262,
               262,
               256,
-              191
+              205
             ],
             "special-effect": [
               522,
               262,
               256,
-              190
+              238
             ]
           }
         }
       },
-      "knockout": "welder/ko.webp"
+      "knockout": "welder/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "welder/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "blacksmith": {
       "rig": {
@@ -3622,21 +3982,57 @@
       "weapon": "blacksmith/weapon.webp",
       "offhand": "blacksmith/offhand.webp",
       "bust": "blacksmith/bust.webp",
-      "icon": "blacksmith/icon.webp",
+      "icon": "blacksmith/sr2-icon.webp",
       "combat": {
-        "passive-icon": "blacksmith/sr-passive-icon.webp",
-        "active-icon": "blacksmith/sr-active-icon.webp",
-        "special-icon": "blacksmith/sr-special-icon.webp",
-        "attack": "blacksmith/attack.webp",
-        "charge": "blacksmith/charge.webp",
-        "impact": "blacksmith/impact.webp",
-        "active": "blacksmith/active.webp",
-        "special": "blacksmith/special.webp",
-        "aftermath": "blacksmith/aftermath.webp"
+        "passive-icon": "blacksmith/sr2-passive-icon.webp",
+        "active-icon": "blacksmith/sr2-active-icon.webp",
+        "special-icon": "blacksmith/sr2-special-icon.webp",
+        "attack": "blacksmith/sr2-attack.webp",
+        "charge": "blacksmith/sr2-charge.webp",
+        "impact": "blacksmith/sr2-impact.webp",
+        "active": "blacksmith/sr2-active.webp",
+        "special": "blacksmith/sr2-special.webp",
+        "aftermath": "blacksmith/aftermath.webp",
+        "passive-prop": "blacksmith/sr2-passive-prop.webp"
       },
       "motion": {
         "src": "blacksmith/motion.webp",
         "cell": 256
+      },
+      "combatSheet": {
+        "src": "blacksmith/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            116
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            172
+          ],
+          "impact": [
+            522,
+            2,
+            239,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            187
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            161
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -3672,21 +4068,21 @@
               262,
               262,
               256,
-              168
+              194
             ],
             "special-effect": [
               522,
               262,
               256,
-              78
+              124
             ]
           }
         }
       },
-      "knockout": "blacksmith/ko.webp",
+      "knockout": "blacksmith/sr2-ko.webp",
       "srMotion": {
         "base": {
-          "src": "blacksmith/sr-motion-base.webp",
+          "src": "blacksmith/sr2-motion-base.webp",
           "cell": 256
         },
         "cleaver": {
@@ -3743,21 +4139,57 @@
       "weapon": "stage-magician/weapon.webp",
       "offhand": "stage-magician/offhand.webp",
       "bust": "stage-magician/bust.webp",
-      "icon": "stage-magician/icon.webp",
+      "icon": "stage-magician/sr2-icon.webp",
       "combat": {
-        "passive-icon": "stage-magician/sr-passive-icon.webp",
-        "active-icon": "stage-magician/sr-active-icon.webp",
-        "special-icon": "stage-magician/sr-special-icon.webp",
-        "attack": "stage-magician/attack.webp",
-        "charge": "stage-magician/charge.webp",
-        "impact": "stage-magician/impact.webp",
-        "active": "stage-magician/active.webp",
-        "special": "stage-magician/special.webp",
-        "aftermath": "stage-magician/aftermath.webp"
+        "passive-icon": "stage-magician/sr2-passive-icon.webp",
+        "active-icon": "stage-magician/sr2-active-icon.webp",
+        "special-icon": "stage-magician/sr2-special-icon.webp",
+        "attack": "stage-magician/sr2-attack.webp",
+        "charge": "stage-magician/sr2-charge.webp",
+        "impact": "stage-magician/sr2-impact.webp",
+        "active": "stage-magician/sr2-active.webp",
+        "special": "stage-magician/sr2-special.webp",
+        "aftermath": "stage-magician/aftermath.webp",
+        "passive-prop": "stage-magician/sr2-passive-prop.webp"
       },
       "motion": {
         "src": "stage-magician/motion.webp",
         "cell": 256
+      },
+      "combatSheet": {
+        "src": "stage-magician/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            109
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            172
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            255
+          ],
+          "active": [
+            2,
+            262,
+            221,
+            256
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            196
+          ]
+        }
       },
       "skill": {
         "poses": {
@@ -3805,18 +4237,18 @@
               262,
               262,
               256,
-              247
+              107
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              159
+              131
             ]
           }
         }
       },
-      "knockout": "stage-magician/ko.webp",
+      "knockout": "stage-magician/sr2-ko.webp",
       "srMotion": {
         "mirror": {
           "src": "stage-magician/sr-motion-mirror.webp",
@@ -3828,6 +4260,10 @@
         },
         "silk": {
           "src": "stage-magician/sr-motion-silk.webp",
+          "cell": 256
+        },
+        "base": {
+          "src": "stage-magician/sr2-motion-base.webp",
           "cell": 256
         }
       },
@@ -3861,21 +4297,57 @@
       "body": "train-conductor/body.webp",
       "weapon": "train-conductor/weapon.webp",
       "bust": "train-conductor/bust.webp",
-      "icon": "train-conductor/icon.webp",
+      "icon": "train-conductor/sr2-icon.webp",
       "combat": {
-        "passive-icon": "train-conductor/passive-icon.webp",
-        "active-icon": "train-conductor/active-icon.webp",
-        "special-icon": "train-conductor/special-icon.webp",
-        "attack": "train-conductor/attack.webp",
-        "charge": "train-conductor/charge.webp",
-        "impact": "train-conductor/impact.webp",
-        "active": "train-conductor/active.webp",
-        "special": "train-conductor/special.webp",
-        "aftermath": "train-conductor/aftermath.webp"
+        "passive-icon": "train-conductor/sr2-passive-icon.webp",
+        "active-icon": "train-conductor/sr2-active-icon.webp",
+        "special-icon": "train-conductor/sr2-special-icon.webp",
+        "attack": "train-conductor/sr2-attack.webp",
+        "charge": "train-conductor/sr2-charge.webp",
+        "impact": "train-conductor/sr2-impact.webp",
+        "active": "train-conductor/sr2-active.webp",
+        "special": "train-conductor/sr2-special.webp",
+        "aftermath": "train-conductor/aftermath.webp",
+        "passive-prop": "train-conductor/sr2-passive-prop.webp"
       },
       "motion": {
         "src": "train-conductor/motion.webp",
         "cell": 256
+      },
+      "combatSheet": {
+        "src": "train-conductor/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            123
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            170
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            222
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            139
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            168
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -3911,13 +4383,13 @@
               262,
               262,
               256,
-              78
+              157
             ],
             "special-effect": [
               522,
               262,
               256,
-              152
+              175
             ]
           }
         }
@@ -3956,18 +4428,24 @@
               262,
               262,
               256,
-              90
+              118
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              118
+              173
             ]
           }
         }
       },
-      "knockout": "train-conductor/ko.webp"
+      "knockout": "train-conductor/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "train-conductor/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "architect": {
       "rig": {
@@ -3979,21 +4457,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "architect/bust.webp",
+      "icon": "architect/sr2-icon.webp",
       "motion": {
         "src": "architect/motion.webp",
         "cell": 256
       },
-      "icon": "architect/icon.webp",
-      "bust": "architect/bust.webp",
       "combat": {
-        "passive-icon": "architect/passive-icon.webp",
-        "active-icon": "architect/active-icon.webp",
-        "special-icon": "architect/special-icon.webp",
-        "attack": "architect/attack.webp",
-        "charge": "architect/charge.webp",
-        "impact": "architect/impact.webp",
-        "active": "architect/active.webp",
-        "special": "architect/special.webp"
+        "passive-icon": "architect/sr2-passive-icon.webp",
+        "active-icon": "architect/sr2-active-icon.webp",
+        "special-icon": "architect/sr2-special-icon.webp",
+        "attack": "architect/sr2-attack.webp",
+        "charge": "architect/sr2-charge.webp",
+        "impact": "architect/sr2-impact.webp",
+        "active": "architect/sr2-active.webp",
+        "special": "architect/sr2-special.webp",
+        "passive-prop": "architect/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "architect/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            121
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            162
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            223
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            197
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            198
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4029,18 +4543,24 @@
               262,
               262,
               256,
-              199
+              216
             ],
             "special-effect": [
               522,
               262,
               256,
-              203
+              240
             ]
           }
         }
       },
-      "knockout": "architect/ko.webp"
+      "knockout": "architect/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "architect/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "choreographer": {
       "rig": {
@@ -4052,21 +4572,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "choreographer/bust.webp",
+      "icon": "choreographer/sr2-icon.webp",
       "motion": {
         "src": "choreographer/motion.webp",
         "cell": 256
       },
-      "icon": "choreographer/icon.webp",
-      "bust": "choreographer/bust.webp",
       "combat": {
-        "passive-icon": "choreographer/passive-icon.webp",
-        "active-icon": "choreographer/active-icon.webp",
-        "special-icon": "choreographer/special-icon.webp",
-        "attack": "choreographer/attack.webp",
-        "charge": "choreographer/charge.webp",
-        "impact": "choreographer/impact.webp",
-        "active": "choreographer/active.webp",
-        "special": "choreographer/special.webp"
+        "passive-icon": "choreographer/sr2-passive-icon.webp",
+        "active-icon": "choreographer/sr2-active-icon.webp",
+        "special-icon": "choreographer/sr2-special-icon.webp",
+        "attack": "choreographer/sr2-attack.webp",
+        "charge": "choreographer/sr2-charge.webp",
+        "impact": "choreographer/sr2-impact.webp",
+        "active": "choreographer/sr2-active.webp",
+        "special": "choreographer/sr2-special.webp",
+        "passive-prop": "choreographer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "choreographer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            119
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            169
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            237
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            159
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            247
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4102,18 +4658,24 @@
               262,
               262,
               256,
-              136
+              153
             ],
             "special-effect": [
               522,
               262,
-              256,
-              241
+              251,
+              256
             ]
           }
         }
       },
-      "knockout": "choreographer/ko.webp"
+      "knockout": "choreographer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "choreographer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "customs-inspector": {
       "rig": {
@@ -4125,21 +4687,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "customs-inspector/bust.webp",
+      "icon": "customs-inspector/sr2-icon.webp",
       "motion": {
         "src": "customs-inspector/motion.webp",
         "cell": 256
       },
-      "icon": "customs-inspector/icon.webp",
-      "bust": "customs-inspector/bust.webp",
       "combat": {
-        "passive-icon": "customs-inspector/passive-icon.webp",
-        "active-icon": "customs-inspector/active-icon.webp",
-        "special-icon": "customs-inspector/special-icon.webp",
-        "attack": "customs-inspector/attack.webp",
-        "charge": "customs-inspector/charge.webp",
-        "impact": "customs-inspector/impact.webp",
-        "active": "customs-inspector/active.webp",
-        "special": "customs-inspector/special.webp"
+        "passive-icon": "customs-inspector/sr2-passive-icon.webp",
+        "active-icon": "customs-inspector/sr2-active-icon.webp",
+        "special-icon": "customs-inspector/sr2-special-icon.webp",
+        "attack": "customs-inspector/sr2-attack.webp",
+        "charge": "customs-inspector/sr2-charge.webp",
+        "impact": "customs-inspector/sr2-impact.webp",
+        "active": "customs-inspector/sr2-active.webp",
+        "special": "customs-inspector/sr2-special.webp",
+        "passive-prop": "customs-inspector/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "customs-inspector/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            110
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            175
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            253
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            158
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4174,19 +4772,25 @@
             "active-effect": [
               262,
               262,
-              255,
+              234,
               256
             ],
             "special-effect": [
               522,
               262,
               256,
-              181
+              195
             ]
           }
         }
       },
-      "knockout": "customs-inspector/ko.webp"
+      "knockout": "customs-inspector/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "customs-inspector/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "drone-operator": {
       "rig": {
@@ -4198,21 +4802,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "drone-operator/bust.webp",
+      "icon": "drone-operator/sr2-icon.webp",
       "motion": {
         "src": "drone-operator/motion.webp",
         "cell": 256
       },
-      "icon": "drone-operator/icon.webp",
-      "bust": "drone-operator/bust.webp",
       "combat": {
-        "passive-icon": "drone-operator/sr-passive-icon.webp",
-        "active-icon": "drone-operator/sr-active-icon.webp",
-        "special-icon": "drone-operator/sr-special-icon.webp",
-        "attack": "drone-operator/attack.webp",
-        "charge": "drone-operator/charge.webp",
-        "impact": "drone-operator/impact.webp",
-        "active": "drone-operator/active.webp",
-        "special": "drone-operator/special.webp"
+        "passive-icon": "drone-operator/sr2-passive-icon.webp",
+        "active-icon": "drone-operator/sr2-active-icon.webp",
+        "special-icon": "drone-operator/sr2-special-icon.webp",
+        "attack": "drone-operator/sr2-attack.webp",
+        "charge": "drone-operator/sr2-charge.webp",
+        "impact": "drone-operator/sr2-impact.webp",
+        "active": "drone-operator/sr2-active.webp",
+        "special": "drone-operator/sr2-special.webp",
+        "passive-prop": "drone-operator/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "drone-operator/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            94
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            175
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            246
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            213
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            125
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4248,21 +4888,21 @@
               262,
               262,
               256,
-              198
+              153
             ],
             "special-effect": [
               522,
               262,
               256,
-              198
+              230
             ]
           }
         }
       },
-      "knockout": "drone-operator/ko.webp",
+      "knockout": "drone-operator/sr2-ko.webp",
       "srMotion": {
         "base": {
-          "src": "drone-operator/sr-motion-base.webp",
+          "src": "drone-operator/sr2-motion-base.webp",
           "cell": 256
         }
       },
@@ -4288,21 +4928,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "florist/bust.webp",
+      "icon": "florist/sr2-icon.webp",
       "motion": {
         "src": "florist/motion.webp",
         "cell": 256
       },
-      "icon": "florist/icon.webp",
-      "bust": "florist/bust.webp",
       "combat": {
-        "passive-icon": "florist/passive-icon.webp",
-        "active-icon": "florist/active-icon.webp",
-        "special-icon": "florist/special-icon.webp",
-        "attack": "florist/attack.webp",
-        "charge": "florist/charge.webp",
-        "impact": "florist/impact.webp",
-        "active": "florist/active.webp",
-        "special": "florist/special.webp"
+        "passive-icon": "florist/sr2-passive-icon.webp",
+        "active-icon": "florist/sr2-active-icon.webp",
+        "special-icon": "florist/sr2-special-icon.webp",
+        "attack": "florist/sr2-attack.webp",
+        "charge": "florist/sr2-charge.webp",
+        "impact": "florist/sr2-impact.webp",
+        "active": "florist/sr2-active.webp",
+        "special": "florist/sr2-special.webp",
+        "passive-prop": "florist/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "florist/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            96
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            202
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            203
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            201
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            227
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4338,13 +5014,13 @@
               262,
               262,
               256,
-              162
+              202
             ],
             "special-effect": [
               522,
               262,
-              256,
-              211
+              255,
+              256
             ]
           }
         }
@@ -4383,18 +5059,24 @@
               262,
               262,
               256,
-              127
+              166
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              150
+              219
             ]
           }
         }
       },
-      "knockout": "florist/ko.webp"
+      "knockout": "florist/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "florist/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "glassblower": {
       "rig": {
@@ -4406,21 +5088,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "glassblower/bust.webp",
+      "icon": "glassblower/sr2-icon.webp",
       "motion": {
         "src": "glassblower/motion.webp",
         "cell": 256
       },
-      "icon": "glassblower/icon.webp",
-      "bust": "glassblower/bust.webp",
       "combat": {
-        "passive-icon": "glassblower/passive-icon.webp",
-        "active-icon": "glassblower/active-icon.webp",
-        "special-icon": "glassblower/special-icon.webp",
-        "attack": "glassblower/attack.webp",
-        "charge": "glassblower/charge.webp",
-        "impact": "glassblower/impact.webp",
-        "active": "glassblower/active.webp",
-        "special": "glassblower/special.webp"
+        "passive-icon": "glassblower/sr2-passive-icon.webp",
+        "active-icon": "glassblower/sr2-active-icon.webp",
+        "special-icon": "glassblower/sr2-special-icon.webp",
+        "attack": "glassblower/sr2-attack.webp",
+        "charge": "glassblower/sr2-charge.webp",
+        "impact": "glassblower/sr2-impact.webp",
+        "active": "glassblower/sr2-active.webp",
+        "special": "glassblower/sr2-special.webp",
+        "passive-prop": "glassblower/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "glassblower/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            134
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            157
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            231
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            112
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            183
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4456,18 +5174,24 @@
               262,
               262,
               256,
-              249
+              166
             ],
             "special-effect": [
               522,
               262,
               256,
-              186
+              173
             ]
           }
         }
       },
-      "knockout": "glassblower/ko.webp"
+      "knockout": "glassblower/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "glassblower/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "lighthouse-keeper": {
       "rig": {
@@ -4479,21 +5203,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "lighthouse-keeper/bust.webp",
+      "icon": "lighthouse-keeper/sr2-icon.webp",
       "motion": {
         "src": "lighthouse-keeper/motion.webp",
         "cell": 256
       },
-      "icon": "lighthouse-keeper/icon.webp",
-      "bust": "lighthouse-keeper/bust.webp",
       "combat": {
-        "passive-icon": "lighthouse-keeper/passive-icon.webp",
-        "active-icon": "lighthouse-keeper/active-icon.webp",
-        "special-icon": "lighthouse-keeper/special-icon.webp",
-        "attack": "lighthouse-keeper/attack.webp",
-        "charge": "lighthouse-keeper/charge.webp",
-        "impact": "lighthouse-keeper/impact.webp",
-        "active": "lighthouse-keeper/active.webp",
-        "special": "lighthouse-keeper/special.webp"
+        "passive-icon": "lighthouse-keeper/sr2-passive-icon.webp",
+        "active-icon": "lighthouse-keeper/sr2-active-icon.webp",
+        "special-icon": "lighthouse-keeper/sr2-special-icon.webp",
+        "attack": "lighthouse-keeper/sr2-attack.webp",
+        "charge": "lighthouse-keeper/sr2-charge.webp",
+        "impact": "lighthouse-keeper/sr2-impact.webp",
+        "active": "lighthouse-keeper/sr2-active.webp",
+        "special": "lighthouse-keeper/sr2-special.webp",
+        "passive-prop": "lighthouse-keeper/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "lighthouse-keeper/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            91
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            180
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            238
+          ],
+          "active": [
+            2,
+            262,
+            234,
+            256
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            201
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4529,18 +5289,24 @@
               262,
               262,
               256,
-              80
+              245
             ],
             "special-effect": [
               522,
               262,
               256,
-              196
+              219
             ]
           }
         }
       },
-      "knockout": "lighthouse-keeper/ko.webp"
+      "knockout": "lighthouse-keeper/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "lighthouse-keeper/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "locksmith": {
       "rig": {
@@ -4552,21 +5318,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "locksmith/bust.webp",
+      "icon": "locksmith/sr2-icon.webp",
       "motion": {
         "src": "locksmith/motion.webp",
         "cell": 256
       },
-      "icon": "locksmith/icon.webp",
-      "bust": "locksmith/bust.webp",
       "combat": {
-        "passive-icon": "locksmith/passive-icon.webp",
-        "active-icon": "locksmith/active-icon.webp",
-        "special-icon": "locksmith/special-icon.webp",
-        "attack": "locksmith/attack.webp",
-        "charge": "locksmith/charge.webp",
-        "impact": "locksmith/impact.webp",
-        "active": "locksmith/active.webp",
-        "special": "locksmith/special.webp"
+        "passive-icon": "locksmith/sr2-passive-icon.webp",
+        "active-icon": "locksmith/sr2-active-icon.webp",
+        "special-icon": "locksmith/sr2-special-icon.webp",
+        "attack": "locksmith/sr2-attack.webp",
+        "charge": "locksmith/sr2-charge.webp",
+        "impact": "locksmith/sr2-impact.webp",
+        "active": "locksmith/sr2-active.webp",
+        "special": "locksmith/sr2-special.webp",
+        "passive-prop": "locksmith/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "locksmith/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            97
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            189
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            233
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            191
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            190
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4602,18 +5404,24 @@
               262,
               262,
               256,
-              164
+              197
             ],
             "special-effect": [
               522,
               262,
               256,
-              183
+              208
             ]
           }
         }
       },
-      "knockout": "locksmith/ko.webp"
+      "knockout": "locksmith/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "locksmith/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "photographer": {
       "rig": {
@@ -4625,21 +5433,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "photographer/bust.webp",
+      "icon": "photographer/sr2-icon.webp",
       "motion": {
         "src": "photographer/motion.webp",
         "cell": 256
       },
-      "icon": "photographer/icon.webp",
-      "bust": "photographer/bust.webp",
       "combat": {
-        "passive-icon": "photographer/passive-icon.webp",
-        "active-icon": "photographer/active-icon.webp",
-        "special-icon": "photographer/special-icon.webp",
-        "attack": "photographer/attack.webp",
-        "charge": "photographer/charge.webp",
-        "impact": "photographer/impact.webp",
-        "active": "photographer/active.webp",
-        "special": "photographer/special.webp"
+        "passive-icon": "photographer/sr2-passive-icon.webp",
+        "active-icon": "photographer/sr2-active-icon.webp",
+        "special-icon": "photographer/sr2-special-icon.webp",
+        "attack": "photographer/sr2-attack.webp",
+        "charge": "photographer/sr2-charge.webp",
+        "impact": "photographer/sr2-impact.webp",
+        "active": "photographer/sr2-active.webp",
+        "special": "photographer/sr2-special.webp",
+        "passive-prop": "photographer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "photographer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            125
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            175
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            252
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            164
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            169
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4674,19 +5518,25 @@
             "active-effect": [
               262,
               262,
-              256,
-              244
+              254,
+              256
             ],
             "special-effect": [
               522,
               262,
               256,
-              210
+              233
             ]
           }
         }
       },
-      "knockout": "photographer/ko.webp"
+      "knockout": "photographer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "photographer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "cartographer": {
       "rig": {
@@ -4698,21 +5548,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "cartographer/bust.webp",
+      "icon": "cartographer/sr2-icon.webp",
       "motion": {
         "src": "cartographer/motion.webp",
         "cell": 256
       },
-      "icon": "cartographer/icon.webp",
-      "bust": "cartographer/bust.webp",
       "combat": {
-        "passive-icon": "cartographer/passive-icon.webp",
-        "active-icon": "cartographer/active-icon.webp",
-        "special-icon": "cartographer/special-icon.webp",
-        "attack": "cartographer/attack.webp",
-        "charge": "cartographer/charge.webp",
-        "impact": "cartographer/impact.webp",
-        "active": "cartographer/active.webp",
-        "special": "cartographer/special.webp"
+        "passive-icon": "cartographer/sr2-passive-icon.webp",
+        "active-icon": "cartographer/sr2-active-icon.webp",
+        "special-icon": "cartographer/sr2-special-icon.webp",
+        "attack": "cartographer/sr2-attack.webp",
+        "charge": "cartographer/sr2-charge.webp",
+        "impact": "cartographer/sr2-impact.webp",
+        "active": "cartographer/sr2-active.webp",
+        "special": "cartographer/sr2-special.webp",
+        "passive-prop": "cartographer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "cartographer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            139
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            173
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            234
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            203
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            174
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4748,7 +5634,7 @@
               262,
               262,
               256,
-              147
+              202
             ],
             "special-effect": [
               522,
@@ -4759,7 +5645,13 @@
           }
         }
       },
-      "knockout": "cartographer/ko.webp"
+      "knockout": "cartographer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "cartographer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "clockmaker": {
       "rig": {
@@ -4771,21 +5663,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "clockmaker/bust.webp",
+      "icon": "clockmaker/sr2-icon.webp",
       "motion": {
         "src": "clockmaker/motion.webp",
         "cell": 256
       },
-      "icon": "clockmaker/icon.webp",
-      "bust": "clockmaker/bust.webp",
       "combat": {
-        "passive-icon": "clockmaker/passive-icon.webp",
-        "active-icon": "clockmaker/active-icon.webp",
-        "special-icon": "clockmaker/special-icon.webp",
-        "attack": "clockmaker/attack.webp",
-        "charge": "clockmaker/charge.webp",
-        "impact": "clockmaker/impact.webp",
-        "active": "clockmaker/active.webp",
-        "special": "clockmaker/special.webp"
+        "passive-icon": "clockmaker/sr2-passive-icon.webp",
+        "active-icon": "clockmaker/sr2-active-icon.webp",
+        "special-icon": "clockmaker/sr2-special-icon.webp",
+        "attack": "clockmaker/sr2-attack.webp",
+        "charge": "clockmaker/sr2-charge.webp",
+        "impact": "clockmaker/sr2-impact.webp",
+        "active": "clockmaker/sr2-active.webp",
+        "special": "clockmaker/sr2-special.webp",
+        "passive-prop": "clockmaker/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "clockmaker/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            125
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            192
+          ],
+          "impact": [
+            522,
+            2,
+            249,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            189
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            227
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4821,18 +5749,24 @@
               262,
               262,
               256,
-              189
+              192
             ],
             "special-effect": [
               522,
               262,
               256,
-              231
+              243
             ]
           }
         }
       },
-      "knockout": "clockmaker/ko.webp"
+      "knockout": "clockmaker/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "clockmaker/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "jeweler": {
       "rig": {
@@ -4844,21 +5778,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "jeweler/bust.webp",
+      "icon": "jeweler/sr2-icon.webp",
       "motion": {
         "src": "jeweler/motion.webp",
         "cell": 256
       },
-      "icon": "jeweler/icon.webp",
-      "bust": "jeweler/bust.webp",
       "combat": {
-        "passive-icon": "jeweler/passive-icon.webp",
-        "active-icon": "jeweler/active-icon.webp",
-        "special-icon": "jeweler/special-icon.webp",
-        "attack": "jeweler/attack.webp",
-        "charge": "jeweler/charge.webp",
-        "impact": "jeweler/impact.webp",
-        "active": "jeweler/active.webp",
-        "special": "jeweler/special.webp"
+        "passive-icon": "jeweler/sr2-passive-icon.webp",
+        "active-icon": "jeweler/sr2-active-icon.webp",
+        "special-icon": "jeweler/sr2-special-icon.webp",
+        "attack": "jeweler/sr2-attack.webp",
+        "charge": "jeweler/sr2-charge.webp",
+        "impact": "jeweler/sr2-impact.webp",
+        "active": "jeweler/sr2-active.webp",
+        "special": "jeweler/sr2-special.webp",
+        "passive-prop": "jeweler/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "jeweler/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            81
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            152
+          ],
+          "impact": [
+            522,
+            2,
+            241,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            117
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            201
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -4894,13 +5864,13 @@
               262,
               262,
               256,
-              157
+              187
             ],
             "special-effect": [
               522,
               262,
               256,
-              200
+              197
             ]
           }
         }
@@ -4939,18 +5909,24 @@
               262,
               262,
               256,
-              97
+              148
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              161
+              209
             ]
           }
         }
       },
-      "knockout": "jeweler/ko.webp"
+      "knockout": "jeweler/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "jeweler/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "observatory-keeper": {
       "rig": {
@@ -4962,21 +5938,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "observatory-keeper/bust.webp",
+      "icon": "observatory-keeper/sr2-icon.webp",
       "motion": {
         "src": "observatory-keeper/motion.webp",
         "cell": 256
       },
-      "icon": "observatory-keeper/icon.webp",
-      "bust": "observatory-keeper/bust.webp",
       "combat": {
-        "passive-icon": "observatory-keeper/sr-passive-icon.webp",
-        "active-icon": "observatory-keeper/sr-active-icon.webp",
-        "special-icon": "observatory-keeper/sr-special-icon.webp",
-        "attack": "observatory-keeper/attack.webp",
-        "charge": "observatory-keeper/charge.webp",
-        "impact": "observatory-keeper/impact.webp",
-        "active": "observatory-keeper/active.webp",
-        "special": "observatory-keeper/special.webp"
+        "passive-icon": "observatory-keeper/sr2-passive-icon.webp",
+        "active-icon": "observatory-keeper/sr2-active-icon.webp",
+        "special-icon": "observatory-keeper/sr2-special-icon.webp",
+        "attack": "observatory-keeper/sr2-attack.webp",
+        "charge": "observatory-keeper/sr2-charge.webp",
+        "impact": "observatory-keeper/sr2-impact.webp",
+        "active": "observatory-keeper/sr2-active.webp",
+        "special": "observatory-keeper/sr2-special.webp",
+        "passive-prop": "observatory-keeper/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "observatory-keeper/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            122
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            168
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            244
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            191
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            225
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -5012,13 +6024,13 @@
               262,
               262,
               256,
-              196
+              91
             ],
             "special-effect": [
               522,
               262,
               256,
-              148
+              130
             ]
           }
         }
@@ -5057,21 +6069,21 @@
               262,
               262,
               256,
-              142
+              74
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              149
+              135
             ]
           }
         }
       },
-      "knockout": "observatory-keeper/ko.webp",
+      "knockout": "observatory-keeper/sr2-ko.webp",
       "srMotion": {
         "base": {
-          "src": "observatory-keeper/sr-motion-base.webp",
+          "src": "observatory-keeper/sr2-motion-base.webp",
           "cell": 256
         }
       },
@@ -5097,21 +6109,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "pastry-sculptor/bust.webp",
+      "icon": "pastry-sculptor/sr2-icon.webp",
       "motion": {
         "src": "pastry-sculptor/motion.webp",
         "cell": 256
       },
-      "icon": "pastry-sculptor/icon.webp",
-      "bust": "pastry-sculptor/bust.webp",
       "combat": {
-        "passive-icon": "pastry-sculptor/passive-icon.webp",
-        "active-icon": "pastry-sculptor/active-icon.webp",
-        "special-icon": "pastry-sculptor/special-icon.webp",
-        "attack": "pastry-sculptor/attack.webp",
-        "charge": "pastry-sculptor/charge.webp",
-        "impact": "pastry-sculptor/impact.webp",
-        "active": "pastry-sculptor/active.webp",
-        "special": "pastry-sculptor/special.webp"
+        "passive-icon": "pastry-sculptor/sr2-passive-icon.webp",
+        "active-icon": "pastry-sculptor/sr2-active-icon.webp",
+        "special-icon": "pastry-sculptor/sr2-special-icon.webp",
+        "attack": "pastry-sculptor/sr2-attack.webp",
+        "charge": "pastry-sculptor/sr2-charge.webp",
+        "impact": "pastry-sculptor/sr2-impact.webp",
+        "active": "pastry-sculptor/sr2-active.webp",
+        "special": "pastry-sculptor/sr2-special.webp",
+        "passive-prop": "pastry-sculptor/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "pastry-sculptor/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            109
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            167
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            237
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            158
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            202
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -5147,13 +6195,13 @@
               262,
               262,
               256,
-              205
+              159
             ],
             "special-effect": [
               522,
               262,
               256,
-              167
+              196
             ]
           }
         }
@@ -5192,18 +6240,24 @@
               262,
               262,
               256,
-              103
+              167
             ],
             "heavy-effect": [
               522,
               262,
               256,
-              172
+              201
             ]
           }
         }
       },
-      "knockout": "pastry-sculptor/ko.webp"
+      "knockout": "pastry-sculptor/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "pastry-sculptor/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "perfumer": {
       "rig": {
@@ -5215,21 +6269,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "perfumer/bust.webp",
+      "icon": "perfumer/sr2-icon.webp",
       "motion": {
         "src": "perfumer/motion.webp",
         "cell": 256
       },
-      "icon": "perfumer/icon.webp",
-      "bust": "perfumer/bust.webp",
       "combat": {
-        "passive-icon": "perfumer/passive-icon.webp",
-        "active-icon": "perfumer/active-icon.webp",
-        "special-icon": "perfumer/special-icon.webp",
-        "attack": "perfumer/attack.webp",
-        "charge": "perfumer/charge.webp",
-        "impact": "perfumer/impact.webp",
-        "active": "perfumer/active.webp",
-        "special": "perfumer/special.webp"
+        "passive-icon": "perfumer/sr2-passive-icon.webp",
+        "active-icon": "perfumer/sr2-active-icon.webp",
+        "special-icon": "perfumer/sr2-special-icon.webp",
+        "attack": "perfumer/sr2-attack.webp",
+        "charge": "perfumer/sr2-charge.webp",
+        "impact": "perfumer/sr2-impact.webp",
+        "active": "perfumer/sr2-active.webp",
+        "special": "perfumer/sr2-special.webp",
+        "passive-prop": "perfumer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "perfumer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            93
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            130
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            233
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            155
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            192
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -5265,18 +6355,24 @@
               262,
               262,
               256,
-              89
+              96
             ],
             "special-effect": [
               522,
               262,
               256,
-              199
+              212
             ]
           }
         }
       },
-      "knockout": "perfumer/ko.webp"
+      "knockout": "perfumer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "perfumer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "puppeteer": {
       "rig": {
@@ -5288,21 +6384,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "puppeteer/bust.webp",
+      "icon": "puppeteer/sr2-icon.webp",
       "motion": {
         "src": "puppeteer/motion.webp",
         "cell": 256
       },
-      "icon": "puppeteer/icon.webp",
-      "bust": "puppeteer/bust.webp",
       "combat": {
-        "passive-icon": "puppeteer/sr-passive-icon.webp",
-        "active-icon": "puppeteer/sr-active-icon.webp",
-        "special-icon": "puppeteer/sr-special-icon.webp",
-        "attack": "puppeteer/attack.webp",
-        "charge": "puppeteer/charge.webp",
-        "impact": "puppeteer/impact.webp",
-        "active": "puppeteer/active.webp",
-        "special": "puppeteer/special.webp"
+        "passive-icon": "puppeteer/sr2-passive-icon.webp",
+        "active-icon": "puppeteer/sr2-active-icon.webp",
+        "special-icon": "puppeteer/sr2-special-icon.webp",
+        "attack": "puppeteer/sr2-attack.webp",
+        "charge": "puppeteer/sr2-charge.webp",
+        "impact": "puppeteer/sr2-impact.webp",
+        "active": "puppeteer/sr2-active.webp",
+        "special": "puppeteer/sr2-special.webp",
+        "passive-prop": "puppeteer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "puppeteer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            100
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            156
+          ],
+          "impact": [
+            522,
+            2,
+            256,
+            253
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            187
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            223
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -5338,21 +6470,21 @@
               262,
               262,
               256,
-              170
+              180
             ],
             "special-effect": [
               522,
               262,
               256,
-              203
+              222
             ]
           }
         }
       },
-      "knockout": "puppeteer/ko.webp",
+      "knockout": "puppeteer/sr2-ko.webp",
       "srMotion": {
         "base": {
-          "src": "puppeteer/sr-motion-base.webp",
+          "src": "puppeteer/sr2-motion-base.webp",
           "cell": 256
         }
       },
@@ -5378,21 +6510,57 @@
         "weaponLength": 100,
         "weaponAngle": 0
       },
+      "bust": "sound-engineer/bust.webp",
+      "icon": "sound-engineer/sr2-icon.webp",
       "motion": {
         "src": "sound-engineer/motion.webp",
         "cell": 256
       },
-      "icon": "sound-engineer/icon.webp",
-      "bust": "sound-engineer/bust.webp",
       "combat": {
-        "passive-icon": "sound-engineer/passive-icon.webp",
-        "active-icon": "sound-engineer/active-icon.webp",
-        "special-icon": "sound-engineer/special-icon.webp",
-        "attack": "sound-engineer/attack.webp",
-        "charge": "sound-engineer/charge.webp",
-        "impact": "sound-engineer/impact.webp",
-        "active": "sound-engineer/active.webp",
-        "special": "sound-engineer/special.webp"
+        "passive-icon": "sound-engineer/sr2-passive-icon.webp",
+        "active-icon": "sound-engineer/sr2-active-icon.webp",
+        "special-icon": "sound-engineer/sr2-special-icon.webp",
+        "attack": "sound-engineer/sr2-attack.webp",
+        "charge": "sound-engineer/sr2-charge.webp",
+        "impact": "sound-engineer/sr2-impact.webp",
+        "active": "sound-engineer/sr2-active.webp",
+        "special": "sound-engineer/sr2-special.webp",
+        "passive-prop": "sound-engineer/sr2-passive-prop.webp"
+      },
+      "combatSheet": {
+        "src": "sound-engineer/combat.webp",
+        "frames": {
+          "attack": [
+            2,
+            2,
+            256,
+            135
+          ],
+          "charge": [
+            262,
+            2,
+            256,
+            190
+          ],
+          "impact": [
+            522,
+            2,
+            245,
+            256
+          ],
+          "active": [
+            2,
+            262,
+            256,
+            236
+          ],
+          "special": [
+            262,
+            262,
+            256,
+            254
+          ]
+        }
       },
       "skill": {
         "poses": {},
@@ -5428,18 +6596,24 @@
               262,
               262,
               256,
-              110
+              119
             ],
             "special-effect": [
               522,
               262,
               256,
-              254
+              256
             ]
           }
         }
       },
-      "knockout": "sound-engineer/ko.webp"
+      "knockout": "sound-engineer/sr2-ko.webp",
+      "srMotion": {
+        "base": {
+          "src": "sound-engineer/sr2-motion-base.webp",
+          "cell": 256
+        }
+      }
     },
     "animal-trainer": {
       "rig": {
@@ -6175,26 +7349,26 @@
     "g2-megaphone-2": "cards/g2-megaphone-2.webp",
     "g2-megaphone-3": "cards/g2-megaphone-3.webp",
     "g2-megaphone-4": "cards/g2-megaphone-4.webp",
-    "g2-signature-train-conductor": "train-conductor/special-icon.webp",
-    "g2-signature-locksmith": "locksmith/special-icon.webp",
-    "g2-signature-architect": "architect/special-icon.webp",
-    "g2-signature-lighthouse-keeper": "lighthouse-keeper/special-icon.webp",
-    "g2-signature-florist": "florist/special-icon.webp",
-    "g2-signature-customs-inspector": "customs-inspector/special-icon.webp",
-    "g2-signature-photographer": "photographer/special-icon.webp",
-    "g2-signature-glassblower": "glassblower/special-icon.webp",
-    "g2-signature-choreographer": "choreographer/special-icon.webp",
-    "g2-signature-clockmaker": "clockmaker/special-icon.webp",
-    "g2-signature-perfumer": "perfumer/special-icon.webp",
-    "g2-signature-cartographer": "cartographer/special-icon.webp",
-    "g2-signature-sound-engineer": "sound-engineer/special-icon.webp",
-    "g2-signature-jeweler": "jeweler/special-icon.webp",
-    "g2-signature-pastry-sculptor": "pastry-sculptor/special-icon.webp",
-    "g2-signature-blacksmith": "blacksmith/sr-special-icon.webp",
-    "g2-signature-stage-magician": "stage-magician/sr-special-icon.webp",
-    "g2-signature-drone-operator": "drone-operator/sr-special-icon.webp",
-    "g2-signature-puppeteer": "puppeteer/sr-special-icon.webp",
-    "g2-signature-observatory-keeper": "observatory-keeper/sr-special-icon.webp",
+    "g2-signature-train-conductor": "train-conductor/sr2-special-icon.webp",
+    "g2-signature-locksmith": "locksmith/sr2-special-icon.webp",
+    "g2-signature-architect": "architect/sr2-special-icon.webp",
+    "g2-signature-lighthouse-keeper": "lighthouse-keeper/sr2-special-icon.webp",
+    "g2-signature-florist": "florist/sr2-special-icon.webp",
+    "g2-signature-customs-inspector": "customs-inspector/sr2-special-icon.webp",
+    "g2-signature-photographer": "photographer/sr2-special-icon.webp",
+    "g2-signature-glassblower": "glassblower/sr2-special-icon.webp",
+    "g2-signature-choreographer": "choreographer/sr2-special-icon.webp",
+    "g2-signature-clockmaker": "clockmaker/sr2-special-icon.webp",
+    "g2-signature-perfumer": "perfumer/sr2-special-icon.webp",
+    "g2-signature-cartographer": "cartographer/sr2-special-icon.webp",
+    "g2-signature-sound-engineer": "sound-engineer/sr2-special-icon.webp",
+    "g2-signature-jeweler": "jeweler/sr2-special-icon.webp",
+    "g2-signature-pastry-sculptor": "pastry-sculptor/sr2-special-icon.webp",
+    "g2-signature-blacksmith": "blacksmith/sr2-special-icon.webp",
+    "g2-signature-stage-magician": "stage-magician/sr2-special-icon.webp",
+    "g2-signature-drone-operator": "drone-operator/sr2-special-icon.webp",
+    "g2-signature-puppeteer": "puppeteer/sr2-special-icon.webp",
+    "g2-signature-observatory-keeper": "observatory-keeper/sr2-special-icon.webp",
     "g2-signature-paleontologist": "paleontologist/sr2-special-icon.webp",
     "g2-signature-meteorologist": "meteorologist/sr2-special-icon.webp",
     "g2-signature-royal-guard": "royal-guard/sr2-special-icon.webp",

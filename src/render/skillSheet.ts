@@ -23,8 +23,8 @@ export interface SkillSheet {
 }
 
 export const SKILL_TIPS: Record<string, SkillSheet['tips']> = {
-  firefighter: { 'hose-hold': [68, -77], 'hose-recoil': [67, -77], 'hose-finish': [51, -62] },
-  fisher: { 'hook-start': [-42, -131], 'hook-cast': [69, -88], 'hook-reel': [75, -117], 'hook-finish': [72, -89] },
+  firefighter: { 'hose-hold': [68, -82], 'hose-recoil': [54, -78], 'hose-finish': [68, -69] },
+  fisher: { 'hook-start': [-71, -93], 'hook-cast': [77, -96], 'hook-reel': [79, -93], 'hook-finish': [79, -91] },
 };
 
 export const skillArtKey = (id: string, part: string) => `skill/${id}/${part}`;

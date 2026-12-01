@@ -25,10 +25,10 @@ Reference files (attach them when generating):
 
 - **Proportions.** Chibi but solid, about **2.5–3 heads tall**. The head is large, hands and boots chunky, and the torso compact. Heavy builds (Malik, Royal Guard, Pastry Sculptor) are wider, never taller.
 - **Rendering.** Painterly **semi-realistic anime** rendering on a chibi body:
-  - soft painted gradients and textured fabric (folds, stitching, worn leather, scuffed metal);
+  - clear anime shapes with soft painted gradients, broad readable shadows, and selective seams and folds;
   - a warm rim light;
   - small specular highlights on metal, glass and eyes.
-  Not flat vector, not cel-shaded cartoon, not 3D render, not pixel art.
+  Keep the finish visibly 2D and anime. Avoid photoreal skin pores, dense all-over fabric grain and polished 3D-style highlights.
 - **Outlines.** A thin to medium **warm dark-brown contour** (about `#2a1d14`), slightly heavier on the outer silhouette and lighter on interior lines. No pure black outlines.
 - **Light.** A key light from the **upper left**, warm bounce from below, and a subtle cool shadow side.
 - **Facing.** Full-body poses face **screen-right**, in three-quarter view. The game flips them for the other side.
@@ -62,7 +62,7 @@ alone, with the costume and tool hidden. Never generate from a single base face 
 - **The face test.** Crop every bust to just the face, from brows to chin. No two faces may read as the same person in a different outfit.
 - **No duplicate signature trait.** Before choosing one, check the colour-story table, so no two heroes share their unique trait.
 - **Diversity is the default.** Spread skin tones, ages, genders, builds and hair types across the roster and within each role. Don't let one look dominate a tier or role.
-- **Consistency within the hero.** Once chosen, the traits stay identical in every cell, sheet, form, mount and bust of that hero.
+- **Consistency within the hero.** Approve the neutral combat pose and the bust together first. Use the pair to keep the same eyelids, hairline, marks, costume construction, and equipment across the atlas, portraits, skill casts, forms, and mounts.
 - **Shared style rules still apply.** Every face uses the same rendering, line weight, eye-highlight treatment and lighting from 1.1. Only the anatomy and features differ.
 
 **In prompts**, describe the face explicitly. Don't leave the face to the generator's default. For example:
@@ -72,7 +72,7 @@ sun freckles, mid-fifties, stern resting expression".
 ### 1.2 Headbusts (cutscenes, draft and HUD portraits)
 
 - Chest-up, three-quarter view facing **screen-right**, with an intense or confident expression that matches the hero's personality.
-- Fuller **semi-realistic anime painting**: anatomical shading, skin texture, hair strands and fabric detail. This is the most detailed asset of the character.
+- Fuller **anime painting** with clear planes of shading, deliberate hair shapes, and selective fabric details. Keep the same stylization as the combat sprite.
 - A transparent background. The torso fades or cuts cleanly at the bottom. Nothing touches the top edge except hair or a helmet.
 - The same face, hair, costume and colours as the body sheet.
 
@@ -358,6 +358,63 @@ Cells in order: <name 1: description>, <name 2: description>, …  (exactly the 
 | Samira (Paleontologist) | Tan field coat | Teal scarf | Brass | Ivory bone, turquoise sparks | Dark curls |
 | Mira (Meteorologist) | Cobalt cape | Gold vane | Gold | Wind white, rain blue, lightning yellow | (record from art) |
 | Aveline (Royal Guard) | Burgundy uniform | Ivory plate | Bronze and silver | Crimson charge trails | Red braids |
+
+### Older roster migration designs
+
+Full facial anatomy, posture and kit notes are in [ROSTER_SPRITE_MIGRATION.md](ROSTER_SPRITE_MIGRATION.md).
+
+| Hero | Dominant | Accent | Metal | Effect colours | Signature face or body trait |
+|---|---|---|---|---|---|
+| Luca (Chef) | Existing `#f4f1ea` palette | `#d9452b` | Existing equipment finish | `#d9452b` with warm gold | Offset front tooth |
+| Rafa (Firefighter) | Existing `#d63b2a` palette | `#f2c230` | Existing equipment finish | `#f2c230` with warm gold | Paired heat scars along the lower jaw |
+| Jiro (Electrician) | Existing `#2a4a86` palette | `#f5c518` | Existing equipment finish | `#f5c518` with warm gold | Lightning-shaped sideburn |
+| Mina (Nurse) | Existing `#7fcfc4` palette | `#ec6f95` | Existing equipment finish | `#ec6f95` with warm gold | Heart-shaped birthmark under left eye |
+| Kai (Courier) | Existing `#f08a24` palette | `#4a3426` | Existing equipment finish | `#4a3426` with warm gold | Silver-capped canine |
+| Finn (Fisher) | Existing `#3f7d5a` palette | `#e9c46a` | Existing equipment finish | `#e9c46a` with warm gold | Forked windblown eyebrow |
+| Rowan (Farmer) | Existing `#3d6fa5` palette | `#e3c16f` | Existing equipment finish | `#e3c16f` with warm gold | Single wheat-colored temple lock |
+| Mack (Builder) | Existing `#ff7a1a` palette | `#f5f5f0` | Existing equipment finish | `#f5f5f0` with warm gold | Centered vertical chin scar |
+| Bram (Miner) | Existing `#7a5a3a` palette | `#ffd23f` | Existing equipment finish | `#ffd23f` with warm gold | Coal-dark moustache in silver beard |
+| Hugo (Welder) | Existing `#2c3e5a` palette | `#ff9a3c` | Existing equipment finish | `#ff9a3c` with warm gold | Pale streak in forked beard |
+| Nico (Plumber) | Existing `#2a9d8f` palette | `#264653` | Existing equipment finish | `#264653` with warm gold | Asymmetrical handlebar moustache |
+| Joe (Mechanic) | Existing `#5b7083` palette | `#d62828` | Existing equipment finish | `#d62828` with warm gold | Mismatched goggle lens shapes |
+| Ravi (Engineer) | Existing `#3a86ff` palette | `#c9a66b` | Existing equipment finish | `#c9a66b` with warm gold | Strong off-center curved nose |
+| Skye (Pilot) | Existing `#7b4a2a` palette | `#f2f2f2` | Existing equipment finish | `#f2f2f2` with warm gold | Single pronounced right-cheek dimple |
+| Omar (Merchant) | Existing `#2d6a4f` palette | `#f4d35e` | Existing equipment finish | `#f4d35e` with warm gold | Copper ring on squared beard tip |
+| Mateo (Waiter) | Existing `#222831` palette | `#c1121f` | Existing equipment finish | `#c1121f` with warm gold | Beauty mark beside right nostril |
+| Tess (Cleaner) | Existing `#4361ee` palette | `#ffd60a` | Existing equipment finish | `#ffd60a` with warm gold | Single spring curl over brow |
+| Milo (Tailor) | Existing `#6a4c93` palette | `#ffca3a` | Existing equipment finish | `#ffca3a` with warm gold | Crescent eyeglass lenses |
+| Dax (Barber) | Existing `#e63946` palette | `#f1faee` | Existing equipment finish | `#f1faee` with warm gold | Crescent cut in left sideburn |
+| Ken (Doctor) | Existing `#4ea8de` palette | `#f8f9fa` | Existing equipment finish | `#f8f9fa` with warm gold | Oval grey patch at hair part |
+| Felix (Scientist) | Existing `#7209b7` palette | `#80ffdb` | Existing equipment finish | `#80ffdb` with warm gold | One thick corrective lens |
+| Elias (Teacher) | Existing `#8d6e63` palette | `#2a9d8f` | Existing equipment finish | `#2a9d8f` with warm gold | Three-tip silver goatee |
+| Theo (Programmer) | Existing `#3a0ca3` palette | `#4cc9f0` | Existing equipment finish | `#4cc9f0` with warm gold | Zigzag shaved part |
+| Elise (Accountant) | Existing `#6c757d` palette | `#43aa8b` | Existing equipment finish | `#43aa8b` with warm gold | Diagonal cheek dimple |
+| Vera (Lawyer) | Existing `#1d3557` palette | `#e9c46a` | Existing equipment finish | `#e9c46a` with warm gold | Angular gold ear cuff |
+| Lena (Police) | Existing `#14213d` palette | `#fca311` | Existing equipment finish | `#fca311` with warm gold | Lower nose bridge scar |
+| Soren (Soldier) | Existing `#606c38` palette | `#283618` | Existing equipment finish | `#283618` with warm gold | Teardrop-shaped cheek scar |
+| Yara (Artist) | Existing `#ffe8a3` palette | `#e63946` | Existing equipment finish | `#e63946` with warm gold | Single paint-dipped hair tendril |
+| Zuri (Musician) | Existing `#2b2d42` palette | `#ef233c` | Existing equipment finish | `#ef233c` with warm gold | Tuning-fork hair pin |
+| Jade (Athlete) | Existing `#ffb703` palette | `#219ebc` | Existing equipment finish | `#219ebc` with warm gold | Single strip of outer-brow sports tape |
+| Reina (Train Conductor) | Existing `#38445b` palette | `#f9bb58` | Existing equipment finish | `#f9bb58` with warm gold | Off-center pair of railway hair clips |
+| Tomas (Blacksmith) | Existing `#75382e` palette | `#ffa253` | Existing equipment finish | `#ffa253` with warm gold | Double-notched eyebrow |
+| Aya (Locksmith) | Existing `#204e55` palette | `#f7c859` | Existing equipment finish | `#f7c859` with warm gold | Three geometric shaved temple dashes |
+| Nika (Architect) | Existing `#30436b` palette | `#94def6` | Existing equipment finish | `#94def6` with warm gold | Triangular cheek birthmark |
+| Dante (Lighthouse Keeper) | Existing `#233957` palette | `#ffe08d` | Existing equipment finish | `#ffe08d` with warm gold | Three small temple seam marks |
+| Lila (Florist) | Existing `#41694d` palette | `#f49abd` | Existing equipment finish | `#f49abd` with warm gold | Three freckles beneath lower lip |
+| Zahara (Stage Magician) | Existing `#50386f` palette | `#ecb4ff` | Existing equipment finish | `#ecb4ff` with warm gold | Three gold tear crystals beneath one eye |
+| Imani (Customs Inspector) | Existing `#233e4a` palette | `#e9bd65` | Existing equipment finish | `#e9bd65` with warm gold | Single white nape stripe |
+| Tiago (Drone Operator) | Existing `#31445e` palette | `#76e5d7` | Existing equipment finish | `#76e5d7` with warm gold | Double-diode earpiece |
+| Celeste (Photographer) | Existing `#444360` palette | `#f8d5ab` | Existing equipment finish | `#f8d5ab` with warm gold | Oblong honey temple birthmark |
+| Leif (Glassblower) | Existing `#3e4b6e` palette | `#e2b5fb` | Existing equipment finish | `#e2b5fb` with warm gold | Red-bridged protection lenses |
+| Sia (Choreographer) | Existing `#813856` palette | `#ffadcd` | Existing equipment finish | `#ffadcd` with warm gold | Two separately tied gold hair loops |
+| Aurel (Clockmaker) | Existing `#5b4b35` palette | `#e8ca82` | Existing equipment finish | `#e8ca82` with warm gold | Exposed-ratchet monocle |
+| Nour (Perfumer) | Existing `#67527a` palette | `#ffc2a5` | Existing equipment finish | `#ffc2a5` with warm gold | Three-loop scarf knot beside ear |
+| Inez (Cartographer) | Existing `#43645b` palette | `#e8bc77` | Existing equipment finish | `#e8bc77` with warm gold | Split-tip compass needle pendant |
+| Marek (Puppeteer) | Existing `#653b44` palette | `#f8c99d` | Existing equipment finish | `#f8c99d` with warm gold | Three painted eyelid stitches |
+| Nori (Sound Engineer) | Existing `#324158` palette | `#a4dbff` | Existing equipment finish | `#a4dbff` with warm gold | Broken-ring ear-cup silhouette |
+| Esmé (Jeweler) | Existing `#294c58` palette | `#acf3d8` | Existing equipment finish | `#acf3d8` with warm gold | Green–brown heterochromia |
+| Bastien (Pastry Sculptor) | Existing `#735844` palette | `#ffb381` | Existing equipment finish | `#ffb381` with warm gold | Inward-hooked icing-curl moustache |
+| Vesper (Observatory Keeper) | Existing `#443458` palette | `#beb9ff` | Existing equipment finish | `#beb9ff` with warm gold | Four-point temple beauty mark |
 
 Add a row for every new hero before generating. Pick a dominant colour that isn't already the dominant of a hero in the same role, and a signature trait no other hero has. Fill in the rows marked "(record from art)" the next time those heroes are touched.
 

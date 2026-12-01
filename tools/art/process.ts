@@ -493,15 +493,23 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
 
     if (has('sr2-main')) {
       const { processSr2Art } = await import('./sr2');
-      Object.assign(entry, await processSr2Art(id, dir, opts.out, { extra: has('sr2-extra'), identity: has('sr2-identity'), motion: has('sr2-motion'), bust: entry.bust }));
+      const sr2 = await processSr2Art(id, dir, opts.out, {
+        extra: has('sr2-extra'), identity: has('sr2-identity'), motion: has('sr2-motion'), bust: entry.bust,
+      });
+      const combat = { ...entry.combat, ...sr2.combat };
+      Object.assign(entry, sr2, { combat });
+      // Migrated legacy kits still play their dedicated release poses.
+      if (entry.skill && !Object.keys(sr2.srProps).length) delete entry.srProps;
     }
 
     if (has('sr-peripheral')) {
       const { processSrArt } = await import('./sr');
       const sr = await processSrArt(id, dir, opts.out, has);
-      if (Object.keys(sr.motion).length) entry.srMotion = sr.motion;
-      if (Object.keys(sr.combat).length) entry.combat = { ...entry.combat, ...sr.combat };
-      if (Object.keys(sr.effects).length) entry.srProps = sr.effects;
+      if (Object.keys(sr.motion).length) entry.srMotion = { ...sr.motion, ...entry.srMotion };
+      if (Object.keys(sr.combat).length) entry.combat = has('sr2-main')
+        ? { ...sr.combat, ...entry.combat }
+        : { ...entry.combat, ...sr.combat };
+      if (Object.keys(sr.effects).length) entry.srProps = { ...sr.effects, ...entry.srProps };
     }
 
     if (!entry.body !== !entry.weapon) report.warnings.push(`${id}: needs BOTH body.png and weapon.png to replace the placeholder puppet`);

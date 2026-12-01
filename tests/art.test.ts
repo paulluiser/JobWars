@@ -125,8 +125,39 @@ describe('art pipeline', () => {
     expect(report.warnings).toEqual([]);
     expect(Object.keys(poses)).toEqual(['hose-start', 'hose-hold', 'hose-recoil', 'hose-finish']);
     expect(Object.keys(effects)).toEqual(['hose-jet', 'hose-splash']);
-    expect(tips['hose-hold']).toEqual([68, -77]);
+    expect(tips['hose-hold']).toEqual([68, -82]);
     expect(await alphaAt(join(out, poses['hose-hold']), .5, .997)).toBeGreaterThan(200);
+  });
+
+  it('keeps kit poses and weapon variants when a legacy fighter gains SR2 art', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'jobwars-sr2-migration-'));
+    const raw = join(root, 'raw');
+    const out = join(root, 'out');
+    const background = { r: 0, g: 0, b: 0, alpha: 0 };
+    const tile = await sharp({ create: { width: 24, height: 26, channels: 4, background: '#bd5738' } }).png().toBuffer();
+    for (const id of ['firefighter', 'blacksmith']) mkdirSync(join(raw, id), { recursive: true });
+    const sheet = (id: string, name: string, cols: number, rows: number) => sharp({
+      create: { width: cols * 60, height: rows * 60, channels: 4, background },
+    }).composite(Array.from({ length: cols * rows }, (_, index) => ({
+      input: tile, left: index % cols * 60 + 15, top: Math.floor(index / cols) * 60 + 10,
+    }))).png().toFile(join(raw, id, name + '.png'));
+
+    await Promise.all([
+      sheet('firefighter', 'sr2-main', 5, 4),
+      sheet('firefighter', 'skill', 3, 2),
+      sheet('blacksmith', 'sr2-main', 5, 4),
+      sheet('blacksmith', 'sr-peripheral', 4, 3),
+      sheet('blacksmith', 'sr-base', 4, 2),
+      sheet('blacksmith', 'sr-rapier', 4, 2),
+    ]);
+    await processArt({ raw, out });
+    const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    expect(characters.firefighter.srProps).toBeUndefined();
+    expect(characters.firefighter.skill.poses['hose-hold']).toBeTruthy();
+    expect(characters.blacksmith.srMotion.base.src).toBe('blacksmith/sr2-motion-base.webp');
+    expect(characters.blacksmith.srMotion.rapier.src).toBe('blacksmith/sr-motion-rapier.webp');
+    expect(characters.blacksmith.srProps['sr-quench']).toBeTruthy();
+    expect(characters.blacksmith.combat['special-icon']).toBe('blacksmith/sr2-special-icon.webp');
   });
 
   it('imports named arenas without replacing the original arena', async () => {
