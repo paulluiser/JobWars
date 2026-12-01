@@ -35,6 +35,9 @@ export interface Aug {
   secondWind: number; parachute: number; phoenix: number; encore: number; rageMul: number;
   lightningRod: number; aegis: number;
   deviceDmg: number; deviceCd: number; ccPower: number;
+  // Gacha perk behaviours ("Every" fields keep the smallest value; the rest add)
+  critEvery: number; clangEvery: number; dodgeEvery: number; dashEvery: number;
+  doubleCast: number; clockIn: number; breakFree: number; ccStrike: number;
 }
 
 export const BASE_AUG: Aug = {
@@ -45,6 +48,7 @@ export const BASE_AUG: Aug = {
   thorns: 0, reflectSkill: 0, hasteOnBounce: 0, hasteOnCast: 0,
   secondWind: 0, parachute: 0, phoenix: 0, encore: 0, rageMul: 1, lightningRod: 0, aegis: 0,
   deviceDmg: 1, deviceCd: 1, ccPower: 1,
+  critEvery: 0, clangEvery: 0, dodgeEvery: 0, dashEvery: 0, doubleCast: 0, clockIn: 0, breakFree: 0, ccStrike: 0,
 };
 
 export interface Card {
@@ -205,7 +209,7 @@ export function mergeAugs(bonuses: readonly Partial<Aug>[], format?: GachaFormat
   for (const bonus of bonuses) {
     for (const [k, v] of Object.entries(bonus) as [keyof Aug, number][]) {
       if (k.endsWith('Mul') || k === 'deviceDmg' || k === 'deviceCd' || k === 'ccPower') a[k] *= v;
-      else if (k === 'comboEvery') a[k] = a[k] ? Math.min(a[k], v) : v;
+      else if (k.endsWith('Every') || k === 'breakFree') a[k] = a[k] ? Math.min(a[k], v) : v;
       else a[k] += v;
     }
   }
@@ -215,6 +219,7 @@ export function mergeAugs(bonuses: readonly Partial<Aug>[], format?: GachaFormat
   a.encore = Math.min(0.7, a.encore); // a special must always cost something
   a.eva = Math.min(0.2, a.eva);
   a.cdMul = Math.max(0.4, a.cdMul);
+  a.doubleCast = Math.min(.5, a.doubleCast);
   if (format) {
     const budget = DRAFT_BUDGETS[format];
     a.hpMul = Math.min(budget.health, a.hpMul);

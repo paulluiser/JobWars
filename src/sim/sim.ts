@@ -567,6 +567,7 @@ export class Sim {
       this.pickTarget(f);
       kitOf(f).tick?.(this, f);
       if (f.devices?.length) tickDevices(this, f, DT);
+      if (f.aug.dashEvery || f.aug.clockIn) this.tickPerks(f);
       if (!this.alive(f)) continue;
       if (this.opts.manual?.includes(f.team)) this.manualTurn(f);
       else think(this, f);
@@ -579,6 +580,44 @@ export class Sim {
     this.updateHazards();
     this.checkEnd();
     return this.events;
+  }
+
+  /** Gacha perks that act on a beat: Running Shoes' dash, Punch Card's rage */
+  private tickPerks(f: Fighter) {
+    if (f.aug.clockIn && this.t + 1e-9 >= (f.augS.clockAt ?? 6)) {
+      f.augS.clockAt = this.t + 6;
+      this.gainRage(f, f.aug.clockIn);
+      this.cardProc(f, 'clockIn', 'punch-card');
+    }
+    if (!f.aug.dashEvery || this.t + 1e-9 < (f.augS.dashAt ?? f.aug.dashEvery) || f.state !== 'move' || this.has(f, 'root')) return;
+    const foe = this.foeOf(f);
+    if (!foe) return;
+    const dx = foe.x - f.x, dy = foe.y - f.y, d = dhypot(dx, dy) || 1;
+    f.augS.dashAt = this.t + f.aug.dashEvery;
+    f.augS.dashHit = 1;
+    f.vx = dx / d * f.def.speed * 2.4;
+    f.vy = dy / d * f.def.speed * 2.4;
+    this.buffQuiet(f, 'haste', 1.5);
+    this.cardProc(f, 'dashEvery', 'running-shoes', foe.idx);
+  }
+
+  /** Rubber Mats: shrug off the first rival crowd control every few seconds */
+  private breakFree(b: Fighter, src: number | undefined) {
+    if (!b.aug.breakFree || (src !== undefined && this.fighters[src]?.team === b.team) || this.t + 1e-9 < (b.augS.freeAt ?? 0)) return false;
+    b.augS.freeAt = this.t + b.aug.breakFree;
+    this.cardProc(b, 'breakFree', 'rubber-mats', src);
+    this.buffQuiet(b, 'haste', 1);
+    this.heal(b, b.maxHp * .02);
+    return true;
+  }
+
+  /** Grip Tape: crowd control you apply also hits */
+  private gripStrike(b: Fighter, src: number | undefined) {
+    const a = src === undefined ? undefined : this.fighters[src];
+    if (!a?.aug.ccStrike || a.team === b.team || !this.alive(a) || this.t + 1e-9 < (b.augS[`grip${a.idx}`] ?? 0)) return;
+    b.augS[`grip${a.idx}`] = this.t + 1.2;
+    this.cardProc(a, 'ccStrike', 'grip-tape', b.idx);
+    this.skillHit(a, b, a.aug.ccStrike, { sure: true, canCrit: false, knock: 0 });
   }
 
   private runTimers() {
@@ -686,6 +725,10 @@ export class Sim {
     const kit = kitOf(f);
     if (!this.actionable(f) || f.activeCd > 0 || this.has(f, 'silence')) return;
     f.activeCd = f.def.active.cooldown * f.aug.cdMul;
+    if (f.aug.doubleCast && this.rng.chance(f.aug.doubleCast)) {
+      f.activeCd = Math.min(f.activeCd, 1 + kit.active.castTime);
+      this.cardProc(f, 'doubleCast', 'minute-hand');
+    }
     f.stats.actives++;
     if (f.aug.healOnCast) this.heal(f, f.maxHp * f.aug.healOnCast);
     if (f.aug.hasteOnCast) this.buffQuiet(f, 'haste', f.aug.hasteOnCast);
@@ -702,6 +745,8 @@ export class Sim {
     f.special = 'locked';
     f.rage = RAGE.max * f.aug.encore;
     f.stats.specials++;
+    // Punch Card: a special starts a power shift
+    if (f.aug.clockIn) this.applyStatus(f, { kind: 'empower', duration: 5, value: .25 }, f.idx);
     this.setState(f, 'cast', kit.special.castTime);
     f.casting = 'special';
     this.emit({ type: 'skill', a: f.idx, kind: 'special', name: f.def.special.name });
@@ -1056,7 +1101,16 @@ export class Sim {
       return;
     }
 
-    // 1. dodge: the foe hops aside (can't while helpless or planted in a charge)
+    // 1. dodge: the foe hops aside (can't while helpless or planted in a charge); Light Feet sidesteps every Nth swing
+    if (!helpless && b.state !== 'charge' && b.aug.dodgeEvery) {
+      b.augS.sidestep = (b.augS.sidestep ?? 0) + 1;
+      if (b.augS.sidestep >= b.aug.dodgeEvery) {
+        b.augS.sidestep = 0;
+        this.cardProc(b, 'dodgeEvery', 'light-feet', a.idx);
+        this.dodge(a, b, ux, uy);
+        return;
+      }
+    }
     if (!helpless && b.state !== 'charge' && rng.chance(this.evasionOf(b))) {
       this.dodge(a, b, ux, uy);
       return;
@@ -1073,8 +1127,23 @@ export class Sim {
 
     const bonus = kit.strikeBonus?.(this, a, b, heavy) ?? 1;
     let dmg = this.atkOf(a) * (heavy ? a.def.chargeMult : 1) * bonus * (100 / (100 + this.defOf(b))) * rng.range(0.92, 1.08);
-    const crit = !!kit.forceCrit?.(this, a) || rng.chance(this.critOf(a));
-    if (crit) dmg *= C.critMult + a.aug.critDmg;
+    // Sharp Eye: every Nth basic attack that connects is a weak-spot crit
+    let weakSpot = false;
+    if (a.aug.critEvery) {
+      a.augS.weakSpot = (a.augS.weakSpot ?? 0) + 1;
+      if (a.augS.weakSpot >= a.aug.critEvery) {
+        a.augS.weakSpot = 0;
+        weakSpot = true;
+        this.cardProc(a, 'critEvery', 'sharp-eye', b.idx);
+      }
+    }
+    const crit = weakSpot || !!kit.forceCrit?.(this, a) || rng.chance(this.critOf(a));
+    if (crit) dmg *= C.critMult + a.aug.critDmg + (weakSpot ? 1 : 0);
+    // Running Shoes: the hit after a dash lands harder
+    if (a.augS.dashHit) {
+      a.augS.dashHit = 0;
+      dmg *= 1.5;
+    }
 
     dmg = braceDeviceHit(this, b, dmg * deviceStrikeMul(this, a));
 
@@ -1149,7 +1218,7 @@ export class Sim {
     } else if (b.state !== 'stun' && b.state !== 'cast' && !this.armored(b)) {
       // flinch cancels a light wind-up; heavy fighters (poise) swing through basic hits
       const poise = !heavy && b.def.weight >= C.poiseWeight && b.state === 'windup';
-      if (!poise) this.setState(b, 'stagger', heavy ? C.heavyFlinch : C.flinch);
+      if (!poise && !this.breakFree(b, a.idx)) this.setState(b, 'stagger', heavy ? C.heavyFlinch : C.flinch);
     }
     const apply = heavy ? a.def.onCharge : a.def.onHit;
     if (apply && rng.chance(apply.chance ?? 1)) this.applyStatus(b, apply, a.idx);
@@ -1235,6 +1304,12 @@ export class Sim {
     }
     if (this.has(b, 'mark')) dmg = Math.round(dmg * (kitOf(a).markBonus ?? 1) * deviceMarkMul(this, b));
     if (a.aug.executioner && b.hp < b.maxHp * 0.3) dmg = Math.round(dmg * (1 + a.aug.executioner));
+    // Hard Hat: the first hit every few seconds glances off
+    if (b.aug.clangEvery && dmg > 0 && this.t + 1e-9 >= (b.augS.clangAt ?? 0)) {
+      b.augS.clangAt = this.t + b.aug.clangEvery;
+      dmg = Math.round(dmg * .3);
+      this.cardProc(b, 'clangEvery', 'hard-hat', a.idx);
+    }
     if (crit && !skill && !device) kitOf(a).onCrit?.(this, a, b);
     a.stats.hits++;
     if (crit) a.stats.crits++;
@@ -1368,6 +1443,7 @@ export class Sim {
       this.note(b, 'IMMUNE', 0xffffff);
       return;
     }
+    if ((crowdControl || kind === 'slow') && this.breakFree(b, src)) return;
     if (crowdControl) {
       const durationMul = (this.fighters[src]?.aug.ccPower ?? 1) * b.aug.ccMul * deviceCcMul(this, b);
       if (durationMul !== 1) s = { ...s, duration: s.duration * durationMul };
@@ -1394,6 +1470,7 @@ export class Sim {
     }
     const st = b.statuses.find((x) => x.kind === kind)!;
     this.emit({ type: 'status', b: b.idx, kind, stacks: st.stacks });
+    if (crowdControl || kind === 'slow') this.gripStrike(b, src);
   }
 
   /** Hard CC with diminishing returns: 100% → 50% → 25% within the CC window. */
@@ -1403,16 +1480,18 @@ export class Sim {
       this.note(f, 'IMMUNE', 0xffffff);
       return;
     }
+    if (this.breakFree(f, src)) return;
     f.ccHistory = f.ccHistory.filter((t) => this.t - t < C.ccWindow);
     const mult = [1, 0.5, 0.25][Math.min(2, f.ccHistory.length)] * f.aug.ccMul * deviceCcMul(this, f) * (src === undefined ? 1 : (this.fighters[src]?.aug.ccPower ?? 1));
     f.ccHistory.push(this.t);
     this.setState(f, 'stun', dur * mult);
     this.emit({ type: 'status', b: f.idx, kind: 'stun', stacks: 1 });
+    this.gripStrike(f, src);
   }
 
   /** Short interrupt that is not hard CC (no diminishing returns). */
-  stagger(f: Fighter, dur: number) {
-    if (!this.alive(f) || f.state === 'stun' || this.armored(f) || deviceCcImmune(this, f)) return;
+  stagger(f: Fighter, dur: number, src?: number) {
+    if (!this.alive(f) || f.state === 'stun' || this.armored(f) || deviceCcImmune(this, f) || this.breakFree(f, src)) return;
     this.setState(f, 'stagger', dur);
   }
 

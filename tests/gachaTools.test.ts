@@ -70,3 +70,57 @@ test('Fresh Start removes debuffs and blocks crowd control during its window', (
   sim.applyStatus(a, { kind: 'root', duration: 5 }, b.idx);
   expect(sim.has(a, 'root')).toBe(true);
 });
+
+test('Wall Clock freezes the nearest rival, then strikes as time resumes', () => {
+  const { sim, a, b } = fight();
+  syncDevices(sim, a, { 'wall-clock': 3 });
+  applyBonus(sim, a, 'spare-parts');
+  expect(b.state).toBe('stun');
+  const hp = b.hp;
+  step(sim, 70);
+  expect(b.hp).toBeLessThan(hp);
+});
+
+test('Wet Floor Sign knocks down the rival who steps on it, once', () => {
+  const { sim, a, b } = fight();
+  syncDevices(sim, a, { 'wet-floor-sign': 1 });
+  applyBonus(sim, a, 'spare-parts');
+  const sign = sim.hazards.find(h => h.kind === 'wet-sign')!;
+  Object.assign(b, { x: sign.x, y: sign.y, vx: 0, vy: 0 });
+  step(sim, 1);
+  expect(b.state).toBe('stun');
+  expect(sim.has(b, 'wet')).toBe(true);
+  expect(sim.hazards.find(h => h.id === sign.id)?.dead ?? true).toBe(true);
+});
+
+test('Caution Tape roots and hurts a rival once per fence', () => {
+  const { sim, a, b } = fight();
+  syncDevices(sim, a, { 'caution-tape': 1 });
+  applyBonus(sim, a, 'spare-parts');
+  step(sim, 1);
+  expect(sim.has(b, 'root')).toBe(true);
+  const hp = b.hp;
+  step(sim, 30);
+  expect(b.hp).toBe(hp);
+});
+
+test('Hard Hat cuts the first hit in each window by 70%', () => {
+  const plain = fight();
+  const hat = fight();
+  hat.b.aug = { ...hat.b.aug, clangEvery: 3 };
+  plain.sim.trueDamage(plain.a, plain.b, 100);
+  hat.sim.trueDamage(hat.a, hat.b, 100);
+  expect(plain.b.maxHp - plain.b.hp).toBe(100);
+  expect(hat.b.maxHp - hat.b.hp).toBe(30);
+  hat.sim.trueDamage(hat.a, hat.b, 100);
+  expect(hat.b.maxHp - hat.b.hp).toBe(130);
+});
+
+test('Rubber Mats shrugs off one stun per window', () => {
+  const { sim, a, b } = fight();
+  b.aug = { ...b.aug, breakFree: 8 };
+  sim.applyStun(b, 1, a.idx);
+  expect(b.state).not.toBe('stun');
+  sim.applyStun(b, 1, a.idx);
+  expect(b.state).toBe('stun');
+});

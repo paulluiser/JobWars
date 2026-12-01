@@ -1768,7 +1768,10 @@ export class Game {
 
   /** the card report for the current Gacha match, if one was tracked */
   private cardReport() {
-    return this.ledger && this.ledger.sim === this.sim && this.sim.opts.draftRules ? this.ledger.report() : undefined;
+    // the KO replay swaps in a re-simulated copy of the same fight, so match it by seed and cards
+    const same = this.ledger && (this.ledger.sim === this.sim || (this.ledger.sim.seed === this.sim.seed
+      && this.ledger.sim.fighters.every((f, i) => f.cards.join() === this.sim.fighters[i]?.cards.join())));
+    return same && this.sim.opts.draftRules ? this.ledger!.report() : undefined;
   }
 
   private showCardCallout(c: CardCallout, big = false) {

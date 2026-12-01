@@ -8,9 +8,10 @@ import type { BattleSide, SimEvent } from '../sim/types';
  * absorb from the events the sim already emits, so the game can call it out ("🛸 Pursuit Drone 52")
  * and the match report can show what each card did. Nothing here feeds back into the sim.
  *
- * Tools are traced exactly (device fire events, device shots, absorbs). Perks are stat changes with no
- * events of their own; only the ones whose effect shows up as a heal (Canteen Token, Benefit Renewal)
- * are traced, and Health Plan's extra health is estimated from max HP.
+ * Tools are traced exactly (device fire events, device shots, absorbs). Behaviour perks (Sharp Eye,
+ * Hard Hat, Light Feet, …) announce themselves with proc events. Pure stat perks have no events; only
+ * the ones whose effect shows up as a heal (Canteen Token, Benefit Renewal) are traced, and Health
+ * Plan's extra health is estimated from max HP.
  */
 export interface CardTally { dmg: number; heal: number; absorbed: number; blocks: number; procs: number }
 export interface CardCallout { fighter: number; card: FamilyCard; text: string; tone: 'dmg' | 'heal' | 'block' | 'shield' | 'proc' }
@@ -20,6 +21,21 @@ export type CardReport = Record<number, CardReportRow[]>;
 const SHIELD_TOOLS = new Set(['shield-generator', 'backup-generator', 'safety-briefing']);
 const HEAL_TOOLS = new Set(['thermos-buddy', 'espresso-machine', 'donut-box']);
 const CALLOUT_GAP = 1.2;
+/** perk behaviours announce themselves with a proc event: callout text, tone and the report's noun */
+const PROC_CALLOUT: Record<string, [string, CardCallout['tone'], string]> = {
+  'sharp-eye': ['WEAK SPOT', 'dmg', 'weak-spot crits'],
+  'hard-hat': ['CLANG', 'block', 'clangs'],
+  'light-feet': ['DODGE', 'block', 'dodges'],
+  'running-shoes': ['DASH', 'proc', 'dashes'],
+  'minute-hand': ['DOUBLE TAKE', 'proc', 'instant recharges'],
+  'punch-card': ['CLOCK IN', 'proc', 'clock-ins'],
+  'rubber-mats': ['BROKE FREE', 'heal', 'breakouts'],
+  'grip-tape': ['GRIP', 'dmg', 'crowd-control strikes'],
+};
+/** tools whose firing is the moment to call out */
+const FIRE_CALLOUT: Record<string, string> = {
+  'wall-clock': 'TIME STOP', 'overtime-clock': 'TIME STOP', megaphone: 'SHOUT', 'rally-speaker': 'SHOUT',
+};
 
 export class CardLedger {
   readonly tally = new Map<string, CardTally>(); // key: `${team}:${cardId}`
@@ -62,6 +78,7 @@ export class CardLedger {
           this.lastFire.set(e.a, { id: e.id, t: this.sim.t });
           if (SHIELD_TOOLS.has(e.id)) this.lastShield.set(e.a, { id: e.id, t: this.sim.t });
           if (HEAL_TOOLS.has(e.id)) this.healNow.set(e.a, { id: e.id, tick: this.sim.tick });
+          if (FIRE_CALLOUT[e.id]) return this.say(e.a, e.id, FIRE_CALLOUT[e.id], 'proc');
         } else if (e.kind === 'absorb') {
           this.add(team, e.id, 'blocks', 1);
           return this.say(e.a, e.id, 'BLOCK', 'block');
@@ -100,8 +117,12 @@ export class CardLedger {
         return this.say(e.b, id, `+${e.amount}`, 'heal');
       }
       case 'proc': {
-        this.add(F[e.a].team, e.source ?? e.card, 'procs', 1);
-        return null;
+        const id = e.source ?? e.card;
+        this.add(F[e.a].team, id, 'procs', 1);
+        const call = PROC_CALLOUT[id];
+        if (!call) return null;
+        const text = id === 'punch-card' ? `+${Math.round(F[e.a].aug.clockIn * F[e.a].aug.rageMul)} RAGE` : call[0];
+        return this.say(e.a, id, text, call[1]);
       }
     }
     return null;
@@ -153,13 +174,17 @@ export class CardLedger {
         if (!card) return [];
         // an evolved tool is reported under its evolution
         if (card.family === 'tool' && ids.some(other => FAMILY_BY_ID.get(other)?.evolves?.tool === id)) return [];
-        const t = this.tally.get(`${team}:${id}`);
+        // an evolution carries what its tool did before it evolved
+        const base = card.evolves && this.tally.get(`${team}:${card.evolves.tool}`);
+        const own = this.tally.get(`${team}:${id}`);
+        const t = base && own ? Object.fromEntries(Object.keys(own).map(k => [k, own[k as keyof CardTally] + base[k as keyof CardTally]])) as unknown as CardTally : own ?? base;
         const parts: string[] = [];
         const n = (v: number) => Math.round(v).toLocaleString();
         if (t?.dmg) parts.push(`${n(t.dmg)} damage`);
         if (t?.heal) parts.push(`${n(t.heal)} healed`);
         if (t?.absorbed) parts.push(`${n(t.absorbed)} absorbed`);
         if (t?.blocks) parts.push(`${t.blocks} block${t.blocks > 1 ? 's' : ''}`);
+        if (t?.procs && PROC_CALLOUT[id]) parts.push(`${t.procs} ${PROC_CALLOUT[id][2]}`);
         if (id === 'health-plan') {
           const mul = PERKS.find(p => p.id === 'health-plan')!.levels![(loadout[id] ?? 1) - 1].hpMul ?? 1;
           const extra = members.reduce((s, f) => s + f.maxHp * (1 - 1 / mul), 0);

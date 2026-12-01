@@ -14,8 +14,8 @@ const EVOLUTION_IDS = [
 ];
 const CYCLES = [
   [4, 3.5, 3, 3], [7, 6, 5, 5], [12, 12, 12, 10], [8, 7, 6, 6],
-  [12, 12, 10, 10], [12, 12, 12, 12], [10, 10, 10, 9], [12, 12, 12, 11],
-  [12, 12, 12, 12], [0, 0, 0, 0], [10, 10, 10, 9], [12, 12, 12, 10],
+  [12, 12, 10, 10], [12, 12, 12, 12], [10, 10, 10, 9], [10, 9, 8, 8],
+  [10, 9, 8, 8], [0, 0, 0, 0], [10, 9, 8, 8], [12, 11, 10, 9],
 ];
 
 const DRONE = 1, JUNCTION = 2, TURRET = 3, BADGE = 4, SHIELD = 5, MEDIC = 6;
@@ -249,41 +249,54 @@ function fire(sim: Sim, f: Fighter, d: Device) {
       break;
     }
     case CAUTION: {
+      // a tape fence dropped around the rival: crossing it roots, then the zone slows
       const foe = nearest(sim, f);
       if (!foe) break;
-      addHazard(sim, f, d, 'zone', foe, d.level >= 3 ? 94 : 78, evolved ? 3.8 : 3);
-      if (evolved) sim.applyStatus(foe, { kind: 'root', duration: .8 * scale }, f.idx);
+      addHazard(sim, f, d, 'zone', foe, evolved ? 110 : d.level >= 3 ? 94 : 78, evolved ? 4 : 3);
       break;
     }
     case WET: {
+      // a sign beside the rival: whoever steps on the puddle slips and falls
       const foe = nearest(sim, f);
+      if (!foe) break;
       for (let i = 0; i < (evolved ? 2 : 1); i++) {
-        const at = openPoint(sim, f, 48, true, i === 0 ? f : foe);
-        addHazard(sim, f, d, 'wet-sign', at, 48, 6);
+        const at = openPoint(sim, f, 48, true, foe);
+        addHazard(sim, f, d, 'wet-sign', at, 52, 8);
       }
       break;
     }
     case BUMPER:
       triggerBumper(sim, f, d, f, 0, 0);
       break;
-    case CLOCK:
-      f.activeCd = Math.max(0, f.activeCd - amount(d, [1, 1.5, 2, 2]) * scale);
-      d.count = (d.count ?? 0) + 1;
-      if (evolved) sim.gainRage(f, 8 * scale);
-      else if (d.level === 3 && d.count % 3 === 0) sim.gainRage(f, 5 * scale);
+    case CLOCK: {
+      // Time Stop: the nearest rival freezes in place
+      const foe = nearest(sim, f);
+      if (!foe) break;
+      sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, .5, 0xc9d3e0, d.id);
+      const frozen = amount(d, [.6, .8, 1, 1.5]) * scale;
+      sim.applyStun(foe, frozen, f.idx);
+      // time catches up: the clock strikes as the rival unfreezes
+      sim.afterCast(f, frozen, () => {
+        if (hit(sim, f, foe, amount(d, [.5, .65, .8, 1]), { knock: 140 })) sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, .3, 0xc9d3e0, d.id);
+      });
+      if (evolved) sim.gainRage(f, 10 * scale);
       break;
-    case MEGAPHONE:
+    }
+    case MEGAPHONE: {
+      // a shout: rivals in range are knocked back and Weakened; your side is empowered
+      sim.fx('shockwave', f.idx, f.idx, f.x, f.y, 0, .4, 0xffd166, d.id);
+      const reach = evolved ? 340 : 280;
+      for (const foe of sim.enemiesOf(f)) {
+        if (!near(f, foe, reach) || sim.untargetable(foe)) continue;
+        hit(sim, f, foe, evolved ? .6 : .45, { knock: evolved ? 520 : 380 });
+        sim.applyStatus(foe, { kind: 'weaken', duration: (evolved ? 4 : 3) * scale, value: amount(d, [.20, .25, .30, .35]) * scale }, f.idx);
+      }
       for (const ally of sim.alliesOf(f)) {
-        const duration = evolved ? 4 : 3;
-        const value = amount(d, [.10, .13, .16, .18]) * scale;
-        sim.applyStatus(ally, { kind: 'empower', duration, value }, f.idx);
-        if (d.level === 3) {
-          ally.augS.deviceCcUntil = sim.t + duration;
-          ally.augS.deviceCcReduction = .1 * scale;
-        }
+        sim.applyStatus(ally, { kind: 'empower', duration: 4, value: amount(d, [.20, .25, .30, .35]) * scale }, f.idx);
         if (evolved) cleanOne(sim, ally, CC);
       }
       break;
+    }
   }
 }
 
@@ -361,11 +374,16 @@ function tickMedic(sim: Sim, h: Hazard, f: Fighter, d: Device) {
 function tickControl(sim: Sim, h: Hazard, f: Fighter, d: Device) {
   const scale = factor(sim);
   for (const enemy of sim.enemiesOf(f)) {
+    if (h.dead) return;
     const key = `at${enemy.idx}`;
     if (!near(h, enemy, h.r) || sim.untargetable(enemy) || h.age + 1e-9 < (h.data[key] ?? 0)) continue;
     if (h.kind === 'wet-sign') {
       h.data[key] = h.age + .5;
       sim.applyStatus(enemy, { kind: 'wet', duration: 3 }, f.idx);
+      sim.fx('burst', f.idx, enemy.idx, enemy.x, enemy.y, 0, .4, 0x9fd8ff, d.id);
+      sim.applyStun(enemy, amount(d, [.5, .7, .9, 1.2]) * scale, f.idx);
+      hit(sim, f, enemy, amount(d, [.4, .5, .6, .7]), { knock: 0 });
+      expire(sim, h);
       const power = amount(d, [.12, .18, .25, .30]) * scale;
       if (power >= deviceKnockMul(sim, enemy) - 1 - 1e-9) {
         enemy.augS.deviceWetUntil = sim.t + 3;
@@ -375,10 +393,14 @@ function tickControl(sim: Sim, h: Hazard, f: Fighter, d: Device) {
         enemy.augS.deviceWetEvolved = Number(d.level === 4);
         enemy.augS.deviceWetBattlefield = sim.battlefield(f);
       }
-    } else if (h.data.level !== 4 || h.age + 1e-9 >= .8) {
+    } else {
+      const first = h.data[key] === undefined;
       h.data[key] = h.age + .25;
-      const duration = h.data.level === 4 ? 3 : .35;
-      sim.applyStatus(enemy, { kind: 'slow', duration, value: amount(d, [.20, .25, .30, .30]) * scale }, f.idx);
+      if (first) {
+        sim.applyStatus(enemy, { kind: 'root', duration: amount(d, [.6, .8, 1, 1.4]) * scale }, f.idx);
+        hit(sim, f, enemy, amount(d, [.45, .55, .7, .8]), { knock: 0 });
+      }
+      sim.applyStatus(enemy, { kind: 'slow', duration: h.data.level === 4 ? 3 : .35, value: .4 * scale }, f.idx);
     }
   }
 }

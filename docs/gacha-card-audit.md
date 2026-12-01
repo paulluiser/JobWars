@@ -3,6 +3,35 @@
 _2026-12-01. Covers the 12 Tools, 18 Perks and 12 Evolutions in `src/data/cardFamilies.ts`, plus notes on
 Signatures and Bonus cards. Goal: every card should be **visible** on screen and **felt** in the fight._
 
+## Status (2026-12-02)
+
+Steps 1 and 2 of the suggested order are done. The dead cards now work as behaviours you can see, each
+with its own callout, and land in the new balance target. Re-measured with the same mirror test (60
+matches, level 3):
+
+| Card | Before | After | Now does |
+|---|---|---|---|
+| Caution Tape | +1 | +16 | Tapes off the area around a rival; crossing the tape Roots and deals 45–70% ATK, the area slows 40%. |
+| Wet Floor Sign | −1 | +15 | A sign beside the rival; stepping on it knocks them down 0.5–0.9 s, deals 40–60% ATK and Wets. |
+| Wall Clock | +3 | +26 | Time Stop: freezes the nearest rival 0.6–1 s, then the clock strikes for 50–80% ATK. |
+| Megaphone | +1 | +16 | A shout: 45% ATK, knockback and Weaken 20–30% on rivals nearby; your side +20–30% damage. |
+| Sharp Eye | +0 | +15 | Every 5th/4th/3rd connecting basic attack is a 2.5× weak-spot crit. |
+| Hard Hat | +4 | +21 | The first hit every 5/4/3 s deals 70% less ("CLANG"). |
+| Light Feet | +4 | +17 | Every 5th/4th/3rd basic attack aimed at you is dodged. |
+| Running Shoes | −2 | +20 | Every 8/6/5 s, dash at the rival with Haste; the next basic hit deals +50%. |
+| Minute Hand | +1 | +17 | −6–10% active cooldown, and a 30–50% chance the active is ready again 1 s later. |
+| Punch Card | −3 | +17 | +12–22 rage every 6 s; after a special, +25% damage for 5 s. |
+| Rubber Mats | +1 | +17 | Every 12/10/8 s, shrug off the next flinch or crowd control, with Haste and a 2% heal. |
+| Grip Tape | +3 | +12 | +10–25% crowd-control duration, and your stuns, roots and slows also hit for 50–100% ATK. Its value depends on the hero's own crowd control, which the mirror test can't show. |
+| Lockdown | +1 | +33 | Wide tape cage every 8 s: Root 1.4 s and 80% ATK. |
+| Slip Hazard | +20 | +35 | Two signs every 8 s: 1.2 s knockdown, 70% ATK, plus the Wet wall-stagger. |
+| Overtime Clock | +7 | +42 | Freezes 1.5 s every 8 s, strikes for 100% ATK, +10 rage; +30 rage at overtime. |
+| Rally Speaker | +5 | +38 | Shout every 9 s: 60% ATK, big knockback, Weaken 35%; your side +35% and loses one crowd control. |
+
+Untouched cards measured the same as before. Espresso Machine rose from +42 to +50 because its paired
+perk, Running Shoes, now works. Still open: step 3 (weak perks such as Overtime Pay, Welding Screen,
+Safety Gear, Benefit Renewal and Heavy Lunch; Field Hospital) and step 4 (signatures).
+
 ## How impact was measured
 
 `npx tsx tools/cardimpact.ts 60` runs mirror matches: the **same hero on both sides**, Gacha rules (×4.5 HP),
