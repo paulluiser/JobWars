@@ -16,7 +16,7 @@ import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
 import { roomCheckpoint, roomSimulation, stepRoom, SURGE_TICKS, targetTick } from './net/roomSim';
 import { normalizeDisplayName, type RoomView } from './net/roomWire';
-import { loadProfile, recordResult, tierOf } from './modes/mmr';
+import { loadProfile, recordResult, tierOf, type RatingChange } from './modes/mmr';
 import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
 import { attackStyle } from './data/attackStyles';
@@ -206,6 +206,8 @@ export class Game {
 
   newFight(seed: number, simulation?: Sim) {
     this.seed = seed;
+    this.legacyRating = undefined;
+    this.legacyWinner = undefined;
     if (this.spec.kind === 'pvp') this.startChat();
     // team 0 = blue (left / top-left), team 1 = red; the picks are split down the middle
     const h = this.blueCount;
@@ -483,6 +485,8 @@ export class Game {
   private roomLink: RoomClient | null = null;
   private roomRun: RoomRun | null = null;
   private roomRound = 0;
+  private legacyRating?: RatingChange;
+  private legacyWinner?: BattleSide | -1;
 
   get synchronizedPvp() { return !!this.roomLink; }
 
@@ -890,25 +894,29 @@ export class Game {
     const confirmed = this.sim.over && roomCheckpoint(this.sim) === result.hash;
     const royale = !!PVP_MODES[view.mode].royale;
     const actions = royale || PVP_MODES[view.mode].manual ? ROYALE_RESULTS : ROOM_RESULTS;
-    if (confirmed) {
-      renderResults(this.panel, this.sim, TEAM_HEX, { actions, names: this.spec.names, localSide: view.team });
-    } else {
-      const label = result.winner === -1 ? 'Draw' : result.winner === view.team ? 'You won' : `${view.playerNames[result.winner]} won`;
-      this.panel.onclick = null;
-      this.panel.classList.remove('wide');
-      this.panel.innerHTML = `<div class="card"><h1></h1><p>Result confirmed by the room.</p><div class="actions">${actions}</div></div>`;
-      this.panel.querySelector('h1')!.textContent = label;
-      this.panel.classList.add('show');
-    }
-    if (royale || PVP_MODES[view.mode].manual) return;
+    const rating = royale || PVP_MODES[view.mode].manual ? undefined : this.roomResultRating(view);
+    renderResults(this.panel, this.sim, TEAM_HEX, {
+      actions, names: view.playerNames, localSide: view.team,
+      winner: result.winner, unverified: !confirmed, rating,
+    });
+  }
+
+  private roomResultRating(view: RoomView): RatingChange | { after: number } {
     const key = `jobwars-room-result-${this.roomLink?.code}-${view.seed}`;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, '1');
-    } catch {}
-    const score = result.winner === view.team ? 1 : result.winner === -1 ? 0.5 : 0;
-    const delta = recordResult(view.rivalMmr, score, view.mode);
-    this.hud.callout(`${delta >= 0 ? '+' : ''}${delta} MMR`, delta >= 0 ? '#6dff9a' : '#ff5a46');
+    let previous: string | null = null;
+    try { previous = sessionStorage.getItem(key); } catch {}
+    if (previous) {
+      try {
+        const rating = JSON.parse(previous);
+        if (rating && Number.isFinite(rating.before) && Number.isFinite(rating.after)) return rating;
+      } catch {}
+      return { after: loadProfile().mmr };
+    }
+    const winner = view.result!.winner;
+    const score = winner === view.team ? 1 : winner === -1 ? 0.5 : 0;
+    const rating = recordResult(view.rivalMmr, score, view.mode);
+    try { sessionStorage.setItem(key, JSON.stringify(rating)); } catch {}
+    return rating;
   }
 
   private updateRematchVotes(view: RoomView, run: RoomRun) {
@@ -1129,6 +1137,7 @@ export class Game {
   /** compare results with the rival (desync check), then update MMR */
   private async pvpFinish(sim: Sim, me: Team) {
     const sess = this.pvp.session;
+    const spec = this.spec;
     const hash = `${sim.winner}:${sim.tick}:${sim.fighters.map((f) => Math.round(f.hp)).join(',')}`;
     let winner = sim.winner;
     let note = '';
@@ -1141,9 +1150,17 @@ export class Game {
         note = 'Results differed between your machines; the host’s result counts.';
       }
     }
+    if (!sess || this.pvp.session !== sess || this.spec !== spec) return;
     const score = winner === me ? 1 : winner === -1 ? 0.5 : 0;
-    const d = sess ? recordResult(sess.oppMmr, score as 0 | 0.5 | 1, sess.mode) : 0;
-    this.hud.callout(`${d >= 0 ? '+' : ''}${d} MMR`, d >= 0 ? '#6dff9a' : '#ff5a46');
+    const rating = recordResult(sess.oppMmr, score, sess.mode);
+    this.legacyRating = rating;
+    this.legacyWinner = winner ?? -1;
+    const report = this.panel.querySelector('.match-report');
+    if (report && this.panel.classList.contains('show')) {
+      renderResults(this.panel, this.sim, TEAM_HEX, {
+        actions: spec.resultActions, names: spec.names, localSide: me, winner: this.legacyWinner, rating,
+      });
+    }
     if (note) console.warn(note);
   }
 
@@ -1228,10 +1245,12 @@ export class Game {
     this.level = l;
     const need = l.yours;
     this.storyPicks = this.storyPicks.filter((d) => p.unlocked.includes(d.id)).slice(0, need);
-    const draw = () => renderLevel(this.panel, l, p, this.storyPicks, this.select.detailed, (a, v) => {
+    const preview: HeroPreview = { fighter: this.storyPicks[0] ?? byId(p.unlocked[0]), skill: 'passive', detailed: this.select.detailed };
+    const draw = () => renderLevel(this.panel, l, p, this.storyPicks, preview, (a, v) => {
       if (a === 'map') return this.showStory(l.chapter);
       if (a === 'pick' && v) {
         const d = byId(v)!;
+        preview.fighter = d;
         this.storyPicks = this.storyPicks.includes(d) ? this.storyPicks.filter((x) => x !== d) : [...this.storyPicks, d].slice(-need);
         return draw();
       }
@@ -1626,7 +1645,7 @@ export class Game {
           this.panel.classList.remove('wide');
           this.panel.innerHTML = this.spec.result();
           this.panel.classList.add('show');
-        } else renderResults(this.panel, this.sim, TEAM_HEX, inBracket ? { tourney: roundName(this.tourney!, this.match!.r) } : { actions: this.spec.resultActions, names: this.spec.names, localSide: this.spec.localSide });
+        } else renderResults(this.panel, this.sim, TEAM_HEX, inBracket ? { tourney: roundName(this.tourney!, this.match!.r) } : { actions: this.spec.resultActions, names: this.spec.names, localSide: this.spec.localSide, winner: this.legacyWinner, rating: this.legacyRating });
       }
     }
   }

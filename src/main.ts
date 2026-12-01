@@ -116,7 +116,7 @@ function act(name: string, el?: HTMLElement | null) {
         details: game.cardDetails ? 'detailed' : 'simple',
       }, () => {
         game.showMenu();
-        panelEl.querySelector<HTMLButtonElement>('.m-settings')?.focus();
+        panelEl.querySelector<HTMLButtonElement>('[data-act=settings]')?.focus();
       });
       break;
     case 'buffs':

@@ -1,6 +1,7 @@
 import type { FighterDef } from '../sim/types';
 import { champion, nextMatch, roundName, type Entry, type Match, type Tournament } from '../modes/tournament';
 import { face } from './face';
+import { uiArtUrl } from '../render/art';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -20,6 +21,7 @@ export interface BracketActions {
 export function renderBracket(panel: HTMLElement, t: Tournament, byId: (id: string) => FighterDef, act: BracketActions) {
   const next = nextMatch(t);
   const champ = champion(t);
+  const trophy = uiArtUrl('trophy');
   const name = (e: Entry) => e.map((id) => byId(id).displayName).join(' & ');
   const faces = (e: Entry) => e.map((id) => {
     const d = byId(id);
@@ -48,7 +50,7 @@ export function renderBracket(panel: HTMLElement, t: Tournament, byId: (id: stri
   const champCol = `
     <div class="bcol champ-col">
       <div class="bround">Champion</div>
-      <div class="bmatches"><div class="bchamp ${champ ? 'set' : ''}">${champ ? `${faces(champ)}<span class="bn">${name(champ)}</span>` : '<span class="trophy">🏆</span>'}</div></div>
+      <div class="bmatches"><div class="bchamp ${champ ? 'set' : ''}">${champ ? `${faces(champ)}<span class="bn">${name(champ)}</span>` : trophy ? `<img class="trophy" src="${trophy}" alt="">` : '<span>Awaiting winner</span>'}</div></div>
     </div>`;
 
   const nextLabel = next ? `${name(next.m.a!)} vs ${name(next.m.b!)}` : '';
@@ -74,7 +76,7 @@ export function renderBracket(panel: HTMLElement, t: Tournament, byId: (id: stri
     <div class="bracket size-${t.rounds[0].length * 2} ${t.format}">
       <div class="b-head"><span class="b-title">Tournament</span><span class="b-sub">${t.format === 'tag' ? 'Tag Team' : '1v1'} · ${t.rounds[0].length * 2} ${t.format === 'tag' ? 'teams' : 'jobs'} · seed ${t.seed}</span></div>
       ${champBanner}
-      <div class="b-board">${cols}${champCol}</div>
+      <div class="b-board" tabindex="0" role="region" aria-label="Tournament rounds">${cols}${champCol}</div>
       <div class="sel-foot">${foot}</div>
     </div>`;
   panel.onclick = (e) => {

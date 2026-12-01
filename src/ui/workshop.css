@@ -68,15 +68,6 @@ body.portrait { background: var(--bg); }
   cursor: default;
 }
 
-.m-settings {
-  position: absolute !important;
-  top: 0;
-  right: 0;
-  min-height: 36px;
-  padding: 5px 12px;
-  font-size: clamp(13px, 1.1cqw, 16px);
-}
-
 .settings {
   width: min(100%, 680px);
 }
@@ -765,11 +756,9 @@ body.portrait { background: var(--bg); }
     grid-template-columns: 1fr;
   }
 
-  .match-actions,
-  .level-crew {
-    border-top: 1px solid var(--desk-line);
-    border-left: 0;
-  }
+  .match-actions, .level-brief { border-top: 1px solid var(--desk-line); }
+  .match-actions, .level-crew { border-left: 0; }
+  .level-crew { grid-row: 1; }
 
   .desk-head .back,
   .desk-sheet button,
@@ -893,11 +882,6 @@ body.portrait #royale-hud .down .title { font-size: 0; }
 body.portrait #royale-hud .down .title::after { content: 'Eliminated'; font-size: 10px; }
 body.portrait.royale .clock { top: 115px; }
 
-.menu > .m-heroes {
-  position: absolute; top: 0; left: 0; min-height: 36px; padding: 5px 12px;
-  font-size: clamp(13px, 1.1cqw, 16px);
-}
-
 #panel.wide:has(> :is(.pvp, .pvp-pick, .royale-lobby, .hero-index, .settings)) {
   background: #211b17;
   background-image: radial-gradient(ellipse at top, #483120, #211b17 72%);
@@ -1012,7 +996,7 @@ body.portrait.royale .clock { top: 115px; }
 body.portrait .pvp-pick .pick-status [role='status'] { margin-left: 0; }
 body.portrait .hero-picker { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; align-content: start; }
 body.portrait .hero-picker .mini-grid { grid-template-columns: repeat(auto-fill, minmax(57px, 1fr)); }
-@media (max-width: 700px), (max-height: 560px) {
+@media (max-width: 820px), (max-height: 560px) {
   #panel.wide:has(> :is(.level, .pvp-pick, .royale-lobby, .hero-index)) {
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     padding: 8px;
@@ -1042,8 +1026,6 @@ body.portrait .hero-picker .mini-grid { grid-template-columns: repeat(auto-fill,
   body.portrait .royale-seats ol { margin-top: 6px; }
   .royale-lobby .brief-footer .royale-actions, .pvp-pick .brief-footer .royale-actions { flex: 1 1 100%; }
   .brief-footer .royale-actions > button { flex: 1 1 auto; }
-  .level-crew { grid-row: 1; border-top: 0; }
-  .level-brief { border-top: 1px solid var(--desk-line); }
   .desk-sheet .level-crew .mini-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .level-crew .badge .brole { overflow-wrap: anywhere; }
 }
@@ -1056,12 +1038,6 @@ body.portrait .banner .player-label { display: block; }
 .result-player { font: 800 .9em var(--ui); overflow-wrap: anywhere; }
 
 /* Manual Duel uses the match HUD at the top and keeps thumb controls off centre. */
-.menu > .m-heroes { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; z-index: 2; }
-.menu > .m-heroes button { font-size: inherit; }
-@container (max-width: 400px) {
-  .menu > .m-heroes { max-width: 64%; }
-  .menu > .m-heroes button { padding-inline: 5px; }
-}
 .manual-battle #controls { align-items: start; inset: 0 0 auto; z-index: 3; padding-block: 5px; }
 .manual-battle #controls .fight-more,
 .manual-battle.pvp #controls .fight-group[aria-label='Playback'] { display: none; }
@@ -1207,4 +1183,27 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
   .manual-battle #controls { padding-inline: 5px; gap: 4px; }
   .manual-battle #controls button { padding-inline: 5px; }
   body.portrait.manual-battle .clock { top: max(93px, calc(16 * var(--u))); }
+}
+
+
+@media (max-width: 820px), (max-height: 560px) {
+  .pvp:has(.match-desk:not([hidden])) .pvp-rating {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 6px 10px;
+  }
+  .pvp:has(.match-desk:not([hidden])) :is(.rating-progress, .rating-record) { display: none; }
+  .pvp:has(.match-desk:not([hidden])) .rating-identity .rk-emb { width: 36px; }
+  .pvp:has(.match-desk:not([hidden])) .rating-score b { font-size: 25px; }
+}
+@container (max-width: 590px) {
+  .pvp-rating { grid-template-columns: minmax(132px, auto) minmax(0, 1fr); }
+  .settings.desk-screen { padding: 10px; }
+}
+@media (max-width: 500px) {
+  body.portrait .royale-seats ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .royale-seats li { grid-column: span 2; padding: 4px 2px; }
+  .royale-seats li:nth-child(4) { grid-column: 2 / span 2; }
+}
+@container (max-width: 350px) {
+  body.portrait .hero-picker .roster-scroll { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

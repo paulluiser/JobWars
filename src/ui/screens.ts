@@ -3,8 +3,12 @@ import { ARENA_NAMES, isArenaId, type ArenaChoice } from '../data/arenas';
 import type { Sim } from '../sim/sim';
 import type { BattleSide, Fighter, FighterDef, Role } from '../sim/types';
 import { face } from './face';
+import { uiArtUrl } from '../render/art';
+import { rankOf, type RatingChange } from '../modes/mmr';
+import './matchReport.css';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
+import { cardIcon } from './cards';
 import { CARD_BY_ID, GACHA } from '../data/cards';
 import { skillIcon, type SkillKind } from './skillArt';
 
@@ -112,24 +116,27 @@ export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: 
     </div>`;
   };
   const kinds: SkillKind[] = ['passive', 'active', 'special'];
-  return `<div class="d-head">
-      <div class="d-face" style="background:${hex(focus.color)}">${face(focus, 'icon')}</div>
-      <div><div class="d-name">${esc(focus.displayName)}</div>
+  return `<div class="spotlight">
+    <div class="spotlight-art">${face(focus, 'bust')}</div>
+    <div class="spotlight-name">
+      <h3 class="d-name">${esc(focus.displayName)}</h3>
       <div class="d-identity">${esc(focus.name)} <span class="d-role">${focus.role}</span>${focus.premium ? '<span class="d-premium">Premium</span>' : ''}</div>
-      <div class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</div>
-      <p class="d-quirk">${esc(focus.quirk)}</p></div>
+      <p class="d-quirk">${esc(focus.quirk)}</p>
     </div>
-    <div class="profile-stats">${statBars(focus)}</div>
-    <div class="profile-toolbar">
-      <div class="skill-tabs" role="group" aria-label="Choose a skill">${kinds.map((kind) =>
-        `<button data-inspect="${kind}" aria-pressed="${skill === kind}">${kind}</button>`).join('')}</div>
+  </div>
+  <div class="spotlight-tools">
+    <div class="spotlight-icons" role="group" aria-label="Fighter skills">${kinds.map((kind) =>
+      `<button type="button" data-inspect="${kind}" title="${esc(focus[kind].name)}" aria-label="${esc(focus[kind].name)}" aria-pressed="${skill === kind}">${skillIcon(focus.id, kind)}</button>`).join('')}</div>
+    <details class="profile-more"><summary>Skill info</summary><div class="profile-content">
       <div class="seg" role="group" aria-label="Description detail">
         <button data-sel="simple" class="${detailed ? '' : 'on'}" aria-pressed="${!detailed}">Simple</button>
         <button data-sel="detailed" class="${detailed ? 'on' : ''}" aria-pressed="${detailed}">Detailed</button>
       </div>
-    </div>
-    ${ability(skill)}
-  `;
+      ${ability(skill)}
+      <details class="profile-stats"><summary>Fighter stats</summary><p class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</p>${statBars(focus)}</details>
+    </div></details>
+  </div>`;
+
 }
 
 export function manualGuide() {
@@ -152,10 +159,9 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   let skill: SkillKind = 'passive';
   const tabs = (Object.keys(MODE_LABEL) as Mode[]).map((m) =>
     `<button data-mode="${m}" role="tab">${MODE_LABEL[m]}</button>`).join('');
-  const filters = ROLES.map((r) =>
-    `<button class="rf" data-role="${r}" style="--rc:${r === 'All' ? '#2a1d14' : r === 'Premium' ? '#c39043' : ROLE_COLORS[r]}">${r}</button>`).join('');
+  const filters = ROLES.map((role) => `<option>${role}</option>`).join('');
 
-  panel.innerHTML = `<div class="select">
+  panel.innerHTML = `<div class="select picker-screen">
     <header class="select-top">
       <button class="back" data-sel="back" aria-label="Back to the main menu">‹ Menu</button>
       <h2>${manual ? 'Manual vs CPU' : 'CPU Battle'}</h2>
@@ -165,7 +171,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       <div data-roster-setup></div>
       <div class="sel-body">
         <div class="pick-col">
-          <div class="filters" role="group" aria-label="Filter by role">${filters}</div>
+          <div class="picker-filter"><h3>Fighter roster</h3><label>Role <select data-role-filter aria-label="Filter by role">${filters}</select></label></div>
           <div class="grid" role="region" aria-label="Fighters" tabindex="0">
           ${ROSTER.map((d) => `<button class="badge${d.premium ? ' premium-fighter' : ''}" data-pick="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
             aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}">
@@ -176,7 +182,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
           </button>`).join('')}
           </div>
         </div>
-        <aside class="detail fighter-profile" aria-label="Fighter profile"></aside>
+        <aside class="detail fighter-profile" tabindex="0" aria-label="Fighter profile"></aside>
       </div>
     </div>
     <footer class="roster-footer">
@@ -189,7 +195,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
   const detail = screen.querySelector<HTMLElement>('.detail')!;
   const dock = screen.querySelector<HTMLElement>('[data-roster-actions]')!;
   const modeButtons = screen.querySelectorAll<HTMLButtonElement>('[data-mode]');
-  const filterButtons = screen.querySelectorAll<HTMLButtonElement>('[data-role]');
+  const filter = screen.querySelector<HTMLSelectElement>('[data-role-filter]')!;
   const badges = screen.querySelectorAll<HTMLButtonElement>('[data-pick]');
   const regions = new Map<HTMLElement, string>();
   const update = (region: HTMLElement, html: string) => {
@@ -199,7 +205,11 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       ? ['data-sel', 'data-inspect', 'data-slot', 'data-unenter', 'data-tformat', 'data-tsize'].find((a) => focused?.hasAttribute(a))
       : undefined;
     const focusValue = focusAttribute ? focused?.getAttribute(focusAttribute) : null;
+    const open = region.querySelector<HTMLDetailsElement>('.profile-more')?.open;
+    const stats = region.querySelector<HTMLDetailsElement>('.profile-stats')?.open;
     region.innerHTML = html;
+    if (open) region.querySelector<HTMLDetailsElement>('.profile-more')!.open = true;
+    if (stats) region.querySelector<HTMLDetailsElement>('.profile-stats')!.open = true;
     regions.set(region, html);
     if (focusAttribute && focusValue) region.querySelector<HTMLElement>(`[${focusAttribute}="${CSS.escape(focusValue)}"]`)?.focus({ preventScroll: true });
   };
@@ -209,21 +219,18 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     const tag = mode === 'tag';
     const tourney = mode === 'tourney';
     const role = st.role ?? 'All';
-    screen.className = `select mode-${mode}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;
+    screen.className = `select picker-screen mode-${mode}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;
     for (const btn of modeButtons) {
       const active = btn.dataset.mode === mode;
       btn.classList.toggle('on', active);
       btn.setAttribute('aria-selected', String(active));
     }
-    for (const btn of filterButtons) {
-      const active = btn.dataset.role === role;
-      btn.classList.toggle('on', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
+    filter.value = role;
     badges.forEach((button, index) => {
       const d = ROSTER[index];
       button.hidden = role !== 'All' && (role === 'Premium' ? !d.premium : role !== d.role);
       button.classList.toggle('focus', focus.id === d.id);
+      button.setAttribute('aria-pressed', String(tourney ? st.entrants.includes(d) : picks.includes(d)));
       const marks = button.querySelector<HTMLElement>('.marks')!;
       if (tourney) {
         const position = st.entrants.indexOf(d);
@@ -249,7 +256,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       const d = st.entrants[i];
       return d
         ? `<button class="ent" data-unenter="${d.id}" title="Remove ${esc(d.displayName)}">${face(d, 'icon')}<span>${esc(d.displayName)}</span></button>`
-        : '<span class="ent empty" aria-label="Open slot">–</span>';
+        : '<span class="ent empty" aria-label="Open slot" title="Open slot">+</span>';
     };
     const need = jobsNeeded(st);
     update(setup, tourney
@@ -290,6 +297,11 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
 
   screen.onchange = (event) => {
     const select = event.target as HTMLSelectElement;
+    if (select === filter) {
+      st.role = filter.value as SelectState['role'];
+      screen.querySelector<HTMLElement>('.pick-col .grid')!.scrollTop = 0;
+      draw();
+    }
     if (select.matches('[data-arena]') && (select.value === 'auto' || isArenaId(select.value))) st.arena = select.value;
   };
 
@@ -297,17 +309,16 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sel],[data-pick],[data-role],[data-mode],[data-slot],[data-tsize],[data-tformat],[data-unenter],[data-inspect]');
     if (!target || !screen.contains(target)) return;
     const d = target.dataset;
-    if (d.role) {
-      st.role = d.role as SelectState['role'];
-      screen.querySelector<HTMLElement>('.pick-col .grid')!.scrollTop = 0;
-    }
-    else if (d.mode) {
+    if (d.mode) {
       setMode(st, d.mode as Mode);
       onMode?.(st.mode);
     } else if (d.slot !== undefined) {
       st.slot = Number(d.slot);
       st.focus = st.picks[st.slot];
-    } else if (d.inspect) skill = d.inspect as SkillKind;
+    } else if (d.inspect) {
+      skill = d.inspect as SkillKind;
+      detail.querySelector<HTMLDetailsElement>('.profile-more')!.open = true;
+    }
     else if (d.tsize) {
       st.tSize = Number(d.tsize);
       st.entrants = st.entrants.slice(0, jobsNeeded(st));
@@ -373,49 +384,84 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
 
 export const teamName = (fs: { def: FighterDef }[]) => fs.map((f) => f.def.displayName).join(' & ');
 
-export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], opts: { tourney?: string; actions?: string; names?: string[]; localSide?: BattleSide } = {}) {
-  const w = sim.winner;
-  const winners = w === -1 || w === null ? [] : sim.fighters.filter((f) => f.team === w);
-  const rows: [string, (f: Fighter) => string][] = [
-    ['HP left', (f) => `${Math.round((f.hp / f.maxHp) * 100)}%`],
-    ['Damage dealt', (f) => String(Math.round(f.stats.damageDealt))],
-    ['Healing', (f) => String(Math.round(f.stats.healing))],
-    ['Swings / hits', (f) => `${f.stats.swings} / ${f.stats.hits}`],
-    ['Crits / misses', (f) => `${f.stats.crits} / ${f.stats.misses}`],
-    ['Blocks / parries / dodges', (f) => `${f.stats.blocks} / ${f.stats.parries} / ${f.stats.dodges}`],
-    ['Skills used', (f) => `${f.stats.actives}`],
-    ['Specials', (f) => (f.stats.specials ? `${f.def.special.name}${f.stats.specials > 1 ? ` ×${f.stats.specials}` : ''}` : '—')],
-  ];
+const reportNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+
+function reportRating(report: HTMLElement, after: number, before?: number) {
+  const area = report.querySelector<HTMLElement>('.report-rating');
+  if (!area) return;
+  const rank = rankOf(after);
+  const badge = uiArtUrl(`rank-${rank.name.toLowerCase()}`);
+  const movement = before === undefined ? undefined : after - before;
+  const change = movement === undefined ? '' : movement > 0 ? `+${movement}` : movement < 0 ? `−${-movement}` : 'No change';
+  area.innerHTML = `
+    ${badge ? `<img src="${badge}" alt="">` : ''}
+    <div><small>Ranked rating · ${rank.name}</small><strong>${reportNumber.format(after)} MMR</strong></div>
+    ${movement === undefined ? '<small>Previous change unavailable</small>' : `<div class="report-movement" data-direction="${Math.sign(movement)}"><b>${change}</b><small>From ${reportNumber.format(before!)}</small></div>`}`;
+  area.hidden = false;
+}
+
+interface ResultOptions {
+  tourney?: string;
+  actions?: string;
+  names?: string[];
+  localSide?: BattleSide;
+  winner?: BattleSide | -1;
+  unverified?: boolean;
+  rating?: RatingChange | { after: number };
+}
+
+export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], opts: ResultOptions = {}) {
+  const winner = opts.winner ?? sim.winner;
   const fs = sim.fighters;
-  const many = fs.length > 2;
+  const winners = fs.filter((f) => f.team === winner);
+  const rows: [string, (f: Fighter) => number][] = [
+    ['Health remaining', (f) => Math.max(0, Math.round(100 * f.hp / f.maxHp))],
+    ['Direct damage dealt', (f) => f.stats.damageDealt],
+    ['HP restored', (f) => f.stats.healing],
+    ['Active skill casts', (f) => f.stats.actives],
+    ['Special move casts', (f) => f.stats.specials],
+  ];
+  const title = winner === -1 || winner === null ? 'Draw' : opts.localSide === winner || opts.names?.[winner] === 'You' ? 'You won'
+    : opts.names?.[winner] ? `${opts.names[winner]} wins`
+    : `${teamName(winners)} win${winners.length > 1 ? '' : 's'}`;
+  const cardsRow = fs.some((f) => f.cards.length)
+    ? `<tr class="report-cards"><th scope="row">Cards picked</th>${fs.map((f) => `<td><div>${f.cards.flatMap((id) => {
+      const card = CARD_BY_ID.get(id);
+      return card ? [`<span title="${esc(card.name)}" aria-label="${esc(card.name)}">${cardIcon(card)}</span>`] : [];
+    }).join('') || '—'}</div></td>`).join('')}</tr>` : '';
   panel.onclick = null;
   panel.classList.remove('wide');
-  const winner = winners[0]?.team;
-  const name = winner === undefined ? undefined : opts.names?.[winner];
-  const title = winner === undefined ? 'Draw' : opts.localSide === winner || name === 'You' ? 'You win!'
-    : name ? `${name} wins` : `${teamName(winners)} win${winners.length > 1 ? '' : 's'}`;
-  const cardsRow = fs.some((f) => f.cards.length)
-    ? `<tr><td>Cards</td>${fs.map((f) => `<td class="rcards">${f.cards.map((id) => CARD_BY_ID.get(id)?.glyph ?? '').join('')}</td>`).join('')}</tr>` : '';
   panel.innerHTML = `
-    <div class="card ${many ? 'card-wide' : ''}">
-      <div class="clip"></div>
-      <div class="head"><span>${opts.tourney ? `${esc(opts.tourney.toUpperCase())} · ` : ''}MATCH REPORT · SEED ${sim.seed}</span><span>${sim.t.toFixed(1)}s</span></div>
-      <h1>${esc(title)} <span class="stamp">${winners.length ? 'Approved' : 'Tie'}</span></h1>
-      <div class="result-table" tabindex="0" role="region" aria-label="Match statistics"><table>
-        <tr><th scope="col">Stat</th>${fs.map((f) => `<th scope="col" style="color:${teamHex[f.team]}" title="${esc(f.def.role)}">${opts.localSide !== undefined && opts.names?.[f.team] ? `<span class="result-player">${esc(opts.names[f.team])}</span><br>` : ''}${esc(f.def.displayName)}<br>${esc(f.def.name)}</th>`).join('')}</tr>
-        ${rows.map(([k, fn]) => `<tr><th scope="row">${k}</th>${fs.map((f) => `<td>${fn(f)}</td>`).join('')}</tr>`).join('')}
-        ${cardsRow}
-      </table></div>
+    <section class="card match-report ${fs.length > 2 && !opts.unverified ? 'card-wide' : ''}" aria-label="Match report">
+      <header class="report-heading">
+        <div><div class="report-context">${opts.tourney ? esc(opts.tourney) : 'Match report'}</div><h1>${esc(title)}</h1></div>
+        ${opts.unverified ? '' : `<span class="report-time"><small>Duration</small><b>${sim.t.toFixed(1)}s</b></span>`}
+      </header>
+      <div class="report-rating" aria-live="polite" hidden></div>
+      ${opts.unverified ? '<p class="report-unverified">The room confirmed the result. Fighter statistics are unavailable.</p>' : `
+        ${fs.length > 2 ? '<p class="result-table-note">Scroll sideways to compare all fighters.</p>' : ''}
+        <div class="result-table" tabindex="0" role="region" aria-label="Fighter performance">
+          <table><thead><tr><th scope="col">Performance</th>${fs.map((f) => `
+            <th scope="col"><div class="report-fighter" style="--fighter-team:${teamHex[f.team] ?? '#93775a'}">
+              <span class="report-avatar">${face(f.def, 'icon')}</span>
+              <b>${esc(f.def.displayName)}</b><small>${esc(f.def.name)}</small>
+              ${opts.localSide !== undefined && opts.names?.[f.team] ? `<small class="result-player">${esc(opts.names[f.team])}</small>` : ''}
+            </div></th>`).join('')}</tr></thead>
+            <tbody>${rows.map(([label, get], row) => `<tr><th scope="row">${label}</th>${fs.map((fighter) =>
+              `<td>${reportNumber.format(get(fighter))}${row === 0 ? '%' : ''}</td>`).join('')}</tr>`).join('')}${cardsRow}</tbody>
+          </table>
+        </div>`}
       <div class="actions">
         ${opts.actions ? opts.actions : opts.tourney
           ? `<button class="primary" data-act="bracket">Back to bracket</button>
-             <button data-act="replay">Watch again</button>
-             <button data-act="share">Share this fight</button>`
+             <button data-act="replay">Replay</button>
+             <button data-act="share">Share fight</button>`
           : `<button class="primary" data-act="new">Rematch</button>
-             <button data-act="replay">Replay seed ${sim.seed}</button>
-             <button data-act="share">Share this fight</button>
+             <button data-act="replay">Replay</button>
+             <button data-act="share">Share fight</button>
              <button data-act="select">Change fighters</button>`}
       </div>
-    </div>`;
+    </section>`;
+  if (opts.rating) reportRating(panel, opts.rating.after, 'before' in opts.rating ? opts.rating.before : undefined);
   panel.classList.add('show');
 }

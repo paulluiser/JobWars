@@ -1,11 +1,11 @@
 # Job Wars: Handoff Document
 
-_Last updated: 2026-11-26. Covers the state of the code at the `main` branch's first commit._
+_Last updated: 2026-12-01. Describes the current workspace, including the picker and match report changes pending deployment._
 
-Job Wars is a browser auto-battler: 30 real-world jobs (Chef, Firefighter, Nurse, …) fight as chibi RPG heroes that
-bounce around a walled arena like balls, swing their work tools on a rhythm, and cast job-themed skills. You don't
-steer; you pick fighters (and, in Gacha modes, draft buff cards) and watch. It ships as a static site (Vite +
-PixiJS + TypeScript) and deploys to Vercel with no backend.
+Job Wars is a browser arena game with 50 named fighters across 30 standard jobs and 20 premium jobs. Auto battles
+use momentum, wall bounces and job-themed moves. In manual modes players steer, attack and use skills directly.
+Gacha adds card drafts to supported formats. Vercel hosts the Vite, PixiJS and TypeScript frontend. Cloudflare
+Workers and Durable Objects provide the room service for online play.
 
 This document is the single entry point for whoever picks the project up. Read sections 1–4 first; the rest is
 reference.
@@ -39,29 +39,28 @@ reference.
 
 | Area | State |
 |---|---|
-| Combat simulation | Done. Deterministic 60 Hz sim, 30 jobs with unique kits, 27 status effects, rage-bar specials. |
-| Modes | Done: CPU Battle (1v1, Tag Team 2v2, Tournament, optional Gacha), Player vs Player (4 modes, online), Story (24 levels). |
-| Gacha (card draft) | Done. 82 cards, pick every 15 s, overtime, own balance layer. |
-| Online PvP | Done (peer-to-peer). Verified with two browser tabs; not yet tested across two real devices/networks. |
-| MMR / ranks | Done, stored per browser (not tamper-proof; see §13). |
-| Art | Done: 30 characters (body, arm+tool, bust, icon), 1 arena, 30 props, 82 card icons + 8 card effects, 2 posters, 20 UI emblems. |
-| Audio | Done: recorded SFX (Meta's Oculus Audio Pack, CC BY 4.0) per job/skill/event + procedural music. **No voice lines** (deliberate decision). |
-| Front-end flow | Done: boot loader → title (poster) → main menu → modes, with transitions; landscape and portrait layouts. |
-| Arenas | **One arena only.** Multiple themed arenas were being designed when work paused; see §16.1 for the full plan. |
-| Tests | 39 passing (Vitest): sim, attributes, art pipeline, modes, gacha, story, MMR, deterministic maths. |
-| Deploy | Static build to Vercel (`vercel.json` present). Not deployed from this machine yet. |
+| Combat simulation | Deterministic 60 Hz steps, 0.8× combat pace, 50 fighter kits, weapon-specific attacks and rage specials. |
+| Modes | CPU Duel, Tag Team, Tournament, Manual vs CPU, Story with 24 levels, and 10 online PvP variants. |
+| Gacha | 132 cards, shared draft rarity, two rerolls per draft, mode-aware offers, 15 s default draft interval. |
+| Online PvP | Cloudflare room service with reconnect, cross-network transport, match chat, emotes and rematch votes. PeerJS fallback supports auto Duel and Tag Team. |
+| MMR and ranks | Browser-local Elo for ranked auto Duel and Tag Team. Reports show applied rating movement. |
+| Art | 50 fighters, 7 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
+| Audio | Oculus Audio Pack 01 SFX (CC BY 4.0) and procedural music. No voice lines. |
+| UI | Responsive picker with roster, lineup and hero spotlight. Match report has no visible seed and uses portraits, card art and ranked insignia. |
+| Verification | Latest recorded run passed 175 Vitest tests. Playwright checked picker and report layouts across phone, tablet and desktop viewports. |
+| Deployment | Vercel frontend and Cloudflare Worker. See §12 for environment settings and release steps. |
 
 ---
 
 ## 2. Getting started
 
-Requirements: Node 20+ (developed on Node 22), npm. `ffmpeg` only for rebuilding sound effects.
+Requirements: use Node 22 (the project was verified on Node 22) and npm. `ffmpeg` only for rebuilding sound effects.
 
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:5173
-npm test             # 39 tests
-npm run build        # typecheck (app + tools) and production build into dist/
+npm test             # Vitest suite
+npm run build        # rules fingerprint, app/tools/Worker typechecks and dist/
 ```
 
 Useful URLs while developing:
@@ -87,28 +86,29 @@ src/
   game.ts               the Game controller: screens, match flow, draft, replays, PvP/Story glue, event → feel
   sim/                  the deterministic simulation (no DOM, no Pixi; runs in Node for tests and tuners)
     sim.ts              Sim class: physics, attack table, damage, statuses, rage, cards, surges, overtime, end
-    kits.ts, kits2.ts   the 30 job kits (passive / active / special), hook-based
+    kits.ts, kits2.ts   standard job kits, with separate premium kits in sim/
     types.ts            Fighter, FighterDef, SimEvent, statuses …
     constants.ts        COMBAT tuning, RAGE, TAG_SCALE, arena size, tick rate
     dmath.ts            engine-independent sin/cos/atan2/exp/hypot (cross-browser lockstep)
     rng.ts              seeded mulberry32 (the sim never calls Math.random)
   ai/brain.ts           the tiny decision layer: special → active → swing/charge
   data/
-    roster.ts, roster2.ts   the 30 jobs: stats, skill texts (Simple/Detailed), colours, quirks
+    roster*.ts          roster, skill descriptions, colours and fighter identity
     attributes.ts       11-attribute ratings per job → stats; signature strengths/weaknesses
     balance.ts          1v1 ATK/HP multipliers (written by `npm run tune`)
     tagBalance.ts       2v2 layer (written by `npm run tune:tag`)
     gachaBalance.ts     Gacha layer (written by `npm run tune:gacha`)
-    cards.ts            82 gacha cards, the Aug profile, draft odds, GACHA settings
+    cards.ts            base and expansion cards, Aug, draft odds and Gacha rules
   modes/
     gacha.ts            offers, CPU picks, headless runGacha / replayGacha
     tournament.ts       knockout brackets
     story.ts            chapters, 24 levels, judging, progress (localStorage)
     mmr.ts              Elo + ranks, profile (localStorage)
-  net/pvp.ts            PeerJS session: lobby codes, quick match, messages, handshake
+  net/                  room transport, WebSocket client, deterministic checkpoints, PeerJS fallback
+workers/pvp.ts          Cloudflare Worker entry point, Durable Object queue and rooms
   render/               PixiJS: scene/camera/arena, fighter puppets & sprite rigs, fx, juice, art loader
   ui/                   DOM screens: menu, select, draft, cards, bracket, story/pvp screens, HUD, intro,
-                        title, cutscene, styles.css (the whole design system)
+                        title, cutscene, base styles and feature stylesheets (picker, report, HUD, chat)
   audio/                sfx.ts (bus + procedural), samples.ts (recorded clip player), sfxmap.ts, music.ts
   tools/rig.ts          rig tuner page logic
 tools/                  Node scripts: balance tuners/stats, art pipeline, sound build, prompt generators
@@ -137,7 +137,7 @@ docs/                   GAME_DESIGN.md (design bible + milestone log), ART_STYLE
    └──────▲───────┘                       └──────────────────────────────┘
           │ picks / seed / results
    ┌──────┴───────┐
-   │ PvpSession   │  WebRTC (PeerJS)
+   │ RoomClient   │  Cloudflare WebSockets, with PeerJS fallback
    └──────────────┘
 ```
 
@@ -164,11 +164,18 @@ One `Game` instance owns the screen flow and the current match:
 - **Frame loop** order: intro hold → cutscene freeze → sim stepping (speed × slow-mo, hit-stop breaks) → replay
   camera → render → HUD → music mood / clock ticks / heartbeat → end-of-fight → KO replay or results.
 
-### 4.3 Online PvP (`src/net/pvp.ts`)
+### 4.3 Online PvP
 
-Peer-to-peer lockstep: the host (Blue) and guest (Red) each simulate the same fight. Only these messages cross the
-wire: `hello` (protocol version + MMR + mode), `picks`, `start` (seed, host only), `card` (each draft pick),
-`result` (winner + hash), `rematch`, `bye`. See §13 for the trust model and §15 for limitations.
+Set `VITE_PVP_ROOM_URL` to use the Cloudflare transport. `workers/pvp.ts` runs one SQLite-backed
+Durable Object per room code and one matchmaking queue per mode. Rooms own seats, picks, draft deadlines,
+manual input ordering, checkpoints, result confirmation and rematch votes. Browsers render and step the
+same simulation locally. The room uses alarms and hibernating WebSockets so auto combat does not require
+a continuous server tick. Manual combat streams control changes through the room and corrects late input
+using the simulation. Chat messages use the room connection and do not mutate combat state.
+
+`src/net/roomWire.ts`, `roomState.ts`, `roomSim.ts` and `roomClient.ts` define the hosted protocol. If
+the Worker URL is absent, `src/net/pvp.ts` falls back to PeerJS for auto Duel and Tag Team. The rules
+fingerprint must agree between client and Worker (§12).
 
 ---
 
@@ -176,14 +183,16 @@ wire: `hello` (protocol version + MMR + mode), `picks`, `start` (seed, host only
 
 ### 5.1 Movement (ball physics)
 
-Fighters never stop and never steer. Each has a cruise speed (from its Move speed attribute); speed relaxes back to
+Auto fighters use momentum-driven movement. Each has a cruise speed (from its Move speed attribute); speed relaxes back to
 cruise after knockback (`speedRelax`). Walls reflect them like balls with a little random spin (`bounceJitter`) so
 paths never loop. Hitting a wall above `wallSlamSpeed` is a **wall slam** (damage + short stun). Fighters bump each
 other elastically, weighted by Weight. Solid hazards (the Builder's walls) also bounce them.
+Manual modes use direct movement input. Simulation steps stay fixed at 1/60 s while the default fight clock
+advances at 0.8× wall time. Cooldowns, draft intervals and overtime ticks use combat time.
 
 ### 5.2 The attack table
 
-A ready basic swing or charge can start when the target is in reach or their relative velocity projects it into
+In auto combat, a ready basic swing or charge can start when the target is in reach or their relative velocity projects it into
 reach within one basic wind-up. Attack speed scales the wind-up, recovery, and cooldown. Each swing that reaches
 the target at impact rolls, in order:
 
@@ -201,7 +210,7 @@ Damage = ATK × multipliers × 100 / (100 + DEF) × ±8%. Hitting a charging fig
 
 ### 5.3 Statuses
 
-27 kinds: poison (stacks), burn, bleed, slow, wet, blind, root, silence, disarm, weaken, armorBreak, sleep, confuse,
+Examples include poison (stacks), burn, bleed, slow, wet, blind, root, silence, disarm, weaken, armorBreak, sleep, confuse,
 charm, glitch, mark, spicy, hearty, light, lifeSupport, shield, haste, empower, fortify, superArmor, invuln, airborne.
 Crowd control has diminishing returns within a 6 s window (×1 / ×0.5 / ×0.25). Elemental rules: wet puts out burn
 and burn can't take hold on a wet target. Super armour / invulnerability grant CC immunity.
@@ -217,10 +226,13 @@ least 9 rating points and each attribute has a single champion (enforced by test
 
 ### 5.5 Special moves
 
-Rage (0–100) fills from damage dealt (fraction of the target's max HP × 80), damage taken (fraction of own max HP
-× 92) and a 1.8/s trickle (`RAGE` in `constants.ts`). A special is ready when rage is full and the job's countdown
-has elapsed. Casting spends rage and restarts the countdown. The first special per fighter gets the full cutscene,
-and repeats get the short one.
+Rage (0–100) fills from elapsed combat time (1.8 per second), attacks landed (actual HP lost by the target,
+divided by its max HP, ×80), and attacks received (actual HP lost by the fighter, divided by its max HP, ×92).
+Shield absorption and non-attack attrition do not count as HP lost to an attack. Use `RAGE` in `constants.ts`
+as the source of truth. A special is ready when rage is full and the job's countdown
+has elapsed. Casting spends rage and restarts the countdown. Cooldowns vary by fighter and ability. Longer
+timers should support stronger damage or utility. In full cutscene mode, the first special per
+fighter gets the full cutscene and repeats get the short one.
 
 ### 5.6 Gacha cards (`data/cards.ts`)
 
@@ -231,17 +243,21 @@ caps: encore ≤ 0.7, cooldown ≥ ×0.4, evasion ≤ 0.2). The sim reads `f.aug
 card is added mid-fight. Cards apply to the whole team.
 
 - 45 general cards (15 common, 15 rare, 15 epic), 7 class cards (one per role, rare), 30 job cards (one per job,
-  epic). Exclusive cards are only offered to a team with that class/job, and are weighted ×3 when eligible.
+  epic), plus 50 expansion cards (132 total). Expansion offers can depend on the format. Exclusives require
+  an eligible class/job and receive the configured weight bonus. See `cards.ts`, `cardsExpansion.ts` and `gacha.ts`.
 - Draft: pick 1 of 3 before the fight, then every 15 s (`surgeEvery`) the sim pauses (`paused`, `surge` event) until
   every side has picked. Rarity is rolled once per round from the match seed and draft number (`PICK_ODDS`).
-  Both sides share that rarity through two rerolls each round. Pick timers are 25 s before combat and
-  12 s during combat. CPU picks at random, seeded.
+  Eligible players share that rarity, including after rerolls. Each player gets two rerolls per draft. Pick
+  timers are 25 s before combat and 12 s during combat. CPU picks at random, seeded. The HUD shows when
+  the next draft approaches.
 - Offers are a pure function of (seed, team, pick, rerolls, jobs, owned), so PvP sends choices and reroll counts.
 
 ### 5.7 Gacha match rules
 
-×4.5 HP, 2:30 limit, **overtime** from 1:40 (+25 % damage per 10 s, healing ×0.4). A time-out is decided on HP %.
-Gacha uses its own job-balance layer.
+Default Gacha uses ×4.5 HP, a 2:30 combat limit and overtime from 1:40. In overtime each surviving fighter loses
+**1% of max HP every combat second**, with an in-game indicator. Damage ramps by 25% per 10 seconds and
+healing falls to ×0.4. A time-out is judged on HP percentage. Story and older shared replays can supply
+different timing. Gacha uses its own balance layer.
 
 ### 5.8 Tag Team
 
@@ -259,11 +275,22 @@ the CPU drafts for Red. **Tournament**: 4/8/16 entries (Tag Team brackets up to 
 watch), skip match/round/all, champion screen.
 
 ### 6.2 Player vs Player
-Four modes: PvP Classic (1v1), PvP Gacha (1v1), Tag Team Classic (2v2), Gacha Tag Team (2v2). Quick match (by rank
-tier, widening after ~20 s) or 5-letter lobby code. Each player picks their own job(s) secretly, then the host sends
-the seed. Rematch keeps the connection. MMR: Elo starting at 1000, K = 48 for the first 10 games, 32 normally, 24
-above 1500; ranks Intern < 900 ≤ Associate < 1050 ≤ Specialist < 1200 ≤ Manager < 1350 ≤ Director < 1500 ≤
-Executive < 1700 ≤ CEO.
+
+Five formats each support Classic and Gacha: **Duel**, **Tag Team**, **Battle Royale**, **Manual Duel** and
+**Manual Battle Royale**. A display name is required. Quick Match is available for non-Royale formats.
+Battle Royale uses invite lobbies with 3–5 players. The host sets the format and the guest only enters the
+code and display name. Each player locks their own lineup, can unlock before the match starts, and sees
+opponent choices at reveal. The Royale host can start once at least three joined players are present and ready.
+Gacha Royale drafts include surviving players. Eliminations appear in a feed.
+
+Only auto Duel and Tag Team affect MMR. Elo starts at 1,000, with K = 48 for the first ten games, 32 normally,
+and 24 at 1,500 or above after placements. The seven ranks are Intern, Associate, Specialist, Manager,
+Director, Executive and CEO. Rematch votes keep the room and start a fresh round once every remaining seat
+has voted and the minimum player count is met. The result report shows the actual rating change after clamping at zero.
+
+Match chat supports text up to 120 characters and nine illustrated emotes, including Too slow, Nice try and
+Is that all? Incoming chat and emotes can appear briefly beside the match controls without opening the panel
+or intercepting touches. Recent messages belong to the current round and chat is not stored as room history.
 
 ### 6.3 Story Mode
 "Career Mode at the Metro City Job Fair": 6 chapters × 4 levels. Start with Chef, Firefighter, Nurse; each level
@@ -271,6 +298,20 @@ recruits the jobs you beat (all 30 by level 6-3). Gacha rules unless a level is 
 time attack, survive a 1-vs-2, bosses (HP multiplier + epic cards), power surge (picks every 10 s), sudden death
 (reduced starting HP), lab accident, tag teams, a finale. Stars: ★ clear, ★★ ≥ 40 % HP left, ★★★ under par time
 (survive levels: ≥ 60 % HP). Progress in `localStorage['storyProgress']`.
+
+### 6.4 Manual controls
+
+Manual vs CPU is available offline. Online manual formats use the room service. Touch and drag on the left
+half of the arena or use WASD / arrow keys to steer. Tap Attack or Space for a basic attack. Holding Attack
+for 600 ms starts the charge. After the windup, the charge releases when the target enters reach before
+it expires. Use the skill icons or Q and E for the active and special. A special needs full rage and a
+completed cooldown. Range and hit feedback are deliberately brief so the arena stays readable.
+
+### 6.5 Battlefield items
+
+Deferred. There are no battlefield pickups in the live game. The design discussion proposed randomized
+drops every 30 seconds of active combat for auto modes only, with impactful consumables, temporary weapons,
+robotic suits and utility items. Manual modes would exclude them. Keep this separate from shipped rules.
 
 ---
 
@@ -298,7 +339,9 @@ the relevant tuner after **any** kit, stat, rage or card change.
 | `npm run gachastats -- 4000 [tag]` | Gacha: length, time-outs, picks, per-job and per-card win rates | ~15 s |
 | `npm run tune:gacha -- 6 3000 0.5` | Gacha job balancer (half 1v1, half 2v2) | ~2 min |
 
-### 7.3 Current numbers (fresh seeds)
+### 7.3 Historical benchmark (first release)
+
+These measurements predate the expanded roster, card catalog and revised pacing. Run the tools in §7.2 before using these figures as a current balance baseline.
 
 | | Win-rate range | Avg length | Time-outs |
 |---|---|---|---|
@@ -322,7 +365,8 @@ sample sizes, so differences under ~5 % are not actionable.
 
 ## 8. Design system
 
-All styling is in `src/ui/styles.css` (single file, ~1,300 lines, no framework).
+The UI is framework-free. `src/ui/styles.css` defines shared styles. `workshop.css`, `roster.css`, `picker.css`,
+`matchReport.css`, `battleHud.css` and `pvpChat.css` cover their respective screens and interactions.
 
 - **Theme**: "workplace ID badge" paper UI on dark slate. Cards and panels are paper (`--paper` #f2efe6) with a
   dark warm-brown ink outline (`--ink` #2a1d14), a coloured strap on top, and a faint dotted paper texture.
@@ -340,8 +384,27 @@ All styling is in `src/ui/styles.css` (single file, ~1,300 lines, no framework).
   HP ghost bar, guard bar, rage chip, status chips, card strip), card faces (rarity frames), chips, stamps, modal
   cards (results), dialogue bubbles (Story), seg toggles.
 - **Accessibility present**: `aria-pressed` on toggles, `role=tablist` on mode tabs, `aria-live` on the boot loader,
-  keyboard shortcuts for every control, `prefers-reduced-motion` honoured by menus/title.
+  keyboard shortcuts for primary controls, `prefers-reduced-motion` honoured by menus/title.
   **Missing**: see §16.
+
+**Character selection rules** (`screens.ts`, `menu.ts`, `picker.css`):
+
+1. Center the selected, opponent, hidden and empty slots above the content. On narrow screens wrap larger
+   lineups instead of making the slots scroll. Preserve PvP pick privacy.
+2. Give the fighter roster its own scroll region. Each tile shows a centered portrait, character name and
+   job. Provide a filter and keep the lineup and match controls in place while the roster scrolls.
+3. Use the existing headbust, fighter name, job and dedicated skill icons in the spotlight. Skill icons
+   open the relevant ability. Keep descriptions and full stats available through collapsible sections.
+4. Keep the header and actions compact, consistently sized and clear of the roster and artwork. In Story
+   the roster contains only recruited fighters. The briefing is collapsible.
+
+**Match report rules** (`screens.ts`, `matchReport.css`): Show outcome and duration first, followed by the
+fighter comparison and actions. Compare health remaining, direct damage dealt, HP restored, active skill
+casts and special move casts. Use fighter portraits and illustrated picked cards. Omit displayed seeds and
+use plain Replay / Share fight labels. Internal seeds still support deterministic replays and share links.
+Show the rank emblem, resulting MMR, previous MMR and applied movement only when the match is ranked.
+For a room-confirmed result with unverified local stats, show the result without the stat table. A result
+reopened in the same session must not apply its rating change again.
 
 Art direction for generated art lives in `docs/ART_STYLE.md` and every `art/PROMPTS*.md`.
 
@@ -357,7 +420,7 @@ Combat feel (`render/juice.ts`, `render/fx.ts`, `game.ts → handle`):
   numbers (crits bigger), HP **ghost bar**, guard ring under the feet, charge glow, stun stars, afterimages on dodge.
 - **Sprite rig** (`render/fighterView.ts`): body + one arm-and-tool piece rotating around the shoulder. Poses: rest
   1.5 rad (tool held out front), wind-up −0.5 (drawn behind the body), strike 2.25 (forward-down); a sleeve-coloured
-  shoulder cap fills the joint. Preview all 30 offline with `npx tsx tools/art/armsheet.ts out.png`.
+  shoulder cap fills the joint. The legacy rig remains available as a fallback. Preview standard rigs offline with `npx tsx tools/art/armsheet.ts out.png`.
 - **Cast indicators**: skill nameplate over the caster, rotating rune ring under it, dashed telegraph line and
   lock-on reticle on the target, cast burst, HUD chip pop.
 - **Set pieces**: VS intro splash, special-move cutscene (full/short/off), first-blood callout, partner-down beat
@@ -395,8 +458,17 @@ All art was generated by hand in ChatGPT from the prompt packs and processed by 
 |---|---|---|
 | `art/PROMPTS.md`, `PROMPTS_BATCH.md` | per job: one sprite sheet (master / body / arm+tool) + one bust | `public/art/<job>/{body,weapon,bust,icon}.webp`, auto-rig |
 | `art/PROMPTS_PROPS.md` | one 6 × 5 props sheet | `public/art/props/*.webp` |
-| `art/PROMPTS_CARDS.md` (`npm run art:cards`) | one 10 × 9 card sheet (82 icons + 8 effects) | `public/art/cards/*.webp` |
+| `art/PROMPTS_CARDS.md` | base 10 × 9 sheet (82 icons + 8 effects), five expansion 5 × 2 sheets | `public/art/cards/*.webp` |
 | `art/PROMPTS_UI.md` | landscape poster, portrait poster, 5 × 4 emblem sheet | `public/art/poster/*`, `public/art/ui/*` |
+
+Use `art/COMMON_ANIMATION_PROMPTS.md`, `art/PREMIUM_ANIMATION_PROMPTS.md`,
+`art/PREMIUM_COMBAT_PROMPTS.md`, `art/PREMIUM_PORTRAIT_PROMPTS.md` and `art/SKILL_SEQUENCES.md` for
+current fighter assets. The full-body pipeline includes idle, two run steps, windup, strike, charge, active
+and special poses, three skill icons, five combat effects and dedicated knockout art. Supplement it with
+cast equipment poses, projectiles and persistent effect sprites where the move calls for them. Reuse
+compatible existing art. Keep each fighter's identity and follow-through readable, especially for shooters,
+casters and fighters with separate weapon or offhand layers. Verify assembly in motion before shipping.
+The source emote sheets in `art/raw/emotes/` are processed to `public/art/emotes/` by `npm run art`.
 
 Workflow: put images (any file names) in folders named after the job / `Props` / `Cards` / `Poster` / `UI` /
 `UI Assets` / `Arena`, then `npm run art -- --inbox "<folder>"`. Ingest classifies by folder name, whole-word file
@@ -405,55 +477,60 @@ checkerboard flood fill); grid sheets are sliced by blob centroid, de-fringed (g
 kept) and stray edge fragments dropped. Rigs: `art/rig.json` (hand-fixed for all 30) overrides auto-rig; tune live at
 `/rig.html`. Everything becomes WebP and `public/art/manifest.json`.
 
-`art/raw/` (171 MB) holds the source images so the pipeline can always be re-run; `public/art/` (14 MB) is what ships.
+`art/raw/` holds reproducible source images. The generated WebPs and manifest under `public/art/` ship with the site.
 
 ---
 
 ## 12. Infrastructure and deployment
 
-- **Build**: Vite 8, TypeScript 5 (strict), PixiJS 8, PeerJS 1.5. `npm run build` typechecks app and tools, then
-  bundles to `dist/` (~640 kB JS, ~200 kB gzip; art 14 MB, sfx 2 MB, loaded progressively).
-- **Hosting**: static. `vercel.json` sets framework vite, `npm run build`, output `dist`. Deploy by importing the
-  GitHub repo in Vercel (auto-deploys on push to `main`) or `npx vercel --prod`. No environment variables are needed
-  at build or run time.
-- **Backend**: none. PvP signalling uses PeerJS's free public broker (`0.peerjs.com`) for the WebRTC handshake only;
-  game data flows peer to peer. STUN only (no TURN), see §15.
-- **Persistence**: browser `localStorage` only: `storyProgress`, `pvpProfile`, `pvpMode`, `mode`, `cpuGacha`,
-  `detailMode`, `cutsceneMode`, `layoutMode`.
-- **Dev server extras**: a Vite plugin (`vite.config.ts`, dev only) accepts `POST /__rig` from the rig tuner to write
-  `art/rig.json`. It is not part of the production build.
+- **Frontend**: Vite 8, TypeScript 5, PixiJS 8 and PeerJS 1.5. Vercel uses the Vite preset,
+  `npm run build` and `dist` from the repository root.
+- **Rooms**: `wrangler.jsonc` defines the Worker, SQLite Durable Objects, rate limit and allowed
+  frontend origins. Set the build-time `VITE_PVP_ROOM_URL` in Vercel to the HTTPS Worker URL printed
+  by Wrangler. Add the actual frontend origin to `WEB_ORIGINS` before deploying the Worker.
+- **Local**: run `npm run pvp:dev` in one terminal and
+  `VITE_PVP_ROOM_URL=http://127.0.0.1:8787 npm run dev` in another.
+- **Production**: run the commands below from the BattleSim checkout. If Wrangler requires sign-in,
+  run `npx wrangler login` first.
+
+  ```bash
+  cd ~/Documents/BattleSim &&
+  git pull --ff-only origin main &&
+  npm ci &&
+  npm run pvp:deploy
+  ```
+
+  Confirm the deployed Worker’s `/health` endpoint returns `ok: true` and the expected `rules` fingerprint.
+  Deploy the frontend and Worker from the same commit when room rules or protocol change. If the rule
+  hash is stale, run `npm run pvp:version` and commit the regenerated `src/net/roomVersion.ts`.
+  Smoke-test Classic and Gacha invite lobbies with separate browser sessions.
+- **Persistence**: localStorage holds Story progress, preferences, display name and MMR. SessionStorage
+  holds room reconnect credentials and ranked result receipts. Durable Objects hold the room state.
+- **Dev only**: the Vite `POST /__rig` route writes `art/rig.json` from the rig tuner.
 
 ---
 
 ## 13. Security and privacy
 
-- **No secrets in the client or the repo.** The game needs no API keys. `.env` / `.env.*` are gitignored. The
-  developer machine's `.env` holds an **ElevenLabs API key** left over from the removed voice-line experiment; it is
-  not used by anything. **Rotate or delete that key** (ElevenLabs dashboard → API keys) since it was handled during
-  development, and delete the local `.env`.
-- **No personal data** is collected, stored server-side or sent anywhere. No analytics, no cookies.
-- **PvP trust model**: peers are mutually untrusted. The protocol only accepts well-typed messages; a modified
-  client can still lie about its picks/result. Mitigations in place: version/roster/card-list handshake
-  (`PROTOCOL`), result-hash comparison (host's result wins on mismatch). **MMR is stored client-side and is
-  editable**; it is honest-play matchmaking, not a ranked ladder. A real ladder needs a server (§16.3).
-- **WebRTC exposes IP addresses** between matched peers (inherent to P2P). Mention it in a privacy note if the game
-  is published widely; a TURN relay would hide them.
-- **Third parties**: Google Fonts (font CSS/files), PeerJS public broker. Consider self-hosting fonts and running
-  your own PeerServer for production.
-- **XSS**: all text interpolated into HTML goes through an `esc()` helper or comes from static data; the only free-text
-  input (lobby code) is upper-cased and stripped to `[A-Z0-9]`. Keep that rule when adding user-generated content
-  (names, chat).
-- **Supply chain**: 2 runtime dependencies (`pixi.js`, `peerjs`, MIT). `npm audit` reported 0 vulnerabilities at
-  install. Pin versions and run `npm audit` in CI.
-- **Recommended for production**: a Content-Security-Policy via `vercel.json` headers (script-src 'self';
-  connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; font-src fonts.gstatic.com; style-src 'self'
-  'unsafe-inline' fonts.googleapis.com; img-src 'self' data:).
+- Keep secrets out of the client and repo. `.env` and `.env.*` are ignored. The removed
+  ElevenLabs experiment is historical. Revoke any remaining credential from that experiment.
+- The room service uses the player-provided display name, a seat token and match state to run the room.
+  Keep tokens out of logs, screenshots and share URLs. Chat is relayed live using authenticated sender
+  names, rate-limited and rendered as text. Text and emote IDs are validated. The service does not
+  maintain a chat transcript.
+- Hosted results are checked against simulation checkpoints. Manual controls are ordered by the room.
+  Elo is still stored in the browser and is editable. Account-backed ratings remain future work.
+- PeerJS fallback uses a public signaling service and may expose network addresses to the peer.
+  Strict NAT can prevent a direct connection. The legacy `api/turn.ts` endpoint supports optional
+  relay credentials. Hosted WebSocket matches do not require TURN.
+- Treat display names and chat as untrusted. Escape names in templates and use text nodes for chat.
+  Keep the WebSocket origin allowlist current and review runtime dependencies when updating the lockfile.
 
 ---
 
 ## 14. Testing
 
-`npm test` (Vitest, ~10 s, 39 tests):
+`npm test` runs the Vitest suite. The latest verified run passed 175 tests across 23 files. Selected suites:
 
 | Suite | Covers |
 |---|---|
@@ -463,73 +540,67 @@ kept) and stray edge fragments dropped. Rigs: `art/rig.json` (hand-fixed for all
 | `tests/gacha.test.ts` | card counts/caps, exclusives, deterministic offers, Gacha replay from log, Golden Parachute, Story data integrity and judging, Elo |
 | `tests/dmath.test.ts` | deterministic maths vs platform maths |
 | `tests/art.test.ts` | pipeline: background removal, trim, folder matching, sheet slicing, auto-rig |
+| `tests/rooms.test.ts`, `tests/roomClient.test.ts`, `tests/manual.test.ts` | room lifecycle, input, reconnect and replay synchronization |
+| `tests/chat.test.ts`, `tests/mmr-report.test.ts`, `tests/overtime-rage.test.ts` | chat payloads, applied MMR at the rating floor, overtime and rage |
 
-Manual verification used during development (repeatable with the browser and `window.game`): every mode end to
-end, both layouts, a full PvP Gacha match between two tabs (identical final tick and HP), KO replay, share links,
-Story progress. **Gaps**: no UI/E2E tests, no automated cross-browser lockstep test, no visual regression tests,
-no audio tests, no performance budget tests (§16.6).
+Playwright was used for local visual and interaction checks. The implemented picker was checked in 17 states
+across eight Chromium viewports from 320×568 to 2560×1080. The report was checked at six sizes with unranked,
+ranked win/loss/draw and multi-fighter examples. A local Worker exercise covered a two-browser manual duel
+and a five-player Gacha Battle Royale room. This does not replace physical-device or cross-engine testing.
+The temporary capture scripts and screenshots are not part of the repository.
 
 ---
 
 ## 15. Known issues and limitations
 
-- **One arena only**; DEPTH foreshortening is computed from that arena's floor rectangle.
-- **PvP across real devices is untested**: verified only between two tabs of one browser. Strict NATs/corporate
-  networks can block WebRTC without a TURN server. If the PeerJS broker is down, PvP can't connect.
-- **Cross-engine determinism** is guaranteed by construction (`dmath.ts`) but not yet exercised Chrome ↔ Safari ↔
-  Firefox in practice.
-- **MMR is local and editable**; both tabs in one browser share one profile.
-- **A background tab doesn't advance the fight** (requestAnimationFrame pauses); in PvP the other player waits at the
-  next card pick. Fine for normal play; noted for anyone testing with two tabs.
-- **Text can stack over a fighter** when many labels fire at once (skill name, notes, statuses).
-- **Draw rules**: a 3:00 Gacha time-out is decided on HP %; an exact tie is a draw (tournaments break ties by HP,
-  then a seeded coin).
-- **Story difficulty** was designed, not playtested end to end (the balancers don't cover Story twists).
-- **Portrait mode on very small phones** has dense select/draft screens.
-- **Bundle**: one ~640 kB chunk; PeerJS and Pixi could be split.
+- MMR and Story progression are browser-local. Browser sessions sharing localStorage share one profile.
+- Physical-device and cross-engine coverage is incomplete. Test Wi-Fi against cellular before release.
+- PeerJS fallback can fail across restrictive networks. Use the Worker for cross-network PvP and for
+  manual and Royale formats.
+- Browser background throttling can pause local rendering. Hosted matches use the room clock and
+  catch up on return. PeerJS fallback can wait for the other side at a draft.
+- Dense fights can still produce stacked labels. Check short landscape and small portrait when adding
+  HUD effects or controls.
+- Story difficulty has not been revalidated end to end against the current roster and card pool.
 
 ---
 
 ## 16. What's missing and how to build it
 
-### 16.1 Multiple arenas (in progress when work paused)
+### 16.1 Adding arenas (current pipeline)
 
-**Goal**: 6 themed arenas (one per Story district) plus the current stone arena, assigned by context.
+The original one-arena prototype now ships with seven calibrated arenas. Keep these assignments when
+testing older Story levels and share links:
 
 | Arena | Used for |
 |---|---|
-| Job Fair Arena (current stone courtyard) | default, tournaments, Story finale |
-| Downtown street plaza | Story ch.1; jobs: courier, waiter, cleaner, merchant, police, chef |
-| Construction site | Story ch.2; builder, welder, electrician, engineer, plumber |
-| Hospital courtyard | Story ch.3; nurse, doctor, scientist, programmer, mechanic |
-| City Hall & campus quad | Story ch.4; teacher, accountant, lawyer, athlete |
-| Farm & harbour dock | Story ch.5; farmer, fisher, miner, pilot, soldier, firefighter |
-| Theatre stage / grand hall | Story ch.6; tailor, barber, artist, musician |
+| Job Fair Arena | Default, tournaments and Story finale |
+| Downtown Plaza | Story chapter 1 and Downtown home jobs |
+| Construction Site | Story chapter 2 and construction home jobs |
+| Hospital Courtyard | Story chapter 3 and medical/technical home jobs |
+| City Hall & Campus | Story chapter 4 and civic/education home jobs |
+| Farm & Harbour | Story chapter 5 and rural/harbour home jobs |
+| Grand Theatre | Story chapter 6 before the finale and arts home jobs |
 
-**Steps**:
-1. *Prompts* (`art/PROMPTS_ARENAS.md`): one message per arena (each needs full resolution), **attaching the current
-   arena image** so the camera, box shape and wall positions match; only the theme changes. Keep the floor's
-   middle clean (hazards and fighters draw on it). Square image.
-2. *Pipeline*: ingest folders `Arena - <name>` (or keywords in the file name) into `art/raw/arena/<id>.png`; the
-   processor already writes every PNG in `art/raw/arena` to `manifest.arenas[<id>]` with a floor rect from
-   `art/rig.json` (`arenas.<id>.floor`, default x .1 y .22 w .8 h .58). Tune each floor on `/rig.html`.
-3. *Loader*: `render/art.ts` currently keeps only the first arena; keep all (`arenas: Map`) and add
-   `setArena(id)`; `Scene.drawArena()` already recomputes `DEPTH.k` from the floor; call it when the arena changes.
-4. *Assignment*: add `arena?: string` to `MatchSpec`. Story: by chapter. CPU/PvP: home arena of a random fighter,
-   chosen with the match seed (so both PvP players get the same one); tournaments: the default. Add an arena picker
-   (Auto / each arena) to the CPU Battle select screen.
-5. *Optional theme*: per-arena music mood or ambience and a wall-slam sound per material.
+1. Use `art/PROMPTS_ARENAS.md` and attach a shipped arena reference to keep perspective and walls
+   consistent. Keep the square image’s playable floor clear.
+2. Ingest to `art/raw/arena/<id>.png`, set the floor in `art/rig.json` with `/rig.html`, run
+   `npm run art` and check the generated arena manifest entries.
+3. Register the arena and home-job assignments in `src/data/arenas.ts`. CPU Auto and hosted PvP use
+   deterministic selection. Verify both orientations and Battle Royale before changing existing floor
+   calibration.
+4. Per-arena ambience and wall impact sounds are optional future additions.
 
 ### 16.2 Network robustness (PvP)
-- Run your own **PeerServer** (Node, small VPS or Fly.io) and a **TURN** server (coturn, or a managed one like
-  Twilio/Metered) for NAT traversal; pass `config: { iceServers }` to `new Peer`.
-- Reconnect handling (resume on brief drops), timeouts with forfeits, spectator links (join by code as a third peer).
+
+Hosted rooms already resume brief drops. Further work includes physical-device reconnect testing,
+spectator links and measuring latency on slow connections. PeerServer/TURN work applies only to the
+legacy fallback.
 
 ### 16.3 Real accounts, ranked ladder and anti-cheat
-Add a backend (Vercel Functions + a database such as Postgres/Neon or Upstash Redis): accounts (passkeys/OAuth),
-server-side MMR, match records. Because fights are deterministic, the server can **re-simulate** a reported match
-from (seed, picks, card log) with the same `Sim` code in Node and reject mismatches; that's cheap, strong
-anti-cheat. Server-side matchmaking queue replaces the PeerJS slot trick.
+The hosted room and queue already exist. Future account work would move rating and durable match history to
+server-owned, authenticated records. The existing deterministic checkpoints and result verification are the
+starting point for stronger validation.
 
 ### 16.4 Accessibility
 Colour-blind-safe team/rarity palettes (add shapes/patterns, not just colour), text-size setting, full keyboard
@@ -537,8 +608,8 @@ navigation of every screen with visible focus, screen-reader labels for HUD valu
 an explicit Reduce Motion toggle (not only the OS setting), photosensitivity check for flashes.
 
 ### 16.5 Settings, save and onboarding
-A settings screen (volumes per bus, cutscenes, juice, layout, language), export/import of local progress, an
-interactive tutorial (Story 1-1 is the closest), first-run hints for the draft and rage bar.
+Settings already exposes sound, combat effects, cutscenes, layout and card/skill detail. Future work includes
+per-bus volume, localization, export/import for local progress and an interactive tutorial.
 
 ### 16.6 Quality and tooling
 - CI (GitHub Actions): `npm ci`, `npm run build`, `npm test`, `npm audit`; deploy previews on Vercel.
@@ -554,7 +625,7 @@ music (the procedural score is a placeholder), more Story chapters.
 
 ### 16.8 Story/Gacha polish
 Playtest Story difficulty (consider a headless "can a random/greedy player clear it?" script using `runGacha` with
-level options), card synergies display, a codex of all 82 cards, collection tracking.
+level options), card synergies display, a codex of all 132 cards, collection tracking.
 
 ---
 
@@ -562,14 +633,18 @@ level options), card synergies display, a codex of all 82 cards, collection trac
 
 | Decision | Choice |
 |---|---|
-| Genre | Auto-battle spectate (ball-bounce movement, no steering), RPG-styled real jobs |
-| Roster | Top 30 jobs, related jobs merged; all unlocked outside Story |
+| Genre | Momentum-driven auto battles plus direct-control manual modes |
+| Roster | 30 standard jobs and 20 premium jobs. Story uses the recruited standard roster. |
 | Visual style | Original hand-painted chibi RPG (Zenonia 4 as a quality bar only); workplace ID-badge UI |
 | Art source | Generated manually in ChatGPT from prompt packs; processed by our pipeline |
 | Layouts | Landscape 16:9 and portrait (device shape) |
-| Specials | Rage bar (was: once at ≤ 30 % HP) |
-| Gacha | Pick every 15 s, about two minutes of combat, 45 general + class + job cards, CPU picks randomly |
-| PvP networking | PeerJS P2P lockstep (chosen over Vercel + Upstash and local-only) |
+| Specials | Full rage and an elapsed fighter-specific cooldown. Rage grows over time and through attacks dealt and received. |
+| Overtime | Each surviving fighter loses 1% of max HP per combat second. |
+| Battlefield items | Deferred. The proposal specifies auto modes only and randomized 30-second drops. |
+| Character selection | Centered lineup, independently scrolling roster and art-led profile with expandable skills. |
+| Match report | Seed-free presentation. Rank and applied rating change appear for ranked results. |
+| Gacha | Shared tier and two rerolls per draft. Draft every 15 combat seconds by default. The catalog includes 50 expansion cards. |
+| PvP networking | Cloudflare Durable Objects and WebSockets. PeerJS remains the legacy fallback. |
 | MMR | Elo with job-title ranks, client-side |
 | Voice lines | None (ElevenLabs pipeline built, then removed by decision) |
 | Sound library | Meta Oculus Audio Pack 01 (CC BY 4.0); Kenney was unreachable from the dev environment |

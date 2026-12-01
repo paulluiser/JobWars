@@ -6,11 +6,12 @@ import { PVP_MODES, type PvpMode } from '../net/pvp';
 import { RANKS, rankOf, type Profile } from '../modes/mmr';
 import { CHAPTERS, LEVELS, isOpen, totalStars, type Level, type Progress } from '../modes/story';
 import { CARD_BY_ID, GACHA } from '../data/cards';
-import type { FighterDef } from '../sim/types';
+import type { FighterDef, Role } from '../sim/types';
 import { face } from './face';
 import { cardIcon } from './cards';
 import { posterUrl, uiArtUrl } from '../render/art';
 import './workshop.css';
+import './picker.css';
 
 /** a menu emblem from the UI sheet (art/PROMPTS_UI.md), or a glyph until it exists */
 const emblem = (id: string, glyph: string, cls = 'emb') => {
@@ -32,10 +33,13 @@ const rankBadge = (mmr: number) => {
 function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => void) {
   const focused = document.activeElement;
   const previous = focused instanceof HTMLButtonElement && panel.contains(focused) ? focused.dataset : null;
+  const filterFocused = focused instanceof HTMLSelectElement && focused.matches('[data-series]') && panel.contains(focused);
   const surface = panel.firstElementChild?.classList[0];
   const rosterScroll = panel.querySelector<HTMLElement>('.roster-scroll')?.scrollTop ?? 0;
   const sheetScroll = panel.querySelector<HTMLElement>('.desk-sheet')?.scrollTop ?? 0;
   const guideOpen = panel.querySelector<HTMLDetailsElement>('.control-guide')?.open;
+  const details = ['.profile-more', '.profile-stats', '.level-rules'].filter((selector) =>
+    panel.querySelector<HTMLDetailsElement>(selector)?.open);
   panel.innerHTML = html;
   panel.onclick = (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('[data-m]');
@@ -43,12 +47,17 @@ function show(panel: HTMLElement, html: string, onClick: (t: HTMLElement) => voi
   };
   panel.classList.add('show', 'wide');
   if (surface !== panel.firstElementChild?.classList[0]) return;
+  for (const selector of details) {
+    const disclosure = panel.querySelector<HTMLDetailsElement>(selector);
+    if (disclosure) disclosure.open = true;
+  }
   const roster = panel.querySelector<HTMLElement>('.roster-scroll');
   if (roster) roster.scrollTop = rosterScroll;
   const guide = panel.querySelector<HTMLDetailsElement>('.control-guide');
   if (guide && guideOpen) guide.open = true;
   const sheet = panel.querySelector<HTMLElement>('.desk-sheet');
   if (sheet) sheet.scrollTop = sheetScroll;
+  if (filterFocused) panel.querySelector<HTMLElement>('[data-series]')?.focus({ preventScroll: true });
   if (previous) {
     [...panel.querySelectorAll<HTMLButtonElement>('button[data-m]:enabled')].find((button) =>
       button.dataset.m === previous.m && button.dataset.v === previous.v)?.focus({ preventScroll: true });
@@ -65,12 +74,14 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
   const poster = posterUrl(portrait);
   // a featured worker rotates beside the cards (the whole roster, in random order)
   const order = [...ROSTER].sort(() => Math.random() - 0.5).slice(0, 8);
-  const r = rankOf(profile.mmr);
   show(panel, `
     <div class="menu">
       <div class="m-bg">${poster ? `<div class="m-poster" style="background-image:url('${poster}')"></div>` : `<div class="m-crowd">${order.slice(0, 6).map((d, i) => `<span style="--i:${i}">${face(d, 'bust')}</span>`).join('')}</div>`}</div>
-      <button class="m-settings" data-act="settings">Settings</button>
-      <div class="m-heroes"><button data-m="heroes">View all heroes</button><button data-m="manual">Manual vs CPU</button></div>
+      <nav class="m-tools" aria-label="Game tools">
+        <button data-m="heroes">All heroes</button>
+        <button data-m="manual">Manual vs CPU</button>
+        <button data-act="settings">Settings</button>
+      </nav>
       <div class="m-navigation">
         <div class="m-top">
           <div class="m-title"><span>JOB</span><span>WARS</span></div>
@@ -98,7 +109,6 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
         </div>
       </div>
       <div class="m-feature" aria-label="Featured heroes">${order.map((d, i) => `<div class="mf" style="--i:${i};--hero-light:${hex(d.accent)}"><div class="mf-bust">${face(d, 'bust')}</div><div class="mf-tag"><b>${esc(d.displayName)}</b><span>${esc(d.name)} · ${esc(d.role)}</span></div></div>`).join('')}</div>
-      <div class="m-foot"><span class="rank-chip" style="--rk:${r.color}">${rankEmblem(r.name)} ${r.name}</span><span>Esc: menu · B: cards · K: share · F: fighters</span></div>
     </div>`, (t) => go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual'));
   // cards lean toward the pointer
   for (const card of panel.querySelectorAll<HTMLElement>('.m-card')) {
@@ -308,12 +318,19 @@ export interface HeroPreview {
   fighter?: FighterDef;
   detailed: boolean;
   skill: SkillKind;
-  series?: 'all' | 'standard' | 'premium';
+  series?: RosterFilter;
+}
+
+type RosterFilter = 'all' | 'standard' | 'premium' | Role;
+
+function matchesRoster(fighter: FighterDef, filter: RosterFilter) {
+  return filter === 'all' || (filter === 'standard' && !fighter.premium) ||
+    (filter === 'premium' && !!fighter.premium) || fighter.role === filter;
 }
 
 function previewHtml(state: HeroPreview) {
   const fighter = state.fighter ?? ROSTER[0];
-  return `<aside class="detail fighter-profile" aria-label="Fighter profile" style="--rc:${ROLE_COLORS[fighter.role]}">${fighterProfileHtml(fighter, state.detailed, state.skill)}</aside>`;
+  return `<aside class="detail fighter-profile" tabindex="0" aria-label="Fighter profile" style="--rc:${ROLE_COLORS[fighter.role]}">${fighterProfileHtml(fighter, state.detailed, state.skill)}</aside>`;
 }
 
 function bindHeroPreview(panel: HTMLElement, state: HeroPreview) {
@@ -324,34 +341,39 @@ function bindHeroPreview(panel: HTMLElement, state: HeroPreview) {
     if (button.dataset.inspect) state.skill = button.dataset.inspect as SkillKind;
     else state.detailed = button.dataset.sel === 'detailed';
     const selector = button.dataset.inspect ? `[data-inspect="${state.skill}"]` : `[data-sel="${button.dataset.sel}"]`;
+    const stats = preview.querySelector<HTMLDetailsElement>('.profile-stats')?.open;
     preview.innerHTML = fighterProfileHtml(state.fighter ?? ROSTER[0], state.detailed, state.skill);
+    preview.querySelector<HTMLDetailsElement>('.profile-more')!.open = true;
+    if (stats) preview.querySelector<HTMLDetailsElement>('.profile-stats')!.open = true;
     preview.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   };
 }
 
-function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: HeroPreview) {
+function rosterPane(selected: readonly FighterDef[], locked: boolean, preview: HeroPreview, fighters: readonly FighterDef[] = ROSTER, extra = '') {
   const series = preview.series ?? 'all';
-  const groups: [NonNullable<HeroPreview['series']>, string][] = [['all', 'All'], ['standard', 'Standard'], ['premium', 'Premium']];
+  const groups: [RosterFilter, string][] = [['all', 'All fighters']];
+  if (fighters.some((fighter) => fighter.premium)) groups.push(['standard', 'Standard'], ['premium', 'Premium']);
+  for (const role of new Set(fighters.map((fighter) => fighter.role))) groups.push([role, role]);
   return `<section class="roster-pane" aria-label="Fighter roster">
-    <div class="roster-series" role="group" aria-label="Filter roster">${groups.map(([key, label]) =>
-      `<button type="button" data-series="${key}" aria-pressed="${series === key}">${label}</button>`).join('')}</div>
-    <div class="grid mini-grid roster-scroll" role="region" aria-label="Fighters" tabindex="0">${ROSTER.map((fighter) => crewButton(
-      fighter, selected.includes(fighter), locked, series !== 'all' && !!fighter.premium !== (series === 'premium'),
+    <div class="picker-filter"><h3>Fighter roster</h3>
+      <label>Roster <select data-series aria-label="Filter roster">${groups.map(([key, label]) =>
+        `<option value="${key}" ${key === series ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    </div>${extra}
+    <div class="grid mini-grid roster-scroll" role="region" aria-label="Fighters" tabindex="0">${fighters.map((fighter) => crewButton(
+      fighter, selected.includes(fighter), locked, !matchesRoster(fighter, series),
     )).join('')}</div>
   </section>`;
 }
 
 function bindRosterSeries(panel: HTMLElement, preview: HeroPreview) {
-  const group = panel.querySelector('.roster-series');
+  const filter = panel.querySelector<HTMLSelectElement>('select[data-series]');
   const roster = panel.querySelector<HTMLElement>('.roster-scroll');
-  group?.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-series]');
-    if (!roster || !button) return;
-    const series = button.dataset.series as NonNullable<HeroPreview['series']>;
+  filter?.addEventListener('change', () => {
+    if (!roster) return;
+    const series = filter.value as RosterFilter;
     preview.series = series;
-    for (const filter of group.querySelectorAll('button[data-series]')) filter.setAttribute('aria-pressed', String(filter === button));
     for (const entry of roster.querySelectorAll<HTMLButtonElement>('[data-roster-series]')) {
-      entry.hidden = series !== 'all' && entry.dataset.rosterSeries !== series;
+      entry.hidden = series !== 'all' && entry.dataset.rosterSeries !== series && entry.dataset.fighterRole !== series;
     }
     roster.scrollTop = 0;
   });
@@ -361,7 +383,7 @@ export function renderHeroLibrary(panel: HTMLElement, detailed: boolean, back: (
   const preview: HeroPreview = { fighter: ROSTER[0], skill: 'passive', detailed };
   const draw = () => {
     show(panel, `
-      <section class="hero-index desk-screen">
+      <section class="hero-index desk-screen picker-screen">
         <header class="desk-head"><button class="back" data-m="back" aria-label="Menu">Menu</button><h2>All heroes</h2><span class="roster-total">${ROSTER.length} fighters</span></header>
         <div class="desk-sheet hero-picker">
           ${rosterPane(preview.fighter ? [preview.fighter] : [], false, preview)}
@@ -385,21 +407,19 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
   const locked = view.ready[view.team];
   const mode = PVP_MODES[view.mode];
   show(panel, `
-    <section class="royale-lobby desk-screen">
+    <section class="royale-lobby desk-screen picker-screen">
       <header class="desk-head">
         <button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}
       </header>
-      <div class="desk-sheet royale-desk" role="region" aria-label="Battle Royale lobby" tabindex="0">
-        <section class="royale-seats">
-          <div class="lobby-code">Invite code <b>${esc(code)}</b><button data-m="copycode">Copy</button></div>
-          <ol aria-label="Lobby seats">${occupied.map((taken, i) => `
-            <li><b>${taken ? esc(view.playerNames[i] || `Player ${i + 1}`) : `Seat ${i + 1}`}${i === view.team ? ' (you)' : i === 0 && taken ? ' (host)' : ''}</b>
-            <span>${!taken ? 'Open' : !view.present[i] ? 'Reconnecting' : view.ready[i] ? 'Ready' : 'Choosing'}</span></li>`).join('')}</ol>
-        </section>
-        <div class="royale-picks hero-picker">
-          ${rosterPane(pick ? [pick] : [], !!locked, preview)}
-          ${previewHtml(preview)}
-        </div>
+      <section class="royale-seats picker-lineup">
+        <div class="lobby-code">Invite code <b>${esc(code)}</b><button data-m="copycode">Copy</button></div>
+        <ol aria-label="Lobby seats">${occupied.map((taken, i) => `
+          <li><b>${taken ? esc(view.playerNames[i] || `Player ${i + 1}`) : `Seat ${i + 1}`}${i === view.team ? ' (you)' : i === 0 && taken ? ' (host)' : ''}</b>
+          ${i === view.team && pick ? fighterSlot(pick) : ''}<span>${!taken ? 'Open' : !view.present[i] ? 'Reconnecting' : view.ready[i] ? 'Ready' : 'Choosing'}</span></li>`).join('')}</ol>
+      </section>
+      <div class="desk-sheet hero-picker">
+        ${rosterPane(pick ? [pick] : [], !!locked, preview)}
+        ${previewHtml(preview)}
       </div>
       <footer class="brief-footer">
         <span role="status">${esc(notice || (joined < 3 ? `${joined}/5 players · 3 needed`
@@ -427,9 +447,9 @@ export function renderPvpPick(panel: HTMLElement, opts: {
   const slots = Array.from({ length: opts.need }, (_, i) => opts.picks[i]
     ? fighterSlot(opts.picks[i]) : `<span class="pslot empty">Open slot</span>`).join('');
   show(panel, `
-    <section class="pvp-pick desk-screen">
+    <section class="pvp-pick desk-screen picker-screen">
       <header class="desk-head"><button class="back" data-m="leave">Leave</button><h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}</header>
-      <div class="pick-status"><b>${esc(opts.myName)} (you)</b><div class="pp-slots">${slots}</div>
+      <div class="pick-status picker-lineup"><div><b>${esc(opts.myName)} (you)</b><div class="pp-slots">${slots}</div></div><div><b>${esc(opts.oppName)}</b><div class="pp-slots">${Array.from({ length: opts.need }, () => '<span class="pslot empty">Hidden</span>').join('')}</div></div>
         <span role="status">${opts.oppReady ? `${esc(opts.oppName)} is ready`
           : opts.ready ? `<i class="spin" aria-hidden="true"></i> Waiting for ${esc(opts.oppName)} to lock in…`
           : `${esc(opts.oppName)} is choosing…`}</span></div>
@@ -445,7 +465,7 @@ export function renderPvpPick(panel: HTMLElement, opts: {
 
 function crewButton(d: FighterDef, picked: boolean, locked = false, hidden = false) {
   return `<button class="badge mini${picked ? ' focus' : ''}${d.premium ? ' premium-fighter' : ''}" data-m="pick" data-v="${d.id}"
-    data-roster-series="${d.premium ? 'premium' : 'standard'}" aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}"
+    data-roster-series="${d.premium ? 'premium' : 'standard'}" data-fighter-role="${d.role}" aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}${d.premium ? ' · Premium' : ''}"
     aria-pressed="${picked}" ${locked ? 'disabled' : ''} ${hidden ? 'hidden' : ''}>
     <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}</span><span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}<span class="badge-role"> · ${esc(d.role)}</span></span></button>`;
 }
@@ -494,24 +514,20 @@ export function renderStoryMap(panel: HTMLElement, p: Progress, chapter: number,
     </section>`, (t) => act(t.dataset.m!, t.dataset.v));
 }
 
-export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: FighterDef[], detailed: boolean, act: (a: string, v?: string) => void) {
+export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: FighterDef[], preview: HeroPreview, act: (a: string, v?: string) => void) {
   const speaker = (who: string) => (who === 'you' ? (picks[0] ? picks[0] : byId(p.unlocked[0])) : byId(who));
   const lines = l.intro.map((ln, i) => {
     const d = speaker(ln.who);
     return `<div class="dl ${ln.who === 'you' ? 'me' : ''}" style="--d:${i * 0.15}s"><span class="dl-face">${face(d, 'icon')}</span><div><b>${ln.who === 'you' ? 'You' : esc(d.displayName)}</b><p>${esc(ln.text)}</p></div></div>`;
   }).join('');
   const need = l.yours;
-  const grid = COMMON_ROSTER.filter((d) => p.unlocked.includes(d.id)).map((d) => crewButton(d, picks.includes(d))).join('');
+  const crew = COMMON_ROSTER.filter((d) => p.unlocked.includes(d.id));
+  const detailed = preview.detailed;
   const slots = Array.from({ length: need }, (_, i) => (picks[i] ? fighterSlot(picks[i]) : `<span class="pslot empty">Open slot</span>`)).join('');
   const gifts = [...(l.opts?.myCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
   const theirs = [...(l.opts?.enemyCards ?? [])].map((id) => CARD_BY_ID.get(id)).filter(Boolean);
   const best = p.stars[l.id] ?? 0;
-  show(panel, `
-    <section class="level desk-screen">
-      <header class="desk-head"><button class="back" data-m="map" aria-label="Map">Map</button><h2>${esc(l.title)}</h2><span class="brief-score">${l.id} ${stars(best)}</span></header>
-      <div class="desk-sheet level-desk">
-        <section class="level-brief" aria-labelledby="brief-title">
-          <h3 id="brief-title">Match briefing</h3>
+  const briefing = `<details class="level-rules"><summary>Match briefing</summary><div class="level-brief">
           <p class="brief-twist">${esc(l.twist)}</p>
           <div class="lv-rules">
             <span>${l.rule === 'survive' ? 'Survive until the bell' : l.rule === 'timeAttack' ? `Win by K.O. within ${l.opts?.timeLimit ?? 0}s` : 'Win by K.O. or lead on HP at the bell'}</span>
@@ -520,16 +536,20 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
           </div>
           ${gifts.length || theirs.length ? `<div class="lv-cards">${gifts.length ? `<div><span>You start with</span>${gifts.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}${theirs.length ? `<div><span>They start with</span>${theirs.map((c) => `<span title="${esc(c!.name)}: ${esc(detailed ? c!.detailed : c!.simple)}">${cardIcon(c!)}</span>`).join('')}</div>` : ''}</div>` : ''}
           <div class="dialogue">${lines}</div>
-        </section>
-        <section class="level-crew" aria-labelledby="crew-title">
-          <h3 id="crew-title">Choose your crew</h3>
-          <div class="pp-slots">${slots}${l.partner ? fighterSlot(byId(l.partner), 'guest') : ''}<span class="vs-mini">VS</span>${l.enemies.map((id) => fighterSlot(byId(id), 'enemy')).join('')}</div>
-          <div class="grid mini-grid">${grid}</div>
-        </section>
+   </div></details>`;
+  show(panel, `
+    <section class="level desk-screen picker-screen">
+      <header class="desk-head"><button class="back" data-m="map" aria-label="Map">Map</button><h2>${esc(l.title)}</h2><span class="brief-score">${l.id} ${stars(best)}</span></header>
+      <div class="pp-slots picker-lineup">${slots}${l.partner ? fighterSlot(byId(l.partner), 'guest') : ''}<span class="vs-mini">VS</span>${l.enemies.map((id) => fighterSlot(byId(id), 'enemy')).join('')}</div>
+      <div class="desk-sheet hero-picker">
+        ${rosterPane(picks, false, preview, crew, briefing)}
+        ${previewHtml(preview)}
       </div>
       <div class="brief-footer"><span>${picks.length}/${need} selected</span>
         <button class="primary big" data-m="play" ${picks.length === need ? '' : 'disabled'}>Start level</button></div>
     </section>`, (t) => act(t.dataset.m!, t.dataset.v));
+  bindHeroPreview(panel, preview);
+  bindRosterSeries(panel, preview);
 }
 
 /** The result card after a Story level: stars, the rival's last word, new recruits. */

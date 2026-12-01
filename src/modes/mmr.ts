@@ -52,12 +52,18 @@ export function delta(me: number, opp: number, score: number, games: number) {
   return Math.round(k * (score - expected(me, opp)));
 }
 
-/** Record a finished PvP match; returns the change. */
-export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string): number {
+export interface RatingChange {
+  before: number;
+  after: number;
+}
+
+/** Record a finished PvP match and return its applied rating movement. */
+export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string): RatingChange {
   const p = loadProfile();
   const games = p.wins + p.losses + p.draws;
-  const d = delta(p.mmr, opp, score, games);
-  p.mmr = Math.max(0, p.mmr + d);
+  const before = p.mmr;
+  p.mmr = Math.max(0, before + delta(before, opp, score, games));
+  const d = p.mmr - before;
   p.peak = Math.max(p.peak, p.mmr);
   if (score === 1) p.wins++;
   else if (score === 0) p.losses++;
@@ -65,5 +71,5 @@ export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string): num
   p.history.unshift({ at: Date.now(), mode, result: score === 1 ? 'W' : score === 0 ? 'L' : 'D', delta: d, opp });
   p.history = p.history.slice(0, 30);
   save(p);
-  return d;
+  return { before, after: p.mmr };
 }

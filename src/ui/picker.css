@@ -1,0 +1,302 @@
+#panel.wide:has(> .picker-screen) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(8px, 1.5cqw, 22px);
+}
+.picker-screen {
+  --picker-dark: #2a1e16;
+  --picker-line: #826549;
+  --picker-gap: clamp(6px, 1cqw, 14px);
+  width: min(100%, 1320px);
+  height: 100%;
+  min-height: 0;
+  margin: auto;
+  gap: var(--picker-gap);
+}
+.picker-screen .select-content { display: contents; }
+.picker-screen :is(.select-top, .desk-head) { flex: none; flex-wrap: wrap; gap: 6px 10px; }
+.picker-screen :is(.select-top, .desk-head) h2 { font-size: clamp(18px, 2.7cqw, 36px); }
+.picker-screen :is(.hero-picker, .sel-body) {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1.16fr) minmax(0, 1fr);
+  gap: var(--picker-gap);
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+.picker-screen :is(.roster-pane, .pick-col) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: clamp(5px, 1cqw, 12px);
+  gap: 5px;
+  background: var(--picker-dark);
+  color: var(--paper);
+  border: 1px solid var(--picker-line);
+  border-radius: 9px;
+}
+.picker-filter { display: flex; gap: 5px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.picker-screen .picker-filter h3 { margin: 0; font: 400 clamp(14px, 1.55cqw, 21px)/1.1 var(--display); }
+.picker-filter label { display: flex; gap: 5px; align-items: center; font-size: 12px; }
+.picker-filter select {
+  max-width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--picker-line);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font: 700 13px var(--ui);
+  color: var(--ink);
+  background: var(--paper);
+}
+.picker-screen :is(.mini-grid, .pick-col .grid) {
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(64px, 8cqw, 108px), 1fr));
+  grid-auto-rows: max-content;
+  gap: 6px;
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #b2895e #402c1d;
+  padding: 3px 3px 7px;
+}
+.picker-screen .grid .badge {
+  min-width: 0;
+  min-height: 55px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 5px 3px;
+  gap: 3px;
+  white-space: normal;
+  background: #fbefdb;
+}
+.picker-screen .grid .badge[hidden] { display: none; }
+.picker-screen .grid .badge.focus { outline: 2px solid #ffce53; outline-offset: 0; background: #ffedb2; }
+.picker-screen .grid .badge .face {
+  width: min(100%, 70px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.picker-screen :is(.badge .bname, .badge .brole) { line-height: 1.12; overflow-wrap: anywhere; }
+.picker-screen .badge .bname { font-size: clamp(12px, 1.15cqw, 17px); }
+.picker-screen .badge .brole { font: 800 clamp(10px, .95cqw, 13px)/1.12 var(--ui); }
+.picker-screen .badge-role { display: none; }
+.picker-screen :is(.face, .slot-face, .pslot) .art-icon { object-fit: contain; object-position: center; }
+.picker-screen .fighter-profile {
+  min-height: 0;
+  max-height: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--picker-line);
+  scrollbar-color: #b2895e #eee0c5;
+}
+.spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  align-items: end;
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(134px, 35dvh, 390px);
+  color: var(--paper);
+  background: radial-gradient(ellipse at 78% 27%, #b47940, #38261c 78%);
+  overflow: hidden;
+}
+.spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--poster, none) center / cover;
+  opacity: .18;
+}
+.spotlight-art { position: absolute; inset: 0 0 0 41%; }
+.spotlight-art :is(img, svg) { width: 100%; height: 100%; display: block; object-fit: contain; object-position: bottom; }
+.spotlight-name { grid-column: 1; position: relative; padding: clamp(8px, 2cqw, 25px); }
+.spotlight-name .d-name { color: #ffd678; font: 400 clamp(25px, 4.1cqw, 57px)/1 var(--display); margin: 0; overflow-wrap: anywhere; }
+.spotlight-name .d-identity { gap: 3px 6px; }
+.spotlight-name .d-quirk { color: #fae5c4; }
+.spotlight-tools { padding: clamp(5px, 1cqw, 12px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px; }
+.spotlight-tools:has(details[open]) { grid-template-columns: minmax(0, 1fr); }
+.spotlight-icons { display: flex; gap: 4px; }
+.picker-screen .spotlight-icons button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  padding: 3px;
+  border: 1px solid #9d8164;
+  background: #eee0c7;
+  box-shadow: none;
+  border-radius: 6px;
+}
+.picker-screen .spotlight-icons button[aria-pressed='true'] { background: #ffce53; }
+.picker-screen .spotlight-icons .skill-icon { width: 100%; }
+.picker-screen summary { cursor: pointer; }
+.profile-more, .profile-stats, .level-rules { border: 1px solid #9d8164; border-radius: 6px; }
+.picker-screen :is(.profile-more, .profile-stats, .level-rules) > summary {
+  padding: 6px 9px;
+  min-height: 36px;
+  font: 800 13px/1.45 var(--ui);
+}
+.profile-content { display: grid; gap: 6px; padding: 0 6px 6px; }
+.profile-stats[open] { padding-inline: 6px; }
+.level-rules { flex: none; }
+.level-rules .level-brief { max-height: 20dvh; overflow: auto; border: 0; padding: 6px; color: var(--ink); background: var(--paper); }
+.picker-screen :is(.picker-lineup, [data-roster-setup]) { flex: none; }
+.picker-screen .picker-lineup { justify-content: center; }
+.picker-screen .pick-status { align-items: start; text-align: center; padding: 4px 7px; }
+.picker-screen .pick-status > div { min-width: 0; }
+.picker-screen .pick-status b { overflow-wrap: anywhere; }
+.picker-screen .pick-status [role='status'] { flex: 1 1 100%; margin: 0; font-size: 11px; }
+.picker-screen .pslot.empty { font-size: 11px; width: auto; min-width: 52px; height: 27px; padding: 2px 5px; }
+.picker-screen .pslot small { display: block; font: 800 10px/1.1 var(--ui); }
+.picker-screen .pslot { font-size: 12px; }
+.picker-screen .royale-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  border: 1px solid var(--picker-line);
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: var(--paper);
+}
+.picker-screen .royale-seats .lobby-code { padding: 2px 6px; border: 0; background: none; }
+.picker-screen .royale-seats ol { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 0; flex: 1 1 auto; }
+.picker-screen .royale-seats li {
+  display: flex;
+  justify-content: start;
+  gap: 1px;
+  flex: 1 1 75px;
+  max-width: 136px;
+  padding: 2px 4px;
+  text-align: center;
+  font-size: 11px;
+  border: 1px solid #c9af8b;
+  border-radius: 5px;
+}
+.picker-screen .royale-seats li .pslot { border: 0; padding: 0; }
+.picker-screen .royale-seats li .pslot small { display: none; }
+.picker-screen .brief-footer { flex: none; padding: 4px 6px; gap: 4px 8px; background: var(--picker-dark); border: 1px solid var(--picker-line); border-radius: 8px; }
+.picker-screen :is(.brief-footer, .sel-foot, .select-top, .desk-head) button {
+  min-height: 38px;
+  padding: 4px 9px;
+  font-size: clamp(12px, 1.15cqw, 16px);
+}
+.picker-screen .roster-footer { flex: none; }
+.picker-screen .credits { margin-top: 3px; }
+@container (max-width: 610px) {
+  body.portrait .picker-screen :is(.hero-picker, .sel-body) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  body.portrait .picker-screen :is(.hero-picker, .sel-body):has(.profile-more[open]) { grid-template-rows: minmax(0, 1fr) minmax(80px, 1fr); }
+  body.portrait .picker-screen .fighter-profile { grid-row: 1; }
+  body.portrait .spotlight { min-height: clamp(75px, 15dvh, 145px); }
+  body.portrait .spotlight-name .d-quirk { display: none; }
+  body.portrait .picker-screen .grid { grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); }
+  body.portrait .picker-screen .grid .face { width: min(100%, 58px); }
+  body.portrait .picker-screen .spotlight-tools { padding: 4px; }
+  body.portrait .picker-screen .spotlight-icons button { width: 32px; height: 32px; }
+  body.portrait .picker-screen .profile-more > summary { min-height: 29px; padding-block: 4px; }
+  body.portrait .picker-screen .sel-head .team { flex-direction: row; }
+  body.portrait .picker-screen .slot { padding: 3px; }
+  body.portrait .picker-screen .slot.small .slot-face { width: 19px; }
+  body.portrait .picker-screen .slot-name { font-size: 12px; }
+  body.portrait .picker-screen .slot-role { display: none; }
+  body.portrait .picker-screen .t-entrants:not(.team-entrants) { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(100%, 410px); }
+  body.portrait .picker-screen .t-entrants .ent { width: 100%; }
+  body.portrait .picker-screen .royale-seats ol { flex-basis: 100%; }
+  body.portrait .picker-screen .royale-seats li { flex-basis: 50px; }
+  body.portrait .picker-screen :is(.brief-footer, .sel-foot) button { min-height: 44px; }
+}
+@media (max-height: 460px) {
+  .picker-screen .spotlight { min-height: 105px; }
+  .picker-screen .spotlight-name .d-quirk { display: none; }
+  .picker-screen .spotlight-tools { padding: 4px; }
+  .picker-screen .spotlight-icons button { width: 31px; height: 31px; }
+  .picker-screen .profile-more > summary { min-height: 29px; padding-block: 4px; }
+  .picker-screen .credits { line-height: 1; }
+}
+.picker-screen.select .sel-body { flex: 1; align-items: stretch; }
+@container (max-width: 410px) {
+  .picker-screen.select .sel-foot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 4px; gap: 5px; }
+  .picker-screen.select .setup-tools { display: contents; }
+  .picker-screen.select .setup-tools > button { grid-row: 1; }
+  .picker-screen.select .setup-start { grid-column: 1 / -1; margin: 0; flex-wrap: nowrap; }
+  .picker-screen.select .setup-start .hint { text-align: left; }
+}
+@container (max-width: 610px) {
+  body.portrait .picker-screen.mode-tag .sel-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  body.portrait .picker-screen.mode-tag .sel-head .team {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: 3px;
+    padding: 3px;
+  }
+  body.portrait .picker-screen.mode-tag .slot {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+  body.portrait .picker-screen.mode-tag .slot :is(.slot-tag, .slot-name, .slot-face) { grid-area: auto; }
+  body.portrait .picker-screen.mode-tag .slot-name { font-size: 10px; overflow-wrap: anywhere; }
+  body.portrait .picker-screen.mode-tag .slot-tag { font-size: 8px; letter-spacing: 0; }
+}
+.picker-screen .setup-start .hint { min-width: 0; overflow-wrap: anywhere; }
+.picker-screen .t-entrants { min-width: 0; }
+.picker-screen .t-entrants .ent { min-width: 0; }
+@container (max-width: 410px) {
+  .picker-screen.mode-tourney .setup-start .big { min-width: 0; white-space: normal; max-width: 50%; }
+}
+.picker-screen .hero-picker .roster-pane { align-self: stretch; }
+@media (max-height: 630px) {
+  .picker-screen { --picker-gap: 5px; }
+  .picker-screen .grid .badge .face { width: min(100%, 39px); }
+  .picker-screen .spotlight { min-height: 74px; }
+  .picker-screen .spotlight-name { padding-block: 4px; }
+  .picker-screen .royale-seats .lobby-code { padding: 0; min-height: 24px; }
+  .picker-screen .royale-seats li { font-size: 10px; line-height: 1.15; padding-block: 2px; }
+  .picker-screen .royale-seats li .pslot img { width: 17px !important; height: 17px !important; }
+  .picker-screen .brief-footer > [role='status'] { font-size: 12px; }
+}
+@container (max-width: 410px) {
+  .picker-screen.select .setup-tools > button { grid-column: span 2; }
+  .picker-screen.select .setup-tools:not(:has(.gacha-toggle)) > button { grid-column: span 3; }
+  .picker-screen.select .sel-foot:has(.arena-pick) .setup-start { display: contents; }
+  .picker-screen.select .arena-pick { grid-column: 1 / span 4; min-width: 0; }
+  .picker-screen.select .sel-foot:has(.arena-pick) .setup-start .big { grid-column: 5 / -1; min-width: 0; }
+  .picker-screen.select .sel-foot:has(.arena-pick) .hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .picker-screen.royale-lobby .desk-head h2 { flex: 1; min-width: 0; font-size: clamp(15px, 4.5cqw, 18px); }
+  .picker-screen.royale-lobby .desk-head { gap: 5px; }
+  .picker-screen.royale-lobby .control-guide summary { padding-inline: 5px; }
+}
+@container (max-width: 410px) {
+  body.portrait .picker-screen .grid .badge .face { width: min(100%, 46px); }
+  body.portrait .picker-screen :is(.mode-tourney .grid, .royale-lobby .grid) .badge .face { width: min(100%, 38px); }
+}
+@media (max-height: 630px) {
+  body.portrait .picker-screen .grid .badge .face { width: min(100%, 36px); }
+  body.portrait .picker-screen .grid .badge { gap: 2px; padding-block: 3px; }
+}
+@media (max-height: 630px) and (orientation: portrait) {
+  body.portrait .picker-screen.mode-tourney .spotlight { min-height: 59px; }
+  body.portrait .picker-screen.mode-tourney .grid .badge .face { width: min(100%, 31px); }
+}
