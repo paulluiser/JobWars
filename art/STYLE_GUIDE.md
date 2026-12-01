@@ -110,6 +110,54 @@ attack ranged when its attack style is `shoot`, `toss`, `cast` or `kick` (`range
 - An unarmed hero never shows a blade trail.
 - A dual-wielder never loses the second weapon between cells.
 
+### 1.7 Kit visual requirements: every mechanic needs its own art
+
+The 20-cell main sheet covers the basics. A kit almost always needs more. **Read the hero's passive, active and special
+text and list every mechanic, then add the art each one requires from this table.** Every row is a real pattern from
+the SR heroes; their cell names are in `tools/art/sr.ts` (first SR group) and `extras` in `tools/art/sr2.ts`.
+
+| Mechanic in the kit | Art it requires | SR example (cell names) |
+|---|---|---|
+| **Forms, stances or morphs** (the hero changes mode) | A **full 8-pose motion sheet per form**, plus a transform burst, a form badge or icon, and each form's own attack projectile or trail in its own colour | Zahara: Mirror, Ember and Silk sheets + `sr-transform` + `sr-mirror-bolt` / `sr-ember-bolt` / `sr-silk-bolt` + badges |
+| **Weapon swaps** (cycles weapons) | A full motion sheet per weapon, a small icon per weapon, and a trail per weapon | Tomas: cleaver, rapier and greatblade sheets + `sr-cleaver-icon` … + `sr-cleaver` / `sr-rapier` / `sr-greatblade` trails + `sr-anvil`, `sr-forge-sparks`, `sr-quench` |
+| **Mounts or vehicles** | A full 8-pose motion sheet of the mounted hero, at combat scale | Aveline: the mounted sheet in `sr2-extra.png` |
+| **Special movement or phase** (flight, leap, orbit, dash) | One pose per phase of the move: take-off, travel, brake, return, land | Ari: `sr-astronaut-launch`, `-float`, `-brake`, `-return`, `-land` |
+| **Combos and multi-hit sequences** | One pose per beat of the combo, plus any count or finisher poses | Malik: `sr-boxer-slip-pose`, `-counter-pose`, `-opener-pose`, `-cross-pose`, `-uppercut-pose`, `-count-one/two/three` |
+| **Summons, companions and deployables** | Per unit: idle, move A, move B, anticipate, attack, brace or hit, flinch, collapse. Plus launch, projectile, hit and trail art. Use a colour variant per unit if there are two. | Renata: `sr-bulldog-idle`, `-run-a`, `-run-b`, `-anticipate`, `-lunge`, `-brace`, `-flinch`, `-collapse` · Tiago: `sr-drone-teal` / `-amber`, `-launch`, `-bolt`, `-hit`, `-trails`, `-lock` · Marek: `sr-puppet-red` / `-blue`, each with `-lunge` and `-collapse`, plus `sr-puppet-mark`, `-whip`, `-snap` |
+| **Destructible or terrain objects** | An idle (waiting) state and an active (striking) state per object shape | Samira: `sr-fossil-jaw-idle` / `sr-fossil-jaw`, the same for tail and claw |
+| **Telegraphs and warnings** (the move marks the floor first) | A ground mark or warning in the hero's colours (generic circles and lanes are code-drawn; signature marks are art) | Vesper: `sr-star-warning` · Mira: `sr-lightning-mark` |
+| **Persistent zones and fields** | The zone's floor art, plus its pulse or end state | Vesper: `stellar-core`, `gravity-well`, `gravity-implosion` · Mira: `sr-rain-puddle` · Lucian: `sr-priest-sanctuary`, `sr-priest-pulse` |
+| **Projectiles** (anything that travels) | One sprite per projectile type, drawn pointing **right** (the game rotates it), plus its impact if it differs from the hero's hit effect | Vesper: `sr-star-bolt`, `falling-star` · Idris: `sr-author-letter`, `-letter-r`, `-letter-and`, `sr-author-ink` · Hana: `sr-pharmacist-vial` |
+| **Weather or elemental variants** | One set per element: travelling, floor and impact | Mira: `sr-gust`, `sr-wind-front` · `sr-rain-streaks`, `sr-rain-puddle` · `sr-lightning`, `sr-lightning-impact` |
+| **Status overlays on other fighters** (marks, scans, curses) | Overlay art sized for **small, medium and heavy** fighters, plus one for companions if they can be affected | Sana: `sr-xray-small`, `-medium`, `-heavy`, `-dog` |
+| **Resources and stacks** (pages, heat, stars, resolve) | A small cue for gaining and spending the resource, and the "full" state if it matters | Idris: `sr-author-pages`, `-book`, `-quills` · Tomas: `sr-forge-sparks` · Vesper: `sr-star-orbit`, `sr-star-fragments` |
+| **Cast and channel effects** (heals, blessings, reactions) | The cast cue on the caster, plus the effect on the target or area | Lucian: `sr-priest-bell`, `-blessing` · Hana: `sr-pharmacist-antidote`, `-jade`, `-reaction` |
+| **Signature prop** (the hero's identifying object) | The passive prop cell, plus any variant used by a skill | Mira: `sr-wind-vane` · Ari's keychain (cell 20) |
+
+**Rules for kit art**
+- **Every distinct state is its own sprite.** If the code can show it at a different moment (idle vs striking, alive vs collapsed, teal vs amber), it needs its own cell.
+- **Variants share a silhouette and change colour** (two drones, two puppets, three forms), so players learn one shape.
+- **Effects that sit on the floor are drawn from the three-quarter top-down view** of the arena. Effects in the air face the viewer.
+- **Projectiles point right**; the game rotates them toward the target.
+- **Sizes:**
+  - **Summons, objects and overlays:** drawn at the hero's body scale.
+  - **Zones:** drawn to fill their cell (the game scales them to the zone radius).
+- **One sheet holds them all.** Put the kit art in `sr2-extra.png` and register its grid and the exact cell names in `extras` in `tools/art/sr2.ts`, **in the same order as the sheet**. Use as many rows as needed, with the same cell size as the main sheet.
+
+### 1.8 Worksheet: list the art before generating anything
+
+Write this list for every new hero and keep it with the hero's prompt. Ari (Astronaut) as an example:
+
+| Kit text | Mechanic | Art required |
+|---|---|---|
+| Passive: brakes heavy knockback with thrusters | Signature cue | Thruster burst (`sr-thruster`) |
+| Active: leaps along a marked path and lands with an impact | Special movement + telegraph | Leap pose and landing impact (`sr-leap`); the warning circle is code-drawn |
+| Special: Low Orbit lifts Ari and the target to the Moon, then returns them | Special movement phases + persistent scene | `sr-astronaut-launch`, `-float`, `-brake`, `-return`, `-land`; the orbit launch and return cues; the Moon crater arena painting |
+| Basic attack: thruster-powered punches | Melee (`bash`) | Main-sheet cells 5 and 15–17 show the punch and its trail and impact |
+| Identity | Prop | Keychain with lantern and star (cell 20) |
+
+If a row has no art yet, the game falls back to code-drawn shapes. Ship the art with the hero so nothing looks placeholder.
+
 ---
 
 ## 2. What a new character needs (the complete set)
@@ -162,7 +210,7 @@ the build anchors these cells by the feet.
 | `sr2-identity.png` | To recut the avatar, bust or knockout without touching the motion sheet | 2 × 2: avatar, headbust, knockout, character prop |
 | `sr2-motion.png` | To replace only the 8 motion poses with better ones | 4 × 2: Idle, Run A, Run B, Windup / Strike, Charge, Active, Special |
 
-Guidance for `sr2-extra.png` subjects:
+Guidance for `sr2-extra.png` subjects (the full catalog is in 1.7):
 - **Summons and companions** (the bulldog, drones, puppets): idle, move A, move B, anticipate, attack, brace, flinch, collapse.
 - **Forms or weapons** (Stage Magician forms, Blacksmith blades): one full motion sheet per form, using the same 8-pose order.
 - **Terrain and projectiles:** one cell per distinct object and state (e.g. fossil idle / fossil strike).
