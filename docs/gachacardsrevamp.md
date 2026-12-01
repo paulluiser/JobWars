@@ -38,7 +38,7 @@ This document is the build spec. It describes every card, the draft logic, the s
 
 That is **115 cards** (12 + 18 + 12 + 67 + 6), against today's 132. The 30 new signatures for the S and SR heroes are why the total is still large.
 
-**Build space per match:** about 10 picks. Maxing everything needs 18 level picks plus evolutions, so every match forces a choice between going deep (evolve one or two tools) and going wide (many level-1 cards).
+**Build space per match:** 9 picks (2 before the fight, 7 during it). Maxing everything needs 18 level picks plus evolutions, so every match forces a choice between going deep (evolve one or two tools) and going wide (many level-1 cards).
 
 ---
 
@@ -46,25 +46,32 @@ That is **115 cards** (12 + 18 + 12 + 67 + 6), against today's 132. The 30 new s
 
 ### 2.1 Schedule (default Gacha: ×4.5 HP, 2:30 limit, overtime from 1:40)
 
-| Pick # | When | Draft type | Content rule |
-|---|---|---|---|
-| 0 | Pre-fight | **Opening** | 3 different **Tools**, level 1. Every side starts with one active. |
-| 1–3 | 0:15, 0:30, 0:45 | Normal | Mixed (see 2.3) |
-| 4 | 1:00 | **Golden** | Evolutions you qualify for come first, then level-ups |
-| 5–7 | 1:15, 1:30, 1:45 | Normal | Mixed |
-| 8 | 2:00 | **Golden** | Same as pick 4 |
-| 9 | 2:15 | Normal | Mixed |
+The schedule is **front-loaded**: most of a build is chosen by 0:50, and the second half of the match is about using it. A match averages about 2:00 of combat, so anything that only arrives at 2:00 would matter in about half of matches at best.
 
-- `GACHA.surgeEvery = 15` is unchanged. The golden picks come from `GACHA.goldenPicks = [4, 8]`.
-- Story levels and older replays can override timing. If a match ends early, the remaining picks don't happen.
-- Golden drafts get a gold banner, a different chime and a 3-second "Golden draft!" HUD warning one second before they start.
+| Pick # | When | Draft type | Pauses? | Content rule |
+|---|---|---|---|---|
+| 0 | Pre-fight | **Opening: tool** | Yes (pre-fight) | 3 different **Tools**, level 1. Every side starts with one active. |
+| 1 | Pre-fight | **Opening: perk** | Yes (pre-fight) | 3 different **Perks**, level 1. In half of drafts (seeded) one of them is the **paired perk of the tool just picked**. Guaranteeing it made evolution automatic for planned drafters in simulation (§2.8). |
+| 2 | 0:12 | Live | No | Mixed (see 2.3) |
+| 3 | 0:24 | Live | No | Mixed |
+| 4 | 0:36 | Live | No | Mixed |
+| 5 | 0:50 | **Golden** | Yes | Evolution if eligible, otherwise the missing piece (2.4) |
+| 6 | 1:10 | Live | No | Mixed |
+| 7 | 1:30 | **Golden** | Yes | Evolution if eligible, otherwise level-ups and a Bonus card |
+| 8 | 1:55 | Live | No | Mixed (overtime is already running from 1:40) |
+
+- The schedule replaces `surgeEvery` for new Gacha matches: `GACHA.schedule = [0, 0, 12, 24, 36, 50, 70, 90, 115]` (combat seconds) and `GACHA.goldenPicks = [5, 7]`. Story levels can supply their own schedule ("power surge" levels keep a pick every 10 s). Legacy replays keep `surgeEvery = 15`.
+- If a match ends early, the remaining picks don't happen.
+- **The fight only stops 2 times** (the two golden drafts), instead of about 9 times today. Live drafts happen while the fight keeps going (2.7).
+- Golden drafts get a gold banner, a different chime and a 3-second "Golden draft!" HUD warning before they start. The HUD also shows a countdown to the next golden draft.
 
 ### 2.2 Loadout rules
 
 - **3 Tool slots, 3 Perk slots** per side. Signatures and Bonus cards take no slot.
 - Picking a card you already own **raises its level** (max 3) instead of adding a copy.
 - **Evolution:** when a tool is level 3 **and** its paired perk is owned (any level), that tool is *evolution-ready*. Its evolution can be offered in the next golden draft. Taking it replaces the tool in the same slot. The perk stays.
-- **No golden draft left** (e.g. the tool reached level 3 after pick 8): no evolution this match. That's intended: the timing is visible and plannable.
+- **No golden draft left** (e.g. the tool reached level 3 after pick 7 at 1:30): no evolution this match. That's intended: the timing is visible and plannable.
+- **Fastest evolution path:** tool at the opening (Lv1) → paired perk at the second opening pick → tool level-ups at 0:12 and 0:24 (or 0:36) → evolution at the 0:50 golden draft. That leaves about 1:10 of evolved fighting in an average match.
 - **Signature cap:** at most **2 Signatures per side** per match, at most 1 offered per draft.
 - **Tag Team:** loadouts are per team, as today. Each fighter gets its own copy of each device, but device output is scaled by `TAG_TOOL = 0.6`, so two copies give about 120% of one duel device.
 - **Battle Royale:** loadouts are per player. Devices target the nearest living rival.
@@ -81,26 +88,32 @@ That is **115 cards** (12 + 18 + 12 + 67 + 6), against today's 132. The 30 new s
    - `bonus`: only if fewer than 3 cards came from the other groups.
 2. Fill **3 offers** using per-pick group weights (seeded `Rng(mix(seed, team, pick, attempt))`):
 
-| Group | Picks 1–3 | Picks 5–7, 9 |
+| Group | Live picks 2–4 | Live picks 6 and 8 |
 |---|---|---|
-| newTool | 30 | 15 |
-| newPerk | 35 | 20 |
-| levelUp | 25 | 45 |
+| newTool | 25 | 15 |
+| newPerk | 25 | 15 |
+| levelUp | 40 | 50 |
 | signature | 10 | 20 |
 
 3. **Guarantees:**
-   - From pick 2 on, if anything owned can level up, **at least one offer is a level-up**.
+   - In every live draft, if anything owned can level up, **at least one offer is a level-up**.
    - Never two offers of the same card.
    - At most 1 signature per draft.
 4. **Pairing nudge:** a level-up for a tool whose paired perk you already own (or the paired perk for a tool you own) gets ×1.5 weight. This makes evolutions reachable without being guaranteed.
-5. **Rerolls:** 2 per draft, as today. A reroll avoids the previous three offers when the pool allows it.
+5. **Rerolls:** 2 per opening or golden draft, and **1 per live draft** (there's less time to read). A reroll avoids the previous three offers when the pool allows it.
 
 ### 2.4 Offer generation (golden drafts)
 
 1. Slot 1: an **Evolution** the side qualifies for. If it qualifies for two, slot 2 is the other one.
 2. Remaining slots: level-ups (preferring tools one level from 3), then signatures, then bonus.
-3. **Rerolls never remove an evolution** offered in a golden draft. Only the other slots re-roll.
-4. A side that qualifies for nothing gets a normal draft with the levelUp weight raised to 60, plus a guaranteed Bonus card.
+3. **Rerolls never remove an evolution or a missing piece** offered in a golden draft. Only the other slots re-roll.
+4. **Catch-up (missing piece).** This is for casual players: in simulation a random picker almost never evolves (§2.8). At the 0:50 golden draft, a side with no evolution ready is offered, in slot 1 and pinned, the **single card that gets its closest tool nearest to evolving**:
+   - tool at Lv3 without its perk → the paired perk;
+   - tool at Lv2 with its perk → that tool's level-up;
+   - otherwise → a level-up for the highest-level tool.
+
+   Slot 1 carries a "Ready for the 1:30 golden draft" note whenever taking it would make that tool evolution-ready. The other two slots are normal level-ups or signatures.
+5. At the **last** golden draft (1:30), a side that qualifies for nothing gets level-ups plus a guaranteed Bonus card. A missing piece would come too late to matter.
 
 ### 2.5 Fairness
 
@@ -119,7 +132,39 @@ The CPU picks deterministically from `Rng(mix(seed, team, pick, 77))`, with a pr
 
 Easy Story CPUs skip steps 2–3 (`cpuDraftSkill: 'random' | 'smart'`). The CPU never rerolls.
 
-### 2.7 Pick log and share links
+### 2.7 Live drafts (no pause)
+
+Today every draft freezes the fight. Nine drafts at up to 12 s each add roughly a minute of stoppage to a 150 s match. Live drafts keep the fight running:
+
+- **Announce:** at the draft time T, three compact cards slide in (landscape: bottom-centre over the arena edge; phone: above the fight controls, under `--arena-bottom`). The fight continues at full speed.
+- **Choose window:** 6 seconds, with a ring timer. Tapping a card selects it. 1 reroll.
+- **Apply tick:** the pick takes effect at a **fixed tick, T + 6 s**, for every side, whenever it was chosen. This keeps the sim deterministic: replays and PvP apply the card on the same tick, and the pick log stays `{ team, pick, id }`.
+- **Default:** a side that hasn't chosen by the deadline gets the CPU smart pick for that offer (seeded, `cpuPick`), and the card shows "Auto-picked".
+- **PvP:** the client sends its pick as soon as it's chosen. The room (Worker) closes the window 0.5 s of wall-clock time before the apply tick, writes the pick or the default, and broadcasts. Clients that haven't received a side's pick by the apply tick hold the sim for at most 1.5 s (the same as a network hiccup), then the room's default is used.
+- **Manual formats:** the cards sit away from the manual control buttons, and number keys 1–3 pick on desktop.
+- **Royale:** each living player gets a live draft at the same T.
+- **Opening and golden drafts still pause** (pre-fight, 0:50 and 1:30), because they are the big decisions and deserve full attention.
+
+### 2.8 Timing validation (simulation)
+
+A Monte Carlo of these draft rules (20,000 drafts per row). Match lengths are drawn around today's Gacha average (about 2:00 of combat, 7% time-outs).
+- **Planned drafter:** follows the CPU smart priority and uses rerolls.
+- **Random drafter:** picks one of three at random, so it's a worst case for casual players.
+
+Real players will land between the two, closer to "planned" with the pairing chips and the evolution-ready glow.
+
+| Schedule | Drafter | Sides that evolve | Evolution active ≥ 20 s | First evolution |
+|---|---|---|---|---|
+| First draft (every 15 s, golden 1:00 and 2:00) | Planned | 57% | 37% | 29% at 1:00, 28% at 2:00 |
+| First draft | Random | 3% | 1% | almost all at 2:00 |
+| **Current** (front-loaded, perk opening at 50%, catch-up) | Planned | **88%** | **80%** | 59% at 0:50, 29% at 1:30 |
+| **Current** | Random | 8% | 6% | mostly at 1:30 |
+| Rejected: perk opening always offers the pair | Planned | 100% | 98% | 97% at 0:50 (evolution becomes automatic) |
+| Rejected: evolution at tool Lv2 | Random | 13% | 11% | lowers the goal without fixing timing |
+
+Average evolved time is about 57 s for planned drafters, against 37 s on the first draft. The script is kept as `tools/gacha-draft-sim.mjs` in phase 1 and rerun after any schedule change.
+
+### 2.9 Pick log and share links
 
 - A pick log entry stays `{ team, pick, id }`. Level-ups reuse the card id, and evolutions have their own id.
 - New share param **`g2=`**, same encoding as `g=` (`team.pick.id,…`).
@@ -146,16 +191,18 @@ Pairings give the perk each tool needs to evolve.
 | T2 | **Junction Box** | Damage (area) | Sky strike on the nearest rival. Recycle `fx-rod` and the `junction-box` card art. | Every 7 s: 55% ATK, small knockback | 6 s, 65% | 5 s, 75% | Extension Pole |
 | T3 | **Nail Turret** 🎯 | Damage, pressure | Turret set down on the floor where the fighter stands. Reuse the hazard kind `turret` and its sprite. | Every 12 s it deploys for 5 s; volleys of 2 nails at 15% ATK every 1.5 s | 3 nails | 3 nails, 4 volleys, 12% armor-break chance | Sharp Eye |
 | T4 | **Orbit Badge** | Defence, block | The fighter's ID badge orbits them. Reuse the `sr-orbit` hazard drawing with the `union-badge` art. | Every 8 s the badge absorbs 35% of the next incoming hit (basic or projectile) | 7 s, 45% | 6 s, 55% | Safety Gear |
-| T5 | **Shield Generator** | Shields | A small generator box follows on the floor, with a shield bubble on the fighter. Recycle `aegis`, `load-distributor` and `fx-shield`. | Every 18 s: shield of 6% max HP for 8 s | 9% | 12%, every 15 s | Health Plan |
-| T6 | **First-Aid Station** | Sustain, map control | A med kit drops at a random spot on the open floor. Recycle the `first-aid` art and the `sr-remedy` pickup sprite. | Every 14 s a kit spawns. Owner or ally touching it heals 6% max HP. A rival touching it destroys it (denied). | 8%, also cleanses 1 debuff | 10%, kit spawns nearer the owner | Canteen Token |
+| T5 | **Shield Generator** | Shields | A small generator box follows on the floor, with a shield bubble on the fighter. Recycle `aegis`, `load-distributor` and `fx-shield`. | Every 12 s: shield of 5% max HP for 6 s | 7% | 9%, every 10 s | Health Plan |
+| T6 | **First-Aid Station** | Sustain, map control | A med kit drops at a random spot on the open floor. Recycle the `first-aid` art and the `sr-remedy` pickup sprite. | Every 12 s a kit spawns. Owner or ally touching it heals 6% max HP. A rival touching it destroys it (denied). | 8%, also cleanses 1 debuff | 10%, kit spawns nearer the owner | Canteen Token |
 | T7 | **Thermos Buddy** | Mobility, tempo | A floating thermos that follows the fighter. Recycle the `hot-coffee` art. | Every 10 s: Haste 2 s (+speed) and 2% heal | Haste 2.5 s, 3% | Haste 3 s, 4%, +10% attack speed while hasted | Running Shoes |
 | T8 | **Caution Tape** | Crowd control | A yellow tape ring on the floor under the nearest rival. Reuse the hazard kind `zone` with new tape art. | Every 12 s, a 3-second zone that slows rivals inside by 20% | 25% | 30%, zone 20% larger | Grip Tape |
-| T9 | **Wet Floor Sign** | Control, knockback | A sign on the floor; rivals that bounce through it get **Wet**. New small sign sprite. | A sign is placed every 15 s and lasts 6 s. Wet 3 s: rival takes +12% knockback | +18% | +25%, Wet also slows guard regen by 30% | Heavy Lunch |
+| T9 | **Wet Floor Sign** | Control, knockback | A sign on the floor; rivals that bounce through it get **Wet**. New small sign sprite. | A sign is placed every 12 s and lasts 6 s. Wet 3 s: rival takes +12% knockback | +18% | +25%, Wet also slows guard regen by 30% | Heavy Lunch |
 | T10 | **Bumper Rail** | Mobility, area | Wall bounces flash a spark rail (FX only). Recycle `soft-bumper` and `pinball-route`. | After a wall bounce: Haste 1 s; next basic hit within 1.5 s deals +15% | Haste 1.5 s, +20% | Haste 2 s, +25%, and the bounce knocks back rivals within 120 px | Light Feet |
 | T11 | **Wall Clock** | Cooldowns, tempo | A small floating clock that ticks beside the fighter. Recycle the `minute-hand` art. | Every 10 s: active skill cooldown −1.0 s | −1.5 s | −2.0 s, and every 3rd tick also −1 s off the special's countdown | Punch Card |
 | T12 | **Megaphone** | Team, empower | A floating megaphone that "speaks" (emote-style bubble). Recycle the `pep-talk` art. | Every 12 s: Empower 3 s (+10% damage) on self, plus allies in Tag | +13% | +16%, and Empower also grants 10% crowd-control resistance | Rubber Mats |
 
 **Attribute spread:** damage 3 (T1–T3), defence/shields 2 (T4–T5), sustain 1 (T6), mobility/tempo 3 (T7, T10, T11), control 2 (T8, T9), team 1 (T12). That's 3 offensive tools out of 12.
+
+**Timer rule:** no tool or evolution cycles slower than **12 s**, so a tool picked at 1:30 or 1:55 still acts several times before the 2:30 limit.
 
 **Output target:** a level-3 offensive tool should produce **15–20% of the fighter's total damage**. Defensive and utility tools should change win rate by the same amount. Measure this with the new `gachastats` columns (§9).
 
@@ -202,7 +249,7 @@ Requirements: the tool at level 3, plus the paired perk at any level. The evolut
 | E2 | **Power Grid** | Junction Box + Extension Pole | Strike plus an arc line between rivals | Every 5 s: 80% ATK. It chains to a second rival for 50%, or in a duel strikes the same rival again 0.6 s later for 40%. |
 | E3 | **Rivet Battery** 🎯 | Nail Turret + Sharp Eye | Turret with a double barrel (painted variant of the turret) | Deploys every 10 s for 6 s, 3 nails per volley. Crits apply **Bleed** for 3 s. |
 | E4 | **Security Detail** | Orbit Badge + Safety Gear | Two orbiting badges | Two badges each absorb 55% of a hit, recharging every 6 s. A full absorb grants **Fortify** for 2 s. |
-| E5 | **Backup Generator** | Shield Generator + Health Plan | A larger generator with a pulse ring | Every 14 s: shield 15% max HP for 8 s. When the shield breaks it pulses, knocking back nearby rivals and dealing 40% ATK. |
+| E5 | **Backup Generator** | Shield Generator + Health Plan | A larger generator with a pulse ring | Every 10 s: shield 11% max HP for 6 s. When the shield breaks it pulses, knocking back nearby rivals and dealing 40% ATK. |
 | E6 | **Field Hospital** | First-Aid Station + Canteen Token | A tent-style med station on the floor | The station stays 6 s as a zone. Allies inside heal 2.5% max HP per second and are cleansed once on entry. Once per fight, at 25% HP, the owner is pulled to it and heals 12%. |
 | E7 | **Espresso Machine** | Thermos Buddy + Running Shoes | A bigger floating espresso machine | Every 9 s: Haste 3 s, +18% attack speed for 3 s, 4% heal, and removes Slow. |
 | E8 | **Lockdown** | Caution Tape + Grip Tape | A tape ring with a stamped "X" centre | Every 11 s the zone **Roots** the rival in the centre for 0.8 s, then slows 30% for 3 s. Root respects super armor and CC resistance. |
@@ -388,7 +435,9 @@ All new art follows the existing ink-and-paper workplace style (`art/PROMPTS_CAR
 | Win rate per Tool or Perk (owned vs not) | 46–55% |
 | Win rate per Evolution | 55–60% (it's the payoff) |
 | Evolution-built side vs no-evolution side | ≤ 60% |
-| Share of evolved builds per match | 40–60% of sides evolve at least once |
+| Share of evolved builds per match | 40–70% of real players' sides evolve at least once (simulation bounds: planned 88%, random 8%; see §2.8) |
+| Evolution timing | At least half of the evolutions arrive at the 0:50 golden draft |
+| Mid-fight stoppage | 2 pauses (golden drafts) per match; no pause for live drafts |
 | Device share of total damage (offensive tool at level 3) | 15–20% |
 | Signature win rates | 48–56% |
 | Per-job Gacha win rate spread | Same as today's band after `tune:gacha` |
@@ -404,16 +453,18 @@ All new art follows the existing ink-and-paper workplace style (`art/PROMPTS_CAR
 
 | Area | File | Change |
 |---|---|---|
-| Card data | `src/data/cards.ts` | New types: `family: 'tool'\|'perk'\|'evolution'\|'signature'\|'bonus'`, `levels: Partial<Aug>[]` (perks), `tool?: ToolSpec` (device id + per-level numbers), `evolves?: { tool: string; perk: string }`. Replace `CARDS`, `CLASS_CARDS` and `JOB_CARDS` with `TOOLS`, `PERKS`, `EVOLUTIONS`, `SIGNATURES` and `BONUS`. Remove `PICK_ODDS` and the rarity roll. Add `GACHA.goldenPicks`, `slots: { tool: 3, perk: 3 }`, `signatureCap: 2`. |
+| Card data | `src/data/cards.ts` | New types: `family: 'tool'\|'perk'\|'evolution'\|'signature'\|'bonus'`, `levels: Partial<Aug>[]` (perks), `tool?: ToolSpec` (device id + per-level numbers), `evolves?: { tool: string; perk: string }`. Replace `CARDS`, `CLASS_CARDS` and `JOB_CARDS` with `TOOLS`, `PERKS`, `EVOLUTIONS`, `SIGNATURES` and `BONUS`. Remove `PICK_ODDS` and the rarity roll. Add `GACHA.schedule = [0, 0, 12, 24, 36, 50, 70, 90, 115]`, `GACHA.goldenPicks = [5, 7]`, `GACHA.liveWindow = 6`, `GACHA.liveRerolls = 1`, `GACHA.openingPairChance = 0.5`, `slots: { tool: 3, perk: 3 }`, `signatureCap: 2`. |
 | Legacy | `src/data/cardsLegacy.ts` (new) | Today's 132 cards and draft code, frozen, used only by `?g=` replays |
 | Expansion | `src/data/cardsExpansion.ts` | Retire. Its themes are folded into perks and bonus cards; keep a copy in legacy for old replays. |
 | Aug merge | `augOf()` | Takes a `loadout` (`id → level`) and applies `levels[level-1]`. New fields `deviceDmg`, `deviceCd`, `ccPower`. Format budgets cover the new fields. |
-| Draft | `src/modes/gacha.ts` | `offersFor()` with candidate groups, weights, guarantees, golden drafts and evolution eligibility. `cpuPick()` gets the smart priority. Add `loadoutOf(picks, team)`, `evolutionReady(loadout)`. `runGacha` and `replayGacha` are updated; `replayGachaLegacy` is added. |
+| Draft | `src/modes/gacha.ts` | `offersFor()` with candidate groups, weights, guarantees, the opening perk pick (paired perk in half of drafts), golden drafts, the missing-piece catch-up and evolution eligibility. `cpuPick()` gets the smart priority. Add `loadoutOf(picks, team)`, `evolutionReady(loadout)`. `runGacha` and `replayGacha` are updated; `replayGachaLegacy` is added. |
 | Sim | `src/sim/tools.ts` (new) | `Device` state per fighter `{ id, level, timer, hazardIds }`, and `tickDevices(sim, f, dt)`. Each tool is a small module using the existing `Hazard` kinds (`pursuit-drone`, `sr-orbit`, `turret`, `zone`) plus new kinds: `med-kit`, `wet-sign`, `device-follow` (visual-only follower). Damage goes through `skillHit` with a `source: 'device'` flag. |
-| Sim | `src/sim/sim.ts` | Call `tickDevices` in the step. Pause devices while `paused`. Apply `ccPower` in `applyStatus`. Apply `deviceDmg` and the device lifesteal and rage factors. Handle the Orbit Badge absorb in the damage pipeline (before block). Add the Wet-knockback multiplier. Add `card`/`device` events for FX. Checkpoint device state with combat state. |
+| Sim | `src/sim/sim.ts` | Drafts follow `schedule`: opening and golden picks set `paused` as today; live picks emit a `draft` event at T and apply the chosen card at the fixed tick T + `liveWindow` without pausing (`addCard` at that tick). Call `tickDevices` in the step. Pause devices while `paused`. Apply `ccPower` in `applyStatus`. Apply `deviceDmg` and the device lifesteal and rage factors. Handle the Orbit Badge absorb in the damage pipeline (before block). Add the Wet-knockback multiplier. Add `card`/`device` events for FX. Checkpoint device state with combat state. |
 | Types | `src/sim/types.ts` | New hazard kinds, `Device`, event `{ type: 'device'; a; id; kind }` |
 | Render | `src/render/fx.ts`, `scene.ts`, `fighterView.ts` | Device follower sprites (drawn behind the fighter), floor device sprites, golden draft banner, evolution burst. No changes to fighter rigs. |
 | UI | `src/ui/cards.ts`, `cards.css` | Card face: family frame, star pips, "Pairs with ▸ X" chip, "Evolution ready" glow. Draft overlay: **loadout tray** (3 tool + 3 perk slots with stars, paired lines, signature count), golden draft styling, reroll lock on evolutions. |
+| Live draft UI | `src/ui/cards.ts` (new `LiveDraftTray`) | Three compact cards plus a 6-second ring timer while the fight runs. Tap or keys 1–3 to choose, 1 reroll, "Auto-picked" state. Placed above the fight controls on phones. |
+| PvP live picks | `src/game.ts`, `src/net/*`, Worker | The room closes each live window 0.5 s before the apply tick, writes the pick or the smart default and broadcasts. Clients hold at most 1.5 s at the apply tick waiting for it. |
 | HUD | `src/ui/hud.ts`, `battleHud.css` | The card strip becomes 6 slot icons with stars, plus signature chips. Tapping a slot shows its detail. |
 | Library | `src/ui/menu.ts` | "Cards" tab in the hero library: families, every card with levels, and an Evolution book showing the pairs. |
 | Story | `src/modes/story.ts` | Boss twist: bosses start with a pre-built loadout (e.g. Shield Generator 3 + Health Plan), and late bosses start evolved. "Power surge" levels keep picks every 10 s. |
@@ -424,13 +475,13 @@ All new art follows the existing ink-and-paper workplace style (`art/PROMPTS_CAR
 
 ## 11. UI and UX details
 
-- **Card face (draft):** icon at top, name, family stamp (TOOL / PERK / EVOLUTION / SIGNATURE / BONUS), level stars (☆☆☆ → ★★☆), a one-line simple text and, with "detailed" on, exact numbers for the *next* level ("Lv2 → 3.5 s, 38%"). Tools and perks show "Pairs with ▸ [icon] Name". When the pair is complete, the stamp reads "EVOLUTION READY · golden draft at 1:00".
+- **Card face (draft):** icon at top, name, family stamp (TOOL / PERK / EVOLUTION / SIGNATURE / BONUS), level stars (☆☆☆ → ★★☆), a one-line simple text and, with "detailed" on, exact numbers for the *next* level ("Lv2 → 3.5 s, 38%"). Tools and perks show "Pairs with ▸ [icon] Name". When the pair is complete, the stamp reads "EVOLUTION READY · next golden draft 0:50" (or 1:30).
 - **Loadout tray:** under the three cards. Shows 6 slot squares with stars, faint pairing lines, and a countdown to the next golden draft. Full slots grey out "new" offers before the reroll is spent.
 - **Golden draft:** gold banner, cards deal in with a shine, and the evolution card is pinned with a lock icon on reroll.
 - **HUD:** the 6 slots in the existing card strip position. Devices that are about to fire show a small radial timer on their slot icon (only with "detailed" on).
 - **Accessibility:** family is never shown by colour alone (stamp text plus frame shape). Star pips have an aria-label ("Level 2 of 3"). Device FX respect reduced motion.
 - **Phone layout:** cards stay at their current size. The tray collapses to one row of 6 icons, and tapping the tray opens the full loadout sheet. Run the 7-viewport truncation check afterwards (`docs/UI_AUDIT.md` method).
-- **First-time tips:** a single 3-step coach mark on the first new Gacha match: "Tools act on their own", "Pick a card again to level it", "Tool Lv3 + its paired perk = Evolution at the golden draft".
+- **First-time tips:** a single 3-step coach mark on the first new Gacha match: "Tools act on their own", "Pick a card again to level it", "Tool Lv3 + its paired perk = Evolution at the golden draft (0:50 and 1:30)", and on the first live draft: "The fight keeps going: pick within 6 seconds".
 
 ---
 
@@ -455,14 +506,17 @@ Giant Mode is retired specifically because it changes the fighter's size, which 
 2. **Attribute spread:** offensive tools ≤ 3, offensive perks ≤ 5.
 3. **Slots and levels:** at most 3 tools and 3 perks; a repeat pick raises the level; level never exceeds 3; signatures are capped at 2.
 4. **Opening draft:** 3 distinct level-1 tools.
-5. **Guarantees:** from pick 2, at least one level-up when one is possible; no duplicate offers; at most 1 signature per draft.
-6. **Golden draft:** offers an evolution exactly when one is eligible; rerolls keep it; no evolution outside golden picks.
-7. **Determinism:** the same seed and pick log give the same offers, loadout and match result; `runGacha` → `replayGacha` round-trips.
-8. **Legacy:** a recorded `?g=` log from the current build replays to the same winner and HP through `cardsLegacy`.
-9. **Sim:** each tool fires on its timer at each level; devices pause in drafts; Orbit Badge absorb happens before block; `ccPower` lengthens statuses within the budget cap; Tag device output uses the 0.6 factor.
-10. **Device looks:** each tool resolves a distinct sprite key for Lv1, Lv2, Lv3 and Evolution; a level-up or evolution emits a `device` event that triggers the upgrade FX; replays show the same looks at the same moments.
-11. **No rig changes:** a static check that no card references fighter skin, rig or size fields (`sizeMul` stays 1 for every new card).
-12. **UI:** the draft overlay and HUD render 6 slots, stars and the golden banner at all 7 audit viewports with zero truncation.
+5. **Guarantees:** every live draft has at least one level-up when one is possible; no duplicate offers; at most 1 signature per draft.
+6. **Golden draft:** offers an evolution exactly when one is eligible; rerolls keep it; no evolution outside golden picks; at 0:50 a side with nothing ready gets the missing piece pinned in slot 1; at 1:30 it gets a Bonus card instead.
+7. **Schedule and live drafts:** picks happen at the schedule's seconds; only opening and golden drafts pause; a live pick applies on tick T + 6 s whether chosen early or late; a missed live pick gets the smart default; PvP clients apply live picks on the same tick.
+8. **Opening:** pick 0 offers 3 tools; pick 1 offers 3 perks and contains the paired perk in about 50% of seeds (checked across 10,000 seeds).
+9. **Timers:** no tool or evolution period exceeds 12 s.
+10. **Determinism:** the same seed and pick log give the same offers, loadout and match result; `runGacha` → `replayGacha` round-trips.
+11. **Legacy:** a recorded `?g=` log from the current build replays to the same winner and HP through `cardsLegacy`.
+12. **Sim:** each tool fires on its timer at each level; devices pause during opening and golden drafts and keep running during live drafts; Orbit Badge absorb happens before block; `ccPower` lengthens statuses within the budget cap; Tag device output uses the 0.6 factor.
+13. **Device looks:** each tool resolves a distinct sprite key for Lv1, Lv2, Lv3 and Evolution; a level-up or evolution emits a `device` event that triggers the upgrade FX; replays show the same looks at the same moments.
+14. **No rig changes:** a static check that no card references fighter skin, rig or size fields (`sizeMul` stays 1 for every new card).
+15. **UI:** the draft overlay and HUD render 6 slots, stars and the golden banner at all 7 audit viewports with zero truncation.
 
 ---
 
@@ -470,9 +524,9 @@ Giant Mode is retired specifically because it changes the fighter's size, which 
 
 | Phase | Work | Done when |
 |---|---|---|
-| 1 | Data model, `augOf` with levels, perks (P1–P18), slots, new offer logic, legacy freeze, `g2` | Tests 1–8 pass; old links replay |
+| 1 | Draft simulation script `tools/gacha-draft-sim.mjs`, data model, `augOf` with levels, perks (P1–P18), slots, new offer logic, legacy freeze, `g2` | Tests 1–8 pass; old links replay |
 | 2 | Tools T1–T12 in `src/sim/tools.ts` using recycled sprites and placeholders | Each tool visible and firing; test 9 passes |
-| 3 | Evolutions E1–E12, golden drafts, CPU smart picks | Golden drafts work in Duel, Tag and Royale |
+| 3 | Evolutions E1–E12, golden drafts, missing-piece catch-up, live drafts (sim, UI, PvP), CPU smart picks | Golden and live drafts work in Duel, Tag and Royale; the draft simulation matches §2.8 |
 | 4 | Signatures: retune the 37, add 30 for S/SR heroes | All 60 heroes have a signature |
 | 5 | UI: card faces, loadout tray, HUD slots, library Cards tab, coach marks | Truncation check at 7 viewports passes |
 | 6 | Art: 3 tool icons, 12 evolution icons, 30 signature icons, 7 device sprites, Lv2/Lv3 add-on layers for all 12 tools, 12 evolution device sprites, level-up and evolution FX, frames, pips | Manifest updated; every tool shows 4 distinct looks; no placeholder glyphs left |
@@ -483,7 +537,7 @@ Giant Mode is retired specifically because it changes the fighter's size, which 
 
 ## 15. Open questions (sensible defaults chosen; change them if needed)
 
-1. Golden picks at **4 and 8** (default) vs at overtime start.
+1. Golden drafts at **0:50 and 1:30** with live drafts in between (default, validated in §2.8), vs pausing every draft as today.
 2. **Two** signatures per side (default) vs one.
 3. Tag shares one loadout per team (default, matches today) vs one per fighter.
 4. Old Gacha links keep replaying through legacy code (default) vs dropping them.
