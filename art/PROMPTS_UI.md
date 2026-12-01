@@ -18,32 +18,64 @@ The pipeline tells the two posters apart by their shape. No text in any image: t
 
 ## 1. Landing poster: landscape (16:9)
 
+Attach: the busts of the ten SR heroes (`public/art/<id>/bust.webp` for royal-guard, boxer, astronaut, priest, animal-trainer, x-ray-technician, pharmacist, author, paleontologist, meteorologist) plus one SR2 sheet as the style reference. If the tool limits attachments, send the busts in two batches or a single collage.
+
 ```
-Match the art style of the attached images exactly: original hand-painted 2D game art for a mobile action RPG, chibi characters with big heads and small bodies, clean dark warm-brown outlines (#2a1d14), cel shading with 2–3 tones plus a soft rim light, saturated warm colours, painted texture (not flat vector, not 3D, not pixel art).
+Match the attached Job Wars SR reference art exactly in style: painterly semi-realistic anime rendering on solid chibi bodies about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette, cinematic depth. Not flat cartoon, not 3D, not pixel art. Every character keeps the exact face, hair and costume from the attached references: distinct individuals, never one shared face.
 
-Create the key-art poster for an auto-battle game called Job Wars, where real-world jobs fight as RPG heroes. Wide landscape image, 16:9.
+Create the key-art banner for Job Wars, an auto-battle game where real-world jobs fight as RPG heroes. Wide landscape image, 16:9.
 
-Scene: an epic, joyful battle charge in a sunlit stone arena with low brick walls, wooden crates, barrels and leafy vines (like the attached arena style). Two rival crowds of chibi workers rush toward each other from the left and the right and clash in the middle, mid-action, wielding their work tools as weapons. In the centre foreground, the hero trio from the attached images: a Chef swinging a cleaver, a Firefighter with an axe, a Nurse with defibrillator paddles. Around them, many other workers in dynamic poses: a Builder with a sledgehammer, an Electrician with crackling lightning, a Soldier, a Police officer with a riot shield, a Farmer with a scythe, a Scientist throwing a glowing green flask, a Pilot, a Musician with an electric guitar, an Artist with a giant paintbrush splashing colour, a Waiter flinging a silver tray, a Miner with a pickaxe, a Lawyer with a giant gavel, an Athlete kicking a ball, a Doctor, a Programmer with a laptop, a Merchant tossing gold coins.
+Scene: an epic, joyful battle charge in a sunlit stone arena with low brick walls, wooden crates, barrels and leafy vines. Two rival crowds rush in from the left and the right and clash in the middle.
 
-Action and effects: speed lines, dust clouds, sparks from clashing tools, a few gold coins, a paper airplane, playing-card-like glowing buff cards (purple, blue and green) floating in the air above the fight, light rays from the top. Strong depth: big characters in the foreground, smaller ones behind.
+Feature the ten new SR heroes as the stars, large and in front, each instantly recognisable and matching the attached references exactly:
+- Aveline the Royal Guard (centre, leading the charge): red braids, burgundy uniform, ivory plate guards, bronze kite shield, silver lance with a crimson charge trail.
+- Malik the Boxer: heavy muscular build, cropped curls, full beard, coral-red gloves, navy shorts; throwing an uppercut with a warm orange impact burst.
+- Ari the Astronaut: short dark curls, freckles, gold hoop earring, clear helmet, pearl suit with lavender tubes and copper thrusters; boosting upward in a violet galaxy swirl with gold stars.
+- Lucian the Priest: bald, long white beard, stern deep-set eyes, maroon and cream robes with gold trim; raising a bell and censer in a column of golden sanctuary light.
+- Renata the Animal Trainer: dark curly ponytail with a mustard bow, green and mustard training vest, whistle, heavy boots; sending her stocky bulldog with a red collar charging forward.
+- Sana the X-Ray Technician: dark hair with violet accents, blue and amber protective apron; aiming a handheld scanner that reveals cyan radiographic bones.
+- Hana the Pharmacist: curly brown updo, glasses, cream lab coat; hurling jade and violet vials that burst into coloured fumes.
+- Idris the Author: silver-streaked hair, round glasses, short beard, teal coat, burgundy scarf; writing in the air with an oversized quill as golden letters fly from a worn manuscript.
+- Samira the Paleontologist: braided dark curls, gold earring, tan field coat, teal scarf; swinging a fossil tool as ivory bones rise with turquoise sparks.
+- Mira the Meteorologist: dark violet hair with a gold compass ornament, cobalt weather cape, gold wind vane; calling wind, rain and a yellow lightning bolt.
 
-Composition: keep the TOP CENTRE third calmer and less detailed (sky, light rays, soft glow) because the game title will be placed there. Keep the very bottom edge simple too. The fight's focal point is the lower middle.
+Behind them, smaller and slightly hazier, a crowd of the rest of the roster joins the clash with their work tools as weapons (a chef's cleaver, a firefighter's axe, a welder's torch, a scientist's glowing flask, giant tailor's scissors), so the SR heroes clearly read as the headliners.
+
+Effects: painterly glows in each hero's colours with warm gold highlights, speed lines, dust, sparks from clashing tools, flying coins, and a few glowing collectible cards (purple, blue, green, gold) floating in the air. Light rays from the top. Strong depth: big characters in front, smaller ones behind, soft atmospheric haze in the distance.
+
+Composition: keep the TOP CENTRE third calm and less detailed (sky, light rays, soft glow) because the game logo goes there. Keep the very bottom edge simple. The fight's focal point is the lower middle.
 
 No text, no letters, no logos, no numbers, no UI, no borders, no watermark.
 ```
 
 ## 2. Landing poster: portrait (9:16)
 
+Same attachments as the landscape poster.
+
 ```
-Match the art style of the attached images exactly: original hand-painted 2D game art for a mobile action RPG, chibi characters with big heads and small bodies, clean dark warm-brown outlines (#2a1d14), cel shading with 2–3 tones plus a soft rim light, saturated warm colours, painted texture (not flat vector, not 3D, not pixel art).
+Match the attached Job Wars SR reference art exactly in style: painterly semi-realistic anime rendering on solid chibi bodies about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette, cinematic depth. Not flat cartoon, not 3D, not pixel art. Every character keeps the exact face, hair and costume from the attached references: distinct individuals, never one shared face.
 
-Create the phone version of the key-art poster for an auto-battle game called Job Wars, where real-world jobs fight as RPG heroes. Tall portrait image, 9:16.
+Create the phone version of the key-art banner for Job Wars, an auto-battle game where real-world jobs fight as RPG heroes. Tall portrait image, 9:16.
 
-Scene: a sunlit stone arena with low brick walls, crates, barrels and vines. A tall vertical pile-up of a battle: in the lower half, the hero trio from the attached images charges toward the viewer (a Chef swinging a cleaver, a Firefighter with an axe, a Nurse with defibrillator paddles), with more chibi workers behind and above them leaping in from both sides: a Builder with a sledgehammer, an Electrician with crackling lightning, a Police officer with a riot shield, a Farmer with a scythe, a Scientist throwing a glowing flask, a Musician with an electric guitar, an Artist splashing paint, a Waiter flinging a tray, a Lawyer with a giant gavel, a Merchant tossing gold coins.
+Scene: a sunlit stone arena with low brick walls, crates, barrels and vines. A tall vertical pile-up of a battle: Aveline, Malik and Renata with her bulldog charge toward the viewer in the lower half; the other SR heroes leap in from both sides and above (Ari boosting high, Mira in the storm, Lucian in the light).
 
-Effects: speed lines, dust, sparks, flying coins, glowing buff cards (purple, blue, green) floating upward, light rays from above.
+Feature the ten new SR heroes as the stars, large and in front, each instantly recognisable and matching the attached references exactly:
+- Aveline the Royal Guard (centre, leading the charge): red braids, burgundy uniform, ivory plate guards, bronze kite shield, silver lance with a crimson charge trail.
+- Malik the Boxer: heavy muscular build, cropped curls, full beard, coral-red gloves, navy shorts; throwing an uppercut with a warm orange impact burst.
+- Ari the Astronaut: short dark curls, freckles, gold hoop earring, clear helmet, pearl suit with lavender tubes and copper thrusters; boosting upward in a violet galaxy swirl with gold stars.
+- Lucian the Priest: bald, long white beard, stern deep-set eyes, maroon and cream robes with gold trim; raising a bell and censer in a column of golden sanctuary light.
+- Renata the Animal Trainer: dark curly ponytail with a mustard bow, green and mustard training vest, whistle, heavy boots; sending her stocky bulldog with a red collar charging forward.
+- Sana the X-Ray Technician: dark hair with violet accents, blue and amber protective apron; aiming a handheld scanner that reveals cyan radiographic bones.
+- Hana the Pharmacist: curly brown updo, glasses, cream lab coat; hurling jade and violet vials that burst into coloured fumes.
+- Idris the Author: silver-streaked hair, round glasses, short beard, teal coat, burgundy scarf; writing in the air with an oversized quill as golden letters fly from a worn manuscript.
+- Samira the Paleontologist: braided dark curls, gold earring, tan field coat, teal scarf; swinging a fossil tool as ivory bones rise with turquoise sparks.
+- Mira the Meteorologist: dark violet hair with a gold compass ornament, cobalt weather cape, gold wind vane; calling wind, rain and a yellow lightning bolt.
 
-Composition: keep the TOP QUARTER calm (bright sky, light rays, soft glow) for the game title, and keep the bottom 12% simple (ground, dust) for a "tap to start" button. Characters fill the middle.
+Behind them, smaller and slightly hazier, a crowd of the rest of the roster joins the clash with their work tools as weapons (a chef's cleaver, a firefighter's axe, a welder's torch, a scientist's glowing flask, giant tailor's scissors), so the SR heroes clearly read as the headliners.
+
+Effects: painterly glows in each hero's colours with warm gold highlights, speed lines, dust, sparks from clashing tools, flying coins, and a few glowing collectible cards (purple, blue, green, gold) floating in the air. Light rays from the top.
+
+Composition: keep the TOP QUARTER calm (bright sky, light rays, soft glow) for the game logo, and keep the bottom 12% simple (ground, dust) for a "Tap to start" button. Characters fill the middle.
 
 No text, no letters, no logos, no numbers, no UI, no borders, no watermark.
 ```

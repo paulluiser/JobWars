@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796129703883,
+  "stamp": 1796131209444,
   "characters": {
     "accountant": {
       "rig": {
@@ -7386,8 +7386,7 @@
     "g2-fx-evolution": "cards/fx-epic.webp"
   },
   "poster": {
-    "landscape": "poster/landscape.webp",
-    "portrait": "poster/portrait.webp"
+    "landscape": "poster/landscape.webp"
   },
   "ui": {
     "mode-pvp": "ui/mode-pvp.webp",
