@@ -16,6 +16,8 @@ This document is the build spec. It describes every card, the draft logic, the s
    - an **arena or sky effect** (lightning strike, bumper sparks), or
    - an **aura or status ring** that the existing status chip and FX layer already draw.
 
+   Devices themselves level up visually: every tool has 4 looks (Lv1, Lv2, Lv3, Evolution), each clearly cooler than the last (§8.3).
+
    Example: not "the fighter gets a nail gun" but "a small nail turret is set down where the fighter stands and fires at the nearest rival".
 3. **Not offence-only.** The pool covers every attribute the sim has: damage, defence, block and guard, evasion, sustain, shields, mobility, knockback and weight, crowd control dealt, crowd-control resistance, cooldowns, rage, team play and cleanse. **Offence is at most about a third of the pool.**
 4. **Original.** We borrow genre *mechanics* (levelled picks, slots, evolutions). Every name, item and image is workplace-themed and ours.
@@ -318,7 +320,8 @@ All 18 perks, all 37 existing signatures and all 6 bonus cards **reuse existing 
 | Evolution card icons | 12 | Painted gold-frame variants. Each must read as an upgrade of its tool icon. |
 | S/SR signature icons | 30 | One per new signature; a crop of the hero's own kit or skill art is acceptable as a placeholder |
 | In-arena device sprites | 7 new + 5 recycled | New: thermos, wall clock, megaphone, generator box, wet-floor sign, med kit, caution tape ring. Recycled: drone (`sr-drone`), orbit (`sr-orbit`), turret (`turret` hazard), med pickup (`sr-remedy`), strike (`fx-rod`). |
-| Evolution device variants | 12 | Recolour or extend the tool sprite (gold trim, second unit); paint new only where the evolution shape changes (Field Hospital tent, Rally Speaker stand) |
+| Device level sprites (Lv2, Lv3) | 24 | Two upgraded looks per tool (§8.3). Built as layered add-ons on the Lv1 sprite wherever possible. |
+| Evolution device sprites | 12 | The fourth and coolest look per tool (§8.3); paint new only where the shape changes (Field Hospital tent, Rally Speaker stand) |
 | Frames | 5 | Tool (blue), Perk (green), Evolution (gold, animated shine), Signature (purple), Bonus (paper) |
 | Star pips | 1 sheet | Empty, filled and evolution-ready (glowing) |
 | FX | as needed | Golden draft banner, evolution burst, device spawn puff |
@@ -331,6 +334,48 @@ All new art follows the existing ink-and-paper workplace style (`art/PROMPTS_CAR
 - They are drawn **behind** the fighter, never over the face.
 - They respect the reduced-motion and effects settings.
 - No device is ever attached to the fighter rig.
+
+### 8.3 Devices evolve visually with their level
+
+**Rule:** every tool has **4 in-game looks**: Lv1 → Lv2 → Lv3 → Evolution. Each step must read as clearly cooler from across the arena, not just a tint. The card icon follows the same 4 steps (icon variant plus star pips), so the draft card always shows what the device will look like after the pick.
+
+**Escalation ladder** (applies to every tool, keeps the 4 looks consistent):
+
+| Level | Shape | Material and colour | Motion and FX | Size |
+|---|---|---|---|---|
+| Lv1 | Basic, plain workplace object | Paper, ink, muted team tint | Idle bob only | 100% |
+| Lv2 | Adds one part (antenna, second lens, handle, light) | Brighter team colour, metal trim | Idle loop plus a small charge-up glow before it fires | 110% |
+| Lv3 | Adds a second part and a "pro" detail (stripes, rivets, gauge) | Full team colour, polished metal, small emissive light | Charge-up ring, stronger fire FX, faint trail | 120% |
+| Evolution | New silhouette (doubled unit, larger frame, extra piece) | Gold trim and gold ink outline, animated shine | Unique idle loop, signature fire FX, sparkle particles, evolution burst when it appears | 130% (still ≤ 48 px at 1080p and behind the fighter) |
+
+**Per-tool looks:**
+
+| Tool | Lv1 | Lv2 | Lv3 | Evolution |
+|---|---|---|---|---|
+| Pursuit Drone | Small single-rotor drone (recycled `sr-drone`, 70%) | Twin rotors, blinking light | Quad rotors, side stripes, targeting laser dot | **Escort Squadron**: two gold-trimmed drones flanking the fighter in formation |
+| Junction Box | Grey breaker box icon floating above the fighter; thin strike | Box with a warning sticker; brighter bolt | Box with sparking cables; forked bolt and a scorch mark on the floor | **Power Grid**: gold-trimmed substation box; the bolt arcs between rivals with a crackling line |
+| Nail Turret | Small tripod turret | Taller tripod, ammo box | Armoured shield plate, rotating barrel | **Rivet Battery**: double barrel, gold rivets, muzzle flash ring |
+| Orbit Badge | One paper ID badge orbiting | Laminated badge with lanyard trail | Metal badge with a holo shine | **Security Detail**: two gold badges, and a pulse ring when one absorbs a hit |
+| Shield Generator | Small battery box following on the floor | Box with an antenna | Box with a coil and humming glow lines | **Backup Generator**: larger gold-trimmed generator; its bubble shows a hex pattern and it pulses when it breaks |
+| First-Aid Station | Plain cardboard med kit on the floor | White kit with a red cross and handle | Metal case with a light that blinks while waiting | **Field Hospital**: small tent with a gold cross and a soft healing ring on the floor |
+| Thermos Buddy | Plain thermos | Thermos with a steam puff | Chrome thermos with a gauge and steam trail | **Espresso Machine**: gold-trimmed espresso machine with a cup and swirling steam |
+| Caution Tape | Single tape ring | Double tape ring with cones | Tape ring, cones and a flashing light | **Lockdown**: gold-trimmed barrier with a stamped "X" centre that slams down |
+| Wet Floor Sign | Folded paper sign | Plastic yellow sign with a puddle | Sign with a flashing light and a bigger puddle | **Slip Hazard**: two gold-trimmed signs and a glossy spill with ripples |
+| Bumper Rail | A faint spark on wall bounces | A short spark rail along the wall | A long rail with lights that chase along it | **Pinball Route**: gold rail, with a bright spark that shoots at the rival on every bounce |
+| Wall Clock | Small paper clock face | Wooden clock with a pendulum | Brass clock with a glowing face, and the hands spin when it ticks | **Overtime Clock**: gold clock with a glowing face, a chime ring on each tick and a burst at the overtime start |
+| Megaphone | Paper cone megaphone | Plastic megaphone with a speech bubble | Metal megaphone with sound rings | **Rally Speaker**: gold speaker on a small stand with big sound rings and a banner |
+
+**Moments:**
+- **Level-up:** a 0.4-second "upgrade" puff (spark, then the new sprite pops in), plus a quick ★ pip burst over the device. It plays when the pick resolves, before combat resumes.
+- **Evolution:** a 0.8-second transformation. The old device spins, flashes gold and is replaced, with the gold burst FX and a short "EVOLVED!" text stamp. Under reduced motion it's a simple crossfade.
+
+**Building it (recycle first):**
+- Lv2 and Lv3 are **layered add-ons** (antenna, rotor, light, trim) drawn over the Lv1 sprite and listed per tool in `tools/art/process.ts`, not 24 full repaints. Repaint fully only when the silhouette changes.
+- Recolour layers use the team colour (`f.def.accent`), so one sprite works for Blue and Red.
+- The animated shine and sparkles on evolutions are shared FX (`fx-epic`, the existing pick burst), not per-sprite animation.
+- Perks have no in-arena sprite. Their level shows only on the card and in the HUD slot (star pips), which keeps the arena readable.
+
+**Readability:** each level must be distinguishable at phone size (390×844) in a screenshot test. Effects settings "Reduced" keeps the shapes but drops particles and trails.
 
 ---
 
@@ -415,8 +460,9 @@ Giant Mode is retired specifically because it changes the fighter's size, which 
 7. **Determinism:** the same seed and pick log give the same offers, loadout and match result; `runGacha` → `replayGacha` round-trips.
 8. **Legacy:** a recorded `?g=` log from the current build replays to the same winner and HP through `cardsLegacy`.
 9. **Sim:** each tool fires on its timer at each level; devices pause in drafts; Orbit Badge absorb happens before block; `ccPower` lengthens statuses within the budget cap; Tag device output uses the 0.6 factor.
-10. **No rig changes:** a static check that no card references fighter skin, rig or size fields (`sizeMul` stays 1 for every new card).
-11. **UI:** the draft overlay and HUD render 6 slots, stars and the golden banner at all 7 audit viewports with zero truncation.
+10. **Device looks:** each tool resolves a distinct sprite key for Lv1, Lv2, Lv3 and Evolution; a level-up or evolution emits a `device` event that triggers the upgrade FX; replays show the same looks at the same moments.
+11. **No rig changes:** a static check that no card references fighter skin, rig or size fields (`sizeMul` stays 1 for every new card).
+12. **UI:** the draft overlay and HUD render 6 slots, stars and the golden banner at all 7 audit viewports with zero truncation.
 
 ---
 
@@ -429,7 +475,7 @@ Giant Mode is retired specifically because it changes the fighter's size, which 
 | 3 | Evolutions E1–E12, golden drafts, CPU smart picks | Golden drafts work in Duel, Tag and Royale |
 | 4 | Signatures: retune the 37, add 30 for S/SR heroes | All 60 heroes have a signature |
 | 5 | UI: card faces, loadout tray, HUD slots, library Cards tab, coach marks | Truncation check at 7 viewports passes |
-| 6 | Art: 3 tool icons, 12 evolution icons, 30 signature icons, 7 device sprites, frames, pips | Manifest updated; no placeholder glyphs left |
+| 6 | Art: 3 tool icons, 12 evolution icons, 30 signature icons, 7 device sprites, Lv2/Lv3 add-on layers for all 12 tools, 12 evolution device sprites, level-up and evolution FX, frames, pips | Manifest updated; every tool shows 4 distinct looks; no placeholder glyphs left |
 | 7 | Balance: `tune:gacha`, `gachastats`, `cardstats` until §9 targets hold | Targets met at 4,000 matches |
 | 8 | Ship: `npm run pvp:version`, Worker redeploy, frontend deploy, update `docs/HANDOFF.md` §5.6–5.7 | Live PvP Gacha room works on two browsers |
 
