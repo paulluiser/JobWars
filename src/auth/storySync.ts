@@ -13,12 +13,14 @@ async function sync(id: string) {
   if (authUser?.id !== id) return;
   const marker = `storyProgress:migrated:${id}`;
   const migrated = localStorage.getItem(marker) === '1';
+  const localKey = `storyProgress:${id}`;
+  const localBefore = localStorage.getItem(localKey);
   const merged = mergeProgress(data?.progress, loadProgress(), ...(migrated ? [] : [guestProgress()]));
   const { error: writeError } = await supabase.from('story_saves').upsert({ user_id: id, version: 1, progress: merged });
   if (writeError) { storySyncError = writeError.message; return; }
   if (authUser?.id !== id) return;
   storySyncError = '';
-  saveProgress(merged, false);
+  saveProgress(localStorage.getItem(localKey) === localBefore ? merged : mergeProgress(merged, loadProgress()), false);
   if (!migrated) localStorage.setItem(marker, '1');
   onChanged();
 }
