@@ -35,9 +35,9 @@ const WEAPON: Record<string, ImpactKind> = {
   chef: 'blunt', builder: 'blunt', mechanic: 'blunt', plumber: 'blunt', police: 'blunt', athlete: 'blunt',
   boxer: 'blunt', 'pastry-sculptor': 'blunt', cleaner: 'blunt', courier: 'blunt', waiter: 'blunt', lawyer: 'blunt',
   'customs-inspector': 'blunt', astronaut: 'blunt', priest: 'blunt', merchant: 'blunt', accountant: 'blunt',
-  choreographer: 'blunt', 'animal-trainer': 'blunt', glassblower: 'blunt',
+  choreographer: 'blunt', 'animal-trainer': 'blunt', glassblower: 'blunt', 'deep-sea-diver': 'blunt', zookeeper: 'blunt',
   // axes, scythes, shears and blades
-  firefighter: 'slash', farmer: 'slash', barber: 'slash', 'stage-magician': 'slash',
+  firefighter: 'slash', farmer: 'slash', barber: 'slash', 'stage-magician': 'slash', butcher: 'slash',
   // picks, needles, scalpels, lances, hooks, pointers and bullets
   miner: 'pierce', tailor: 'pierce', doctor: 'pierce', nurse: 'pierce', jeweler: 'pierce', locksmith: 'pierce',
   'royal-guard': 'pierce', engineer: 'pierce', teacher: 'pierce', fisher: 'pierce', pilot: 'pierce', soldier: 'pierce',

@@ -1,0 +1,563 @@
+{
+  "hero": "butcher",
+  "facing": "screen-right",
+  "status": "art-source",
+  "coordinateNotes": "Atlas rectangles use image pixels. Origin uses pixels relative to the cropped rectangle. Attachment points are approximate normalized coordinates for rigging. Holds are choreography drafts.",
+  "atlases": {
+    "combat": {
+      "image": "combat.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "idle": {
+          "layer": "body",
+          "rect": {
+            "x": 26,
+            "y": 5,
+            "width": 306,
+            "height": 357
+          },
+          "origin": [
+            155,
+            357
+          ],
+          "suggestedHoldMs": 400
+        },
+        "move-a": {
+          "layer": "body",
+          "rect": {
+            "x": 391,
+            "y": 12,
+            "width": 303,
+            "height": 350
+          },
+          "origin": [
+            152,
+            349
+          ],
+          "suggestedHoldMs": 117
+        },
+        "move-b": {
+          "layer": "body",
+          "rect": {
+            "x": 765,
+            "y": 10,
+            "width": 269,
+            "height": 352
+          },
+          "origin": [
+            140,
+            351
+          ],
+          "suggestedHoldMs": 117
+        },
+        "windup": {
+          "layer": "body",
+          "rect": {
+            "x": 1113,
+            "y": 0,
+            "width": 312,
+            "height": 362
+          },
+          "origin": [
+            154,
+            362
+          ],
+          "suggestedHoldMs": 133
+        },
+        "attack": {
+          "layer": "body",
+          "rect": {
+            "x": 30,
+            "y": 368,
+            "width": 304,
+            "height": 354
+          },
+          "origin": [
+            151,
+            350
+          ],
+          "suggestedHoldMs": 100,
+          "attachmentPoints": {
+            "release": [
+              0.88,
+              0.37
+            ]
+          }
+        },
+        "charge": {
+          "layer": "body",
+          "rect": {
+            "x": 372,
+            "y": 374,
+            "width": 323,
+            "height": 348
+          },
+          "origin": [
+            171,
+            348
+          ],
+          "suggestedHoldMs": 233
+        },
+        "active-cast": {
+          "layer": "body",
+          "rect": {
+            "x": 732,
+            "y": 372,
+            "width": 337,
+            "height": 350
+          },
+          "origin": [
+            173,
+            346
+          ],
+          "suggestedHoldMs": 150
+        },
+        "recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 1110,
+            "y": 364,
+            "width": 304,
+            "height": 358
+          },
+          "origin": [
+            157,
+            354
+          ],
+          "suggestedHoldMs": 167
+        },
+        "special-open": {
+          "layer": "body",
+          "rect": {
+            "x": 26,
+            "y": 722,
+            "width": 336,
+            "height": 358
+          },
+          "origin": [
+            155,
+            353
+          ],
+          "suggestedHoldMs": 200
+        },
+        "hit-stagger": {
+          "layer": "body",
+          "rect": {
+            "x": 388,
+            "y": 734,
+            "width": 318,
+            "height": 345
+          },
+          "origin": [
+            155,
+            340
+          ],
+          "suggestedHoldMs": 117
+        },
+        "block": {
+          "layer": "body",
+          "rect": {
+            "x": 727,
+            "y": 756,
+            "width": 318,
+            "height": 321
+          },
+          "origin": [
+            169,
+            316
+          ],
+          "suggestedHoldMs": 150
+        },
+        "knockout": {
+          "layer": "body",
+          "rect": {
+            "x": 1067,
+            "y": 860,
+            "width": 372,
+            "height": 183
+          },
+          "origin": [
+            191,
+            178
+          ],
+          "suggestedHoldMs": 400
+        }
+      }
+    },
+    "skill-layers": {
+      "image": "skill-layers.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "cleaver-release": {
+          "layer": "body",
+          "rect": {
+            "x": 17,
+            "y": 21,
+            "width": 344,
+            "height": 335
+          },
+          "origin": [
+            164,
+            330
+          ],
+          "attachmentPoints": {
+            "release": [
+              0.88,
+              0.4
+            ]
+          }
+        },
+        "blade-duck": {
+          "layer": "body",
+          "rect": {
+            "x": 384,
+            "y": 79,
+            "width": 323,
+            "height": 276
+          },
+          "origin": [
+            159,
+            271
+          ]
+        },
+        "boning-catch": {
+          "layer": "body",
+          "rect": {
+            "x": 743,
+            "y": 12,
+            "width": 324,
+            "height": 345
+          },
+          "origin": [
+            162,
+            340
+          ],
+          "attachmentPoints": {
+            "receivingHand": [
+              0.86,
+              0.43
+            ]
+          }
+        },
+        "cross-toss": {
+          "layer": "body",
+          "rect": {
+            "x": 1121,
+            "y": 17,
+            "width": 302,
+            "height": 340
+          },
+          "origin": [
+            146,
+            335
+          ],
+          "attachmentPoints": {
+            "release": [
+              0.85,
+              0.41
+            ]
+          }
+        },
+        "chop": {
+          "layer": "body",
+          "rect": {
+            "x": 20,
+            "y": 382,
+            "width": 321,
+            "height": 336
+          },
+          "origin": [
+            161,
+            331
+          ],
+          "attachmentPoints": {
+            "bladeGrip": [
+              0.72,
+              0.56
+            ]
+          }
+        },
+        "whiff-catch": {
+          "layer": "body",
+          "rect": {
+            "x": 389,
+            "y": 370,
+            "width": 315,
+            "height": 348
+          },
+          "origin": [
+            154,
+            343
+          ],
+          "attachmentPoints": {
+            "receivingHand": [
+              0.8,
+              0.42
+            ]
+          }
+        },
+        "trimming-knife": {
+          "layer": "projectile",
+          "rect": {
+            "x": 789,
+            "y": 518,
+            "width": 230,
+            "height": 58
+          },
+          "origin": [
+            115,
+            29
+          ]
+        },
+        "boning-knife": {
+          "layer": "projectile",
+          "rect": {
+            "x": 1130,
+            "y": 505,
+            "width": 276,
+            "height": 69
+          },
+          "origin": [
+            138,
+            35
+          ]
+        },
+        "cleaver": {
+          "layer": "projectile",
+          "rect": {
+            "x": 18,
+            "y": 834,
+            "width": 326,
+            "height": 143
+          },
+          "origin": [
+            189,
+            72
+          ]
+        },
+        "outbound-trail": {
+          "layer": "back",
+          "rect": {
+            "x": 373,
+            "y": 792,
+            "width": 343,
+            "height": 236
+          },
+          "origin": [
+            172,
+            118
+          ]
+        },
+        "return-trail": {
+          "layer": "back",
+          "rect": {
+            "x": 758,
+            "y": 797,
+            "width": 308,
+            "height": 204
+          },
+          "origin": [
+            154,
+            102
+          ]
+        },
+        "chopping-block": {
+          "layer": "object",
+          "rect": {
+            "x": 1118,
+            "y": 808,
+            "width": 299,
+            "height": 195
+          },
+          "origin": [
+            149,
+            190
+          ]
+        }
+      }
+    }
+  },
+  "identity": {
+    "bust": "bust.png",
+    "avatar": "avatar.png",
+    "icons": {
+      "passive": "passive-icon.png",
+      "active": "active-icon.png",
+      "special": "special-icon.png"
+    }
+  },
+  "effects": {
+    "knife-aircut": {
+      "image": "knife-aircut.png",
+      "layer": "back",
+      "origin": [
+        147,
+        48
+      ]
+    },
+    "blade-charge": {
+      "image": "blade-charge.png",
+      "layer": "back",
+      "origin": [
+        152,
+        112
+      ]
+    },
+    "steel-impact": {
+      "image": "steel-impact.png",
+      "layer": "front",
+      "origin": [
+        148,
+        98
+      ]
+    }
+  },
+  "moves": {
+    "basic": {
+      "frames": [
+        {
+          "pose": "windup",
+          "holdMs": 110,
+          "layers": []
+        },
+        {
+          "pose": "attack",
+          "holdMs": 100,
+          "layers": [
+            "trimming-knife",
+            "knife-aircut",
+            "steel-impact"
+          ]
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 140,
+          "layers": []
+        }
+      ],
+      "chargeLayers": [
+        "blade-charge"
+      ]
+    },
+    "passiveLayers": [
+      "return-trail",
+      "steel-impact"
+    ],
+    "active": {
+      "clock": "combat",
+      "frames": [
+        {
+          "pose": "active-cast",
+          "holdMs": 150,
+          "layers": [
+            "boning-knife",
+            "outbound-trail"
+          ],
+          "motion": "Narrow outbound path and return path."
+        },
+        {
+          "pose": "cross-toss",
+          "holdMs": 190,
+          "layers": [
+            "cleaver",
+            "outbound-trail"
+          ],
+          "motion": "Broad outgoing loop with an independent pivot."
+        },
+        {
+          "pose": "boning-catch",
+          "holdMs": 145,
+          "layers": [
+            "return-trail"
+          ],
+          "motion": "Show the catch only at the returning contact."
+        }
+      ]
+    },
+    "special": {
+      "name": "Back to the Block",
+      "warning": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "special-open",
+            "holdMs": 190,
+            "layers": [
+              "outbound-trail"
+            ]
+          },
+          {
+            "pose": "cleaver-release",
+            "holdMs": 140,
+            "layers": [
+              "cleaver",
+              "outbound-trail"
+            ],
+            "motion": "Throw into the announced live lane."
+          }
+        ]
+      },
+      "hit": {
+        "clock": "sequence",
+        "frames": [
+          {
+            "pose": "blade-duck",
+            "holdMs": 150,
+            "layers": [
+              "cleaver",
+              "return-trail"
+            ]
+          },
+          {
+            "pose": "boning-catch",
+            "holdMs": 140,
+            "layers": [
+              "boning-knife",
+              "return-trail"
+            ]
+          },
+          {
+            "pose": "cross-toss",
+            "holdMs": 180,
+            "layers": [
+              "cleaver",
+              "boning-knife",
+              "outbound-trail"
+            ],
+            "motion": "Stagger two crossings on independent paths."
+          },
+          {
+            "pose": "chop",
+            "holdMs": 240,
+            "layers": [
+              "cleaver",
+              "chopping-block",
+              "steel-impact"
+            ],
+            "motion": "Attach the cleaver to the grip for the final downward cut."
+          },
+          {
+            "pose": "recovery",
+            "holdMs": 150,
+            "layers": []
+          }
+        ]
+      },
+      "miss": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "whiff-catch",
+            "holdMs": 210,
+            "layers": [
+              "cleaver",
+              "return-trail"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

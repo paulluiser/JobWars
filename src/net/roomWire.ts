@@ -50,6 +50,9 @@ export interface Checkpoint {
   tick: number;
   hash: string;
 }
+export interface RepairCheckpoint extends Checkpoint {
+  pick?: number;
+}
 export interface Outcome extends Checkpoint {
   winner: BattleSide | -1;
 }
@@ -86,7 +89,7 @@ export interface RoomView {
   inputs?: ManualEvent[];
   reported: number | null;
   result: Outcome | null;
-  repair: Checkpoint | null;
+  repair: RepairCheckpoint | null;
 }
 export type RoomAction =
   | ({ t: 'input'; match: number } & ManualInput)

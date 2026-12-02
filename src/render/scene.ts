@@ -1,5 +1,6 @@
 import { ACTIVE_HAZARD_ART, skillArtKey } from './skillSheet';
-import { COMBAT_PACE } from '../sim/constants';
+import { COMBAT_PACE, DT } from '../sim/constants';
+import { GORILLA_SLAM_TIME, SSR_ACTOR } from '../sim/kitsSsr';
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
 import { arenaArt, propTex, type ArenaArt } from './art';
 import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
@@ -7,8 +8,8 @@ import { DEPTH } from './depth';
 import { ARENA_W, TAG_SCALE } from '../sim/constants';
 import { TOOLS } from '../data/cardFamilies';
 import type { Sim } from '../sim/sim';
-import type { BattleSide, Fighter } from '../sim/types';
-import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS } from './fighterView';
+import type { BattleSide, Fighter, SimEvent } from '../sim/types';
+import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS, VIS } from './fighterView';
 import { Fx } from './fx';
 import type { Juice } from './juice';
 
@@ -36,6 +37,10 @@ export function portraitHeightFor(vw: number, vh: number) {
 }
 
 const WALL_H = 110;
+// Projected adult silhouette lengths relative to Calder's 154px idle at normal duel scale.
+const ANIMAL_SIZE: Record<string, number> = { rhino: 312, gorilla: 177, macaw: 104 };
+
+type SsrLayer = Extract<SimEvent, { type: 'ssr-layer' }>;
 
 /** Pixi scene: square arena (a box the fighters bounce around in), y-sorted entities, camera. */
 export class Scene {
@@ -49,6 +54,8 @@ export class Scene {
 
   private entities = new Container();
   private overFx = new Container();
+  private ssrBack = new Container();
+  private ssrLayers: { cue: SsrLayer; sprite?: Sprite }[] = [];
   private groundLayer!: Container;
   private reachRings = TEAM_COLORS.map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
@@ -85,7 +92,7 @@ export class Scene {
       ring.visible = false;
       groundFx.addChild(ring);
     }
-    this.world.addChild(this.floor, groundFx, this.entities, this.overFx);
+    this.world.addChild(this.floor, groundFx, this.ssrBack, this.entities, this.overFx);
     this.app.stage.addChild(this.world);
     this.fx = new Fx(this.app.renderer, groundFx, this.overFx);
     this.arena = arenaArt();
@@ -245,6 +252,8 @@ export class Scene {
     this.views = sim.fighters.map((f) => new FighterView(f, this.fx, this.juice, size));
     for (const v of this.views) this.entities.addChild(v.root);
     this.fx.clear();
+    for (const { sprite } of this.ssrLayers) sprite?.destroy();
+    this.ssrLayers = [];
     for (const g of this.hazardViews.values()) g.destroy();
     this.hazardViews.clear();
     for (const sp of this.hazardProps.values()) sp.destroy();
@@ -281,6 +290,69 @@ export class Scene {
     return true;
   }
   private time = 0;
+
+  cueSsrLayer(cue: SsrLayer) {
+    this.ssrLayers.push({ cue });
+  }
+
+  private drawSsrLayers(sim: Sim) {
+    this.ssrLayers = this.ssrLayers.filter(layer => {
+      const { cue } = layer;
+      const a = sim.fighters[cue.a], b = sim.fighters[cue.b];
+      const p = Math.max(0, ((cue.sequence ? sim.tick * DT : sim.t) - cue.at) / cue.duration);
+      const oldSuggestion = cue.prop === 'suggestion' && cue.duration === 5 &&
+        (a.kit.ssrMarked !== cue.b || (a.kit.ssrMarkedUntil ?? 0) <= sim.t);
+      if (p >= 1 || oldSuggestion || sim.battlefield(a) !== this.viewedBattlefield) {
+        layer.sprite?.destroy();
+        return false;
+      }
+      const texture = propTex(skillArtKey(a.def.id, cue.prop));
+      if (!texture) return true;
+      if (!layer.sprite) {
+        layer.sprite = new Sprite(texture);
+        (cue.layer === 'front' ? this.overFx : cue.layer === 'back' ? this.ssrBack : this.groundLayer).addChild(layer.sprite);
+      }
+      const sprite = layer.sprite;
+      const tether = cue.prop === 'tether';
+      const blade = cue.prop === 'cleaver' || cue.prop === 'boning-knife';
+      const trajectory = cue.follow && blade && cue.a !== cue.b;
+      const head = this.views[b.idx].point('head');
+      let x = cue.follow ? b.x : cue.x;
+      let y = cue.follow ? head.y + (cue.duration === 5 ? -17 : 34) / DEPTH.k - (b.kit.ssrLift ?? 0) : cue.y;
+      let angle = cue.angle ?? 0, width = cue.width;
+      if (tether) {
+        const from = this.views[a.idx].point('attack');
+        const to = this.views[b.idx].point('chest');
+        x = (from.x + to.x) * .5;
+        y = (from.y + to.y) * .5;
+        angle = Math.atan2((to.y - from.y) * DEPTH.k, to.x - from.x);
+        width = Math.hypot(to.x - from.x, (to.y - from.y) * DEPTH.k);
+      } else if (trajectory) {
+        const returning = (Math.cos(angle) < 0) !== (b.x < a.x);
+        const progress = returning ? 1 - p : p;
+        x = a.x + (b.x - a.x) * progress;
+        y = a.y + (b.y - a.y) * progress - (55 + Math.sin(p * Math.PI) * 38) / DEPTH.k;
+        angle += p * Math.PI * 3;
+      } else if (cue.prop === 'worker-cluster' || cue.prop === 'queen') {
+        x += Math.sin(p * Math.PI * 2 + angle * 3) * 28 * p;
+        y -= (24 + 68 * p) / DEPTH.k;
+        angle *= 1 + p;
+      } else if (!cue.follow && cue.layer !== 'ground' && !texture.defaultAnchor?.y) {
+        y -= 24 / DEPTH.k;
+      }
+      const expand = cue.prop === 'pressure-ring' ? .52 + .48 * p : Math.min(1, .75 + p * 2.5);
+      const animal = ANIMAL_SIZE[cue.prop.split('-')[0]];
+      const size = animal ? animal * this.views[a.idx].visualSize / VIS : cue.size;
+      const scale = size * (animal ? 1 : expand) / Math.max(texture.width, texture.height);
+      const facing = animal && Math.cos(angle) < 0 ? -1 : 1;
+      sprite.anchor.set(width && !tether ? 0 : .5, tether || trajectory ? .5 : texture.defaultAnchor?.y ?? .5);
+      sprite.scale.set(width ? width / texture.width : scale * facing, cue.layer === 'ground' ? scale : scale / DEPTH.k);
+      sprite.position.set(x, y);
+      sprite.rotation = animal ? 0 : angle;
+      sprite.alpha = .94 * Math.min(1, (1 - p) * 5);
+      return true;
+    });
+  }
 
   /** Traps on the floor, hooks in flight (read straight from sim state each frame). */
   private drawHazards(sim: Sim) {
@@ -459,6 +531,42 @@ export class Scene {
     const active = skillArtKey(owner, 'active-effect');
     const painted = ACTIVE_HAZARD_ART[h.kind] === owner && propTex(active);
     switch (h.kind) {
+      case 'ssr-actor': {
+        const kind = h.data.actor;
+        const late = h.life - h.age < .16;
+        const step = Math.floor(h.age * 16) % 2;
+        const hives = kind === SSR_ACTOR.hive;
+        const gorilla = kind === SSR_ACTOR.gorilla;
+        const macaw = kind === SSR_ACTOR.macaw;
+        const bee = kind === SSR_ACTOR.swarm || kind === SSR_ACTOR.queen;
+        const blade = kind === SSR_ACTOR.knife || kind === SSR_ACTOR.cleaver;
+        const rhino = kind === SSR_ACTOR.rhino;
+        const names = {
+          [SSR_ACTOR.hive]: h.age < .28 ? 'hive-closed' : 'hive-open',
+          [SSR_ACTOR.swarm]: 'worker-cluster',
+          [SSR_ACTOR.queen]: 'queen',
+          [SSR_ACTOR.knife]: 'boning-knife',
+          [SSR_ACTOR.cleaver]: 'cleaver',
+          [SSR_ACTOR.rhino]: late ? 'rhino-exit' : h.age < .08 ? 'rhino-ready' : step ? 'rhino-stride-a' : 'rhino-stride-b',
+          [SSR_ACTOR.gorilla]: h.age >= .73 ? 'gorilla-exit' : h.age >= GORILLA_SLAM_TIME ? 'gorilla-slam'
+            : h.age >= GORILLA_SLAM_TIME - .11 ? 'gorilla-windup' : step ? 'gorilla-stride' : 'gorilla-ready',
+          [SSR_ACTOR.macaw]: late ? 'macaw-exit' : h.age < .09 ? 'macaw-launch' : step ? 'macaw-upstroke' : 'macaw-downstroke',
+        };
+        const name = names[kind as keyof typeof names];
+        const y = h.y - (macaw ? 69 + 28 * Math.cos(2 * Math.PI * h.age / h.life) : blade ? 61 : bee ? 58 + Math.sin(t * 18 + h.id) * 9 : 0) * k;
+        const team = TEAM_COLORS[sim.fighters[h.owner].team];
+        const animal = ANIMAL_SIZE[name.split('-')[0]];
+        const size = animal ? animal * this.views[h.owner].visualSize / VIS : hives ? 77 : bee ? 75 : 55;
+        const angle = blade ? (h.data.motion ?? h.data.heading) + h.age * 17 : 0;
+        if (!blade && !bee || hives) g.ellipse(h.x, h.y, h.r * .85, h.r * .27 * k).fill({ color: team, alpha: .23 });
+        if (this.propFor(h, skillArtKey(owner, name), h.x, y, size, hives || gorilla || rhino ? this.entities : this.overFx,
+          { rot: angle, anchorY: blade || bee || macaw ? .5 : .93 })) {
+          const sprite = this.hazardProps.get(h.id)!;
+          if (!blade && !hives) sprite.scale.x = Math.abs(sprite.scale.x) * (Math.cos(h.data.heading) >= 0 ? 1 : -1);
+        } else g.circle(h.x, y, h.r * .67).stroke({ color: team, width: 3 });
+        if (hives) g.roundRect(h.x - 20, h.y + 7 * k, 40 * h.data.hp / h.data.maxHp, 3 * k, 1).fill(team);
+        break;
+      }
       case 'sr-fossil':
       case 'sr-bulldog': {
         const dog = h.kind === 'sr-bulldog';
@@ -725,30 +833,37 @@ export class Scene {
     }
   }
 
-  render(sim: Sim, alpha: number, dt: number, simDt: number, viewer?: BattleSide) {
+  render(sim: Sim, alpha: number, dt: number, simDt: number, viewer?: BattleSide, ssrZoom = 1, combatElapsed = simDt) {
     const combatDt = dt * COMBAT_PACE;
     this.time += combatDt;
     this.drawLunarBackdrop(sim, dt, viewer);
     for (const [i, v] of this.views.entries()) {
-      v.root.visible = sim.battlefield(sim.fighters[i]) === this.viewedBattlefield;
+      v.root.visible = sim.battlefield(sim.fighters[i]) === this.viewedBattlefield && !sim.fighters[i].kit.ssrSubmerged;
       v.update(alpha, combatDt, simDt, sim.t);
     }
     this.drawHazards(sim);
-    this.fx.update(combatDt, simDt);
+    this.drawSsrLayers(sim);
+    this.fx.update(combatDt, combatElapsed);
 
     // camera: the whole box is always in view; KO pushes in on the loser
     const fit = this.fit();
     let tx = fit.cx, ty = fit.cy, tz = fit.zoom;
-    if (this.focus) {
-      tx = this.focus.x;
-      ty = this.focus.y;
-      tz = fit.zoom * this.focus.zoomMul;
+    const sequence = sim.cinematic;
+    const a = sequence && sim.fighters[sequence.a], b = sequence && sim.fighters[sequence.b];
+    const entrance = a?.def.id === 'beekeeper' || a?.def.id === 'zookeeper';
+    const look = a && b && ssrZoom > 1 && sim.battlefield(a) === this.viewedBattlefield
+      ? { x: entrance ? a.x : (a.x + b.x) / 2, y: (entrance ? a.y : (a.y + b.y) / 2) - 48 - (b.kit.ssrLift ?? 0) / 2, zoomMul: ssrZoom }
+      : this.focus;
+    if (look) {
+      tx = look.x;
+      ty = look.y;
+      tz = fit.zoom * look.zoomMul;
       // keep the painted arena filling the frame: never pan past its edges
       const hw = Math.max(0, fit.worldW / 2 - fit.aw / 2 / tz), hh = Math.max(0, fit.worldH / 2 - fit.ah / 2 / (tz * DEPTH.k));
       tx = Math.max(fit.cx - hw, Math.min(fit.cx + hw, tx));
       ty = Math.max(fit.cy - hh, Math.min(fit.cy + hh, ty));
     }
-    const k = 1 - Math.exp(-dt * (this.focus ? 6 : 4));
+    const k = 1 - Math.exp(-dt * (look ? 6 : 4));
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
     this.zoom += (tz - this.zoom) * k;

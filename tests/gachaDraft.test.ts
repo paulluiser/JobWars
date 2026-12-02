@@ -1,14 +1,34 @@
 import { expect, test } from 'vitest';
 import { byId, ROSTER } from '../src/data/roster';
 import { BONUS, EVOLUTIONS, FAMILY_BY_ID, FAMILY_CARDS, PERKS, SIGNATURES, TOOLS, paired } from '../src/data/cardFamilies';
+import { replayGacha, runGacha } from '../src/modes/gacha';
 import { REVAMP, applyPick, canPick, cpuPick, evolutionReady, loadoutOf, offersFor } from '../src/modes/gachaDraft';
 
 const jobs = [byId('chef')!];
 const card = (id: string) => FAMILY_BY_ID.get(id)!;
 
-test('all 60 jobs and seven roles have signatures, with paired tools and capped timers', () => {
-  expect([TOOLS.length, PERKS.length, EVOLUTIONS.length, SIGNATURES.length, BONUS.length]).toEqual([12, 18, 12, 67, 6]);
-  expect(new Set(FAMILY_CARDS.map(c => c.id)).size).toBe(115);
+test('headless Gacha picks and replays once when the apply tick starts a cinematic', () => {
+  const previous = REVAMP.liveDrafts;
+  Reflect.set(REVAMP, 'liveDrafts', true);
+  try {
+    const keeper = byId('zookeeper')!;
+    const teams = [[keeper], [keeper]];
+    // With this seed the first Grand Parade starts at tick 1893, six combat seconds after the draft opens.
+    const opts = { draftRules: { schedule: [0, 0, 25.55], goldenPicks: [] } };
+    const { sim, log } = runGacha(teams, 2, undefined, opts);
+    expect(log.filter(p => p.pick === 2)).toHaveLength(2);
+    const held = replayGacha(teams, 2, log, 1894, opts);
+    expect(held.cinematic?.frame).toBe(1);
+    expect(held.pendingDraft?.pick).toBe(2);
+    expect(replayGacha(teams, 2, log, Infinity, opts).checkpoint()).toBe(sim.checkpoint());
+  } finally {
+    Reflect.set(REVAMP, 'liveDrafts', previous);
+  }
+});
+
+test('all 65 jobs and seven roles have signatures, with paired tools and capped timers', () => {
+  expect([TOOLS.length, PERKS.length, EVOLUTIONS.length, SIGNATURES.length, BONUS.length]).toEqual([12, 18, 12, 72, 6]);
+  expect(new Set(FAMILY_CARDS.map(c => c.id)).size).toBe(FAMILY_CARDS.length);
   expect(SIGNATURES.flatMap(c => c.job ?? []).sort()).toEqual(ROSTER.map(c => c.id).sort());
   expect(SIGNATURES.filter(c => c.role)).toHaveLength(7);
   expect(EVOLUTIONS.map(c => c.evolves?.tool).sort()).toEqual(TOOLS.map(c => c.id).sort());

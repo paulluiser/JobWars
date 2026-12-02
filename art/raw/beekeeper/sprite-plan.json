@@ -1,0 +1,537 @@
+{
+  "hero": "beekeeper",
+  "facing": "screen-right",
+  "status": "art-source",
+  "coordinateNotes": "Atlas rectangles use image pixels. Origin uses pixels relative to the cropped rectangle. Attachment points are approximate normalized coordinates for rigging. Holds are choreography drafts.",
+  "atlases": {
+    "combat": {
+      "image": "combat.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "idle": {
+          "layer": "body",
+          "rect": {
+            "x": 82,
+            "y": 4,
+            "width": 239,
+            "height": 346
+          },
+          "origin": [
+            99,
+            341
+          ],
+          "suggestedHoldMs": 400
+        },
+        "move-a": {
+          "layer": "body",
+          "rect": {
+            "x": 425,
+            "y": 7,
+            "width": 234,
+            "height": 342
+          },
+          "origin": [
+            118,
+            337
+          ],
+          "suggestedHoldMs": 117
+        },
+        "move-b": {
+          "layer": "body",
+          "rect": {
+            "x": 770,
+            "y": 8,
+            "width": 246,
+            "height": 341
+          },
+          "origin": [
+            135,
+            336
+          ],
+          "suggestedHoldMs": 117
+        },
+        "windup": {
+          "layer": "body",
+          "rect": {
+            "x": 1126,
+            "y": 18,
+            "width": 269,
+            "height": 332
+          },
+          "origin": [
+            141,
+            327
+          ],
+          "suggestedHoldMs": 133
+        },
+        "attack": {
+          "layer": "body",
+          "rect": {
+            "x": 25,
+            "y": 373,
+            "width": 323,
+            "height": 339
+          },
+          "origin": [
+            156,
+            334
+          ],
+          "suggestedHoldMs": 100,
+          "attachmentPoints": {
+            "smokerSpout": [
+              0.87,
+              0.47
+            ]
+          }
+        },
+        "charge": {
+          "layer": "body",
+          "rect": {
+            "x": 391,
+            "y": 371,
+            "width": 300,
+            "height": 341
+          },
+          "origin": [
+            152,
+            336
+          ],
+          "suggestedHoldMs": 233
+        },
+        "active-cast": {
+          "layer": "body",
+          "rect": {
+            "x": 733,
+            "y": 366,
+            "width": 312,
+            "height": 345
+          },
+          "origin": [
+            172,
+            340
+          ],
+          "suggestedHoldMs": 150
+        },
+        "recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 1159,
+            "y": 364,
+            "width": 242,
+            "height": 347
+          },
+          "origin": [
+            108,
+            342
+          ],
+          "suggestedHoldMs": 167
+        },
+        "special-open": {
+          "layer": "body",
+          "rect": {
+            "x": 27,
+            "y": 731,
+            "width": 302,
+            "height": 341
+          },
+          "origin": [
+            154,
+            336
+          ],
+          "suggestedHoldMs": 200
+        },
+        "hit-stagger": {
+          "layer": "body",
+          "rect": {
+            "x": 401,
+            "y": 738,
+            "width": 253,
+            "height": 331
+          },
+          "origin": [
+            142,
+            326
+          ],
+          "suggestedHoldMs": 117
+        },
+        "block": {
+          "layer": "body",
+          "rect": {
+            "x": 763,
+            "y": 758,
+            "width": 261,
+            "height": 312
+          },
+          "origin": [
+            142,
+            307
+          ],
+          "suggestedHoldMs": 150
+        },
+        "knockout": {
+          "layer": "body",
+          "rect": {
+            "x": 1086,
+            "y": 872,
+            "width": 357,
+            "height": 185
+          },
+          "origin": [
+            181,
+            180
+          ],
+          "suggestedHoldMs": 400
+        }
+      }
+    },
+    "skill-layers": {
+      "image": "skill-layers.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "latch": {
+          "layer": "body",
+          "rect": {
+            "x": 44,
+            "y": 15,
+            "width": 306,
+            "height": 343
+          },
+          "origin": [
+            137,
+            338
+          ],
+          "attachmentPoints": {
+            "hiveLatch": [
+              0.83,
+              0.63
+            ]
+          }
+        },
+        "hive-recoil": {
+          "layer": "body",
+          "rect": {
+            "x": 405,
+            "y": 4,
+            "width": 293,
+            "height": 355
+          },
+          "origin": [
+            138,
+            350
+          ]
+        },
+        "swarm-brace": {
+          "layer": "body",
+          "rect": {
+            "x": 740,
+            "y": 25,
+            "width": 338,
+            "height": 334
+          },
+          "origin": [
+            165,
+            329
+          ]
+        },
+        "queen-rise": {
+          "layer": "body",
+          "rect": {
+            "x": 1147,
+            "y": 3,
+            "width": 266,
+            "height": 356
+          },
+          "origin": [
+            120,
+            351
+          ],
+          "attachmentPoints": {
+            "queenRelease": [
+              0.73,
+              0.3
+            ]
+          }
+        },
+        "direct": {
+          "layer": "body",
+          "rect": {
+            "x": 33,
+            "y": 367,
+            "width": 320,
+            "height": 357
+          },
+          "origin": [
+            148,
+            353
+          ],
+          "attachmentPoints": {
+            "swarmOrigin": [
+              0.89,
+              0.39
+            ]
+          }
+        },
+        "swarm-recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 421,
+            "y": 364,
+            "width": 296,
+            "height": 358
+          },
+          "origin": [
+            122,
+            353
+          ]
+        },
+        "hive-closed": {
+          "layer": "object",
+          "rect": {
+            "x": 776,
+            "y": 431,
+            "width": 264,
+            "height": 276
+          },
+          "origin": [
+            129,
+            271
+          ]
+        },
+        "hive-open": {
+          "layer": "object",
+          "rect": {
+            "x": 1140,
+            "y": 369,
+            "width": 265,
+            "height": 338
+          },
+          "origin": [
+            127,
+            333
+          ]
+        },
+        "worker-cluster": {
+          "layer": "actor",
+          "rect": {
+            "x": 16,
+            "y": 745,
+            "width": 329,
+            "height": 327
+          },
+          "origin": [
+            165,
+            322
+          ]
+        },
+        "queen": {
+          "layer": "actor",
+          "rect": {
+            "x": 385,
+            "y": 759,
+            "width": 326,
+            "height": 284
+          },
+          "origin": [
+            158,
+            279
+          ]
+        },
+        "pollen-lane": {
+          "layer": "ground",
+          "rect": {
+            "x": 736,
+            "y": 827,
+            "width": 339,
+            "height": 180
+          },
+          "origin": [
+            170,
+            90
+          ]
+        },
+        "smoke-sting": {
+          "layer": "projectile",
+          "rect": {
+            "x": 1092,
+            "y": 793,
+            "width": 343,
+            "height": 198
+          },
+          "origin": [
+            172,
+            99
+          ]
+        }
+      }
+    }
+  },
+  "identity": {
+    "bust": "bust.png",
+    "avatar": "avatar.png",
+    "icons": {
+      "passive": "passive-icon.png",
+      "active": "active-icon.png",
+      "special": "special-icon.png"
+    }
+  },
+  "effects": {
+    "smoker-puff": {
+      "image": "smoker-puff.png",
+      "layer": "projectile",
+      "origin": [
+        132,
+        76
+      ]
+    },
+    "smoker-charge": {
+      "image": "smoker-charge.png",
+      "layer": "projectile",
+      "origin": [
+        153,
+        106
+      ]
+    },
+    "smoker-impact": {
+      "image": "smoker-impact.png",
+      "layer": "front",
+      "origin": [
+        150,
+        86
+      ]
+    }
+  },
+  "moves": {
+    "basic": {
+      "frames": [
+        {
+          "pose": "windup",
+          "holdMs": 120,
+          "layers": []
+        },
+        {
+          "pose": "attack",
+          "holdMs": 100,
+          "layers": [
+            "smoker-puff",
+            "smoker-impact"
+          ]
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 140,
+          "layers": []
+        }
+      ],
+      "chargeLayers": [
+        "smoker-charge"
+      ]
+    },
+    "passiveLayers": [
+      "passive-icon"
+    ],
+    "active": {
+      "clock": "combat",
+      "frames": [
+        {
+          "pose": "latch",
+          "holdMs": 130,
+          "layers": [
+            "hive-closed"
+          ]
+        },
+        {
+          "pose": "direct",
+          "holdMs": 180,
+          "layers": [
+            "hive-open",
+            "pollen-lane"
+          ],
+          "motion": "Launch workers along the marked path."
+        },
+        {
+          "pose": "swarm-recovery",
+          "holdMs": 130,
+          "layers": [
+            "worker-cluster",
+            "smoke-sting"
+          ]
+        }
+      ]
+    },
+    "special": {
+      "name": "Queen's Procession",
+      "warning": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "special-open",
+            "holdMs": 160,
+            "layers": [
+              "hive-closed"
+            ]
+          }
+        ]
+      },
+      "hold": {
+        "clock": "sequence",
+        "frames": [
+          {
+            "pose": "latch",
+            "holdMs": 150,
+            "layers": [
+              "hive-closed"
+            ]
+          },
+          {
+            "pose": "hive-recoil",
+            "holdMs": 130,
+            "layers": [
+              "hive-open"
+            ]
+          },
+          {
+            "pose": "swarm-brace",
+            "holdMs": 170,
+            "layers": [
+              "worker-cluster"
+            ],
+            "motion": "Workers spiral as the coat swings."
+          },
+          {
+            "pose": "queen-rise",
+            "holdMs": 170,
+            "layers": [
+              "queen",
+              "worker-cluster"
+            ],
+            "motion": "Queen rises from the palm anchor."
+          }
+        ]
+      },
+      "deployment": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "direct",
+            "holdMs": 220,
+            "layers": [
+              "pollen-lane",
+              "queen",
+              "worker-cluster"
+            ],
+            "motion": "Two dodgeable offset trails resolve on independent paths."
+          },
+          {
+            "pose": "swarm-recovery",
+            "holdMs": 160,
+            "layers": [
+              "hive-open"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

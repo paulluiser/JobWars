@@ -1,0 +1,553 @@
+{
+  "hero": "deep-sea-diver",
+  "facing": "screen-right",
+  "status": "art-source",
+  "coordinateNotes": "Atlas rectangles use image pixels. Origin uses pixels relative to the cropped rectangle. Attachment points are approximate normalized coordinates for rigging. Holds are choreography drafts.",
+  "atlases": {
+    "combat": {
+      "image": "combat.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "idle": {
+          "layer": "body",
+          "rect": {
+            "x": 46,
+            "y": 4,
+            "width": 254,
+            "height": 342
+          },
+          "origin": [
+            135,
+            337
+          ],
+          "suggestedHoldMs": 400
+        },
+        "move-a": {
+          "layer": "body",
+          "rect": {
+            "x": 412,
+            "y": 13,
+            "width": 262,
+            "height": 338
+          },
+          "origin": [
+            131,
+            333
+          ],
+          "suggestedHoldMs": 117
+        },
+        "move-b": {
+          "layer": "body",
+          "rect": {
+            "x": 762,
+            "y": 10,
+            "width": 285,
+            "height": 340
+          },
+          "origin": [
+            143,
+            335
+          ],
+          "suggestedHoldMs": 117
+        },
+        "windup": {
+          "layer": "body",
+          "rect": {
+            "x": 1126,
+            "y": 34,
+            "width": 292,
+            "height": 312
+          },
+          "origin": [
+            141,
+            307
+          ],
+          "suggestedHoldMs": 133
+        },
+        "attack": {
+          "layer": "body",
+          "rect": {
+            "x": 21,
+            "y": 368,
+            "width": 339,
+            "height": 339
+          },
+          "origin": [
+            160,
+            334
+          ],
+          "suggestedHoldMs": 100
+        },
+        "charge": {
+          "layer": "body",
+          "rect": {
+            "x": 397,
+            "y": 373,
+            "width": 300,
+            "height": 334
+          },
+          "origin": [
+            146,
+            329
+          ],
+          "suggestedHoldMs": 233
+        },
+        "active-cast": {
+          "layer": "body",
+          "rect": {
+            "x": 731,
+            "y": 406,
+            "width": 363,
+            "height": 195
+          },
+          "origin": [
+            178,
+            190
+          ],
+          "suggestedHoldMs": 150
+        },
+        "recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 1127,
+            "y": 423,
+            "width": 301,
+            "height": 287
+          },
+          "origin": [
+            144,
+            282
+          ],
+          "suggestedHoldMs": 167
+        },
+        "special-open": {
+          "layer": "body",
+          "rect": {
+            "x": 44,
+            "y": 725,
+            "width": 286,
+            "height": 341
+          },
+          "origin": [
+            137,
+            336
+          ],
+          "suggestedHoldMs": 200,
+          "attachmentPoints": {
+            "gauntletSeam": [
+              0.51,
+              0.56
+            ]
+          }
+        },
+        "hit-stagger": {
+          "layer": "body",
+          "rect": {
+            "x": 386,
+            "y": 727,
+            "width": 311,
+            "height": 339
+          },
+          "origin": [
+            157,
+            334
+          ],
+          "suggestedHoldMs": 117
+        },
+        "block": {
+          "layer": "body",
+          "rect": {
+            "x": 751,
+            "y": 769,
+            "width": 275,
+            "height": 297
+          },
+          "origin": [
+            145,
+            292
+          ],
+          "suggestedHoldMs": 150
+        },
+        "knockout": {
+          "layer": "body",
+          "rect": {
+            "x": 1068,
+            "y": 855,
+            "width": 376,
+            "height": 184
+          },
+          "origin": [
+            190,
+            179
+          ],
+          "suggestedHoldMs": 400
+        }
+      }
+    },
+    "skill-layers": {
+      "image": "skill-layers.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "dive-start": {
+          "layer": "body",
+          "rect": {
+            "x": 7,
+            "y": 86,
+            "width": 352,
+            "height": 266
+          },
+          "origin": [
+            176,
+            133
+          ],
+          "attachmentPoints": {
+            "wake": [
+              0.48,
+              0.86
+            ]
+          }
+        },
+        "dive-travel": {
+          "layer": "body",
+          "rect": {
+            "x": 372,
+            "y": 93,
+            "width": 356,
+            "height": 197
+          },
+          "origin": [
+            178,
+            99
+          ]
+        },
+        "emerge": {
+          "layer": "body",
+          "rect": {
+            "x": 773,
+            "y": 24,
+            "width": 274,
+            "height": 338
+          },
+          "origin": [
+            137,
+            169
+          ],
+          "attachmentPoints": {
+            "pressureOrigin": [
+              0.51,
+              0.82
+            ]
+          }
+        },
+        "lift": {
+          "layer": "body",
+          "rect": {
+            "x": 1139,
+            "y": 3,
+            "width": 246,
+            "height": 348
+          },
+          "origin": [
+            123,
+            174
+          ],
+          "attachmentPoints": {
+            "leadGauntlet": [
+              0.67,
+              0.18
+            ],
+            "targetCarry": [
+              0.77,
+              0.27
+            ]
+          }
+        },
+        "slam": {
+          "layer": "body",
+          "rect": {
+            "x": 45,
+            "y": 378,
+            "width": 303,
+            "height": 290
+          },
+          "origin": [
+            152,
+            145
+          ],
+          "attachmentPoints": {
+            "gauntlets": [
+              0.53,
+              0.8
+            ],
+            "floorImpact": [
+              0.52,
+              0.97
+            ]
+          }
+        },
+        "whiff-recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 392,
+            "y": 398,
+            "width": 322,
+            "height": 304
+          },
+          "origin": [
+            151,
+            299
+          ]
+        },
+        "valve-vent": {
+          "layer": "back",
+          "rect": {
+            "x": 792,
+            "y": 412,
+            "width": 236,
+            "height": 272
+          },
+          "origin": [
+            118,
+            136
+          ]
+        },
+        "dive-wake": {
+          "layer": "ground",
+          "rect": {
+            "x": 1104,
+            "y": 462,
+            "width": 316,
+            "height": 181
+          },
+          "origin": [
+            158,
+            91
+          ]
+        },
+        "pressure-ring": {
+          "layer": "ground",
+          "rect": {
+            "x": 9,
+            "y": 854,
+            "width": 343,
+            "height": 125
+          },
+          "origin": [
+            172,
+            63
+          ]
+        },
+        "breach-column": {
+          "layer": "back",
+          "rect": {
+            "x": 400,
+            "y": 730,
+            "width": 285,
+            "height": 334
+          },
+          "origin": [
+            143,
+            329
+          ]
+        },
+        "lift-curtain": {
+          "layer": "front",
+          "rect": {
+            "x": 738,
+            "y": 767,
+            "width": 307,
+            "height": 277
+          },
+          "origin": [
+            154,
+            139
+          ]
+        },
+        "slam-impact": {
+          "layer": "front",
+          "rect": {
+            "x": 1089,
+            "y": 839,
+            "width": 352,
+            "height": 171
+          },
+          "origin": [
+            176,
+            86
+          ]
+        }
+      }
+    }
+  },
+  "identity": {
+    "bust": "bust.png",
+    "avatar": "avatar.png",
+    "icons": {
+      "passive": "passive-icon.png",
+      "active": "active-icon.png",
+      "special": "special-icon.png"
+    }
+  },
+  "effects": {
+    "gauntlet-trail": {
+      "image": "gauntlet-trail.png",
+      "layer": "back",
+      "origin": [
+        148,
+        52
+      ]
+    },
+    "ballast-charge": {
+      "image": "ballast-charge.png",
+      "layer": "back",
+      "origin": [
+        149,
+        120
+      ]
+    },
+    "gauntlet-impact": {
+      "image": "gauntlet-impact.png",
+      "layer": "front",
+      "origin": [
+        145,
+        103
+      ]
+    }
+  },
+  "moves": {
+    "basic": {
+      "frames": [
+        {
+          "pose": "windup",
+          "holdMs": 133,
+          "layers": []
+        },
+        {
+          "pose": "attack",
+          "holdMs": 100,
+          "layers": [
+            "gauntlet-trail",
+            "gauntlet-impact"
+          ],
+          "motion": "Weight shifts onto the lead boot."
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 167,
+          "layers": []
+        }
+      ],
+      "chargeLayers": [
+        "ballast-charge"
+      ]
+    },
+    "passiveLayers": [
+      "valve-vent"
+    ],
+    "active": {
+      "clock": "combat",
+      "frames": [
+        {
+          "pose": "dive-start",
+          "holdMs": 150,
+          "layers": [
+            "dive-wake"
+          ],
+          "motion": "Drop forward toward the floor plane."
+        },
+        {
+          "pose": "dive-travel",
+          "holdMs": 420,
+          "layers": [
+            "dive-wake"
+          ],
+          "motion": "Track underground while invulnerable and intangible."
+        },
+        {
+          "pose": "emerge",
+          "holdMs": 170,
+          "layers": [
+            "pressure-ring",
+            "lift-curtain"
+          ],
+          "motion": "Lock the rival's position at the rumble. Emerge at that point with vulnerability restored."
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 150,
+          "layers": []
+        }
+      ]
+    },
+    "special": {
+      "name": "From the Abyss",
+      "warning": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "special-open",
+            "holdMs": 220,
+            "layers": [
+              "pressure-ring",
+              "valve-vent"
+            ],
+            "motion": "Strike the gauntlets and expand the live warning."
+          },
+          {
+            "pose": "emerge",
+            "holdMs": 150,
+            "layers": [
+              "pressure-ring",
+              "breach-column"
+            ]
+          }
+        ]
+      },
+      "hit": {
+        "clock": "sequence",
+        "frames": [
+          {
+            "pose": "lift",
+            "holdMs": 260,
+            "layers": [
+              "breach-column",
+              "lift-curtain"
+            ],
+            "motion": "Lift the swept target on the separate carry anchor and rise with it."
+          },
+          {
+            "pose": "slam",
+            "holdMs": 270,
+            "layers": [
+              "breach-column",
+              "lift-curtain"
+            ],
+            "motion": "Accelerate both gauntlets toward the floor."
+          },
+          {
+            "pose": "recovery",
+            "holdMs": 190,
+            "layers": [
+              "slam-impact"
+            ],
+            "motion": "Contact and water break at the floor."
+          }
+        ]
+      },
+      "miss": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "whiff-recovery",
+            "holdMs": 200,
+            "layers": [
+              "dive-wake"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

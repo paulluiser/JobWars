@@ -4,17 +4,28 @@ import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
 import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
 import { byId } from '../src/data/roster';
 import { draftTick, offersFor } from '../src/modes/gacha';
-import { loadoutOf } from '../src/modes/gachaDraft';
+import { loadoutOf, REVAMP } from '../src/modes/gachaDraft';
+import { SPECIAL } from '../src/sim/manual';
 
 const now = 10_000;
-const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse') => {
+const specialInput = { t: 'input', match: 1, x: 0, y: 0, buttons: SPECIAL } as const;
+const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse', fighter = 'chef') => {
   const room = new Room(mode, now);
   room.sit(1000, now, 'blue');
   room.sit(1000, now, 'red');
-  room.act(0, { t: 'lock', ids: ['chef'], match: 1 }, now);
+  room.act(0, { t: 'lock', ids: [fighter], match: 1 }, now);
   room.act(1, { t: 'lock', ids: [opponent], match: 1 }, now);
   return room;
 };
+
+function liveKeeperDraft() {
+  const room = locked('manualGacha', 'zookeeper', 'zookeeper');
+  room.seed = 15;
+  for (let i = 0; i < 12 && (room.pick !== 6 || !room.live); i++) room.elapse(room.alarmAt);
+  expect(room.pick).toBe(6);
+  expect(room.live).toBeTruthy();
+  return room;
+}
 
 describe('authoritative room', () => {
   it('hides the lineup until both lock, and supports rematching within the same room', () => {
@@ -167,6 +178,116 @@ describe('authoritative room', () => {
     expect(room.pick).toBeLessThan(8);
     expect(room.result?.tick).toBeLessThan(room.boundary);
     expect(room.result?.winner).toBe(0);
+  });
+
+  it('waits for the held combat ticks before settling an online timeout', () => {
+    const room = locked('manual1', 'zookeeper', 'zookeeper');
+    room.seed = 15;
+    const original = room.view(0);
+    expect(room.act(0, specialInput, original.at + 70_000)).toBe(true);
+    expect(room.elapse(room.alarmAt)).toBe(true);
+    expect(room.phase).toBe('fight');
+    expect(room.boundary).toBeGreaterThan(original.boundary);
+
+    const restored = Room.restore(JSON.parse(JSON.stringify(room)));
+    const view = restored.view(0);
+    const client = roomSimulation(view);
+    stepRoom(client, view.log, view.boundary, undefined, view.inputs);
+    expect(client.over).toBe(true);
+    expect(client.tick).toBe(view.boundary);
+    expect(restored.elapse(restored.alarmAt)).toBe(true);
+    expect(restored.result).toEqual({ tick: client.tick, hash: roomCheckpoint(client), winner: client.winner });
+  });
+
+  it('opens an online Gacha draft at the shifted checkpoint', () => {
+    const room = locked('manualGacha', 'zookeeper', 'zookeeper');
+    room.seed = 15;
+    for (let i = 0; i < 10 && (room.phase !== 'fight' || room.pick !== 5); i++) room.elapse(room.alarmAt);
+    expect(room.view(0)).toMatchObject({ phase: 'fight', pick: 5 });
+    expect(room.act(0, specialInput, room.at + 8_000)).toBe(true);
+    for (let i = 0; i < 3 && room.phase === 'fight'; i++) room.elapse(room.alarmAt);
+    const draft = room.view(0);
+    expect(draft).toMatchObject({ phase: 'draft', pick: 6 });
+    expect(draft.tick).toBeGreaterThan(draftTick(6));
+
+    const client = roomSimulation(draft);
+    stepRoom(client, draft.log, draft.tick, undefined, draft.inputs);
+    expect(client.pendingDraft?.pick).toBe(6);
+    room.elapse(room.alarmAt);
+    const resumed = Room.restore(JSON.parse(JSON.stringify(room))).view(0);
+    const reconnected = roomSimulation(resumed);
+    const target = draft.tick + 60;
+    stepRoom(client, resumed.log, target, undefined, resumed.inputs);
+    stepRoom(reconnected, resumed.log, target, undefined, resumed.inputs);
+    expect(roomCheckpoint(reconnected)).toBe(roomCheckpoint(client));
+  });
+
+  it('keeps a live draft open through a cinematic hold', () => {
+    const previous = REVAMP.liveDrafts;
+    Reflect.set(REVAMP, 'liveDrafts', true);
+    try {
+      const room = liveKeeperDraft();
+      const before = room.view(0).live!;
+      expect(room.act(0, specialInput, before.closeAt - 900)).toBe(true);
+      room.elapse(before.closeAt);
+      const shifted = room.view(0).live!;
+      expect(shifted).toBeTruthy();
+      expect(shifted.applyTick).toBeGreaterThan(before.applyTick);
+      expect(shifted.closeAt).toBeGreaterThan(before.closeAt);
+      room.elapse(shifted.closeAt);
+      const view = room.view(0);
+      expect(view.live).toBeNull();
+
+      const client = roomSimulation(view);
+      stepRoom(client, view.log, shifted.applyTick, undefined, view.inputs);
+      expect(client.surges).toBe(6);
+      expect(client.pendingDraft).toBeNull();
+    } finally {
+      Reflect.set(REVAMP, 'liveDrafts', previous);
+    }
+  });
+
+  it('applies confirmed live picks after a hold that starts on the apply tick', () => {
+    const previous = REVAMP.liveDrafts;
+    Reflect.set(REVAMP, 'liveDrafts', true);
+    try {
+      const room = liveKeeperDraft();
+      const { applyTick, closeAt } = room.live!;
+      room.elapse(closeAt);
+      // The command lands on the next tick, then Grand Parade's windup takes 18 ticks.
+      const inputAt = room.at + Math.ceil((applyTick - room.tick - 19) * 1000 / COMBAT_TICKS_PER_SECOND);
+      expect(room.act(0, specialInput, inputAt)).toBe(true);
+      const view = room.view(0);
+      const client = roomSimulation(view);
+      stepRoom(client, view.log, applyTick, undefined, view.inputs);
+      expect(client.cinematic?.frame).toBe(0);
+      expect(client.pendingDraft?.pick).toBe(6);
+      stepRoom(client, view.log, applyTick + client.cinematic!.length, undefined, view.inputs);
+      expect(client.pendingDraft).toBeNull();
+    } finally {
+      Reflect.set(REVAMP, 'liveDrafts', previous);
+    }
+  });
+
+  it('preserves a disputed draft checkpoint when reconnecting after the shifted picks resolve', () => {
+    const room = locked('gacha1', 'zookeeper', 'zookeeper');
+    room.seed = 2;
+    for (let i = 0; i < 12 && (room.phase !== 'draft' || room.pick !== 5); i++) room.elapse(room.alarmAt);
+    const paused = room.view(0);
+    expect(paused).toMatchObject({ phase: 'draft', pick: 5 });
+    expect(paused.tick).toBeGreaterThan(draftTick(5));
+    const report = { t: 'report', match: 1, tick: paused.tick, hash: 'incorrect' } as const;
+    expect(room.act(0, { ...report, hash: 'disputed' }, paused.at - 1)).toBe(true);
+    expect(room.act(1, report, paused.at - 1)).toBe(true);
+    room.elapse(room.alarmAt);
+
+    const view = Room.restore(JSON.parse(JSON.stringify(room))).view(0);
+    expect(view.log.some(pick => pick.pick === 5)).toBe(true);
+    expect(view.repair).toMatchObject({ tick: paused.tick, pick: 5 });
+    const repair = view.repair!;
+    const client = roomSimulation(view);
+    stepRoom(client, view.log.filter(pick => pick.pick < repair.pick!), repair.tick);
+    expect(roomCheckpoint(client)).toBe(repair.hash);
   });
 
 });

@@ -1,0 +1,726 @@
+{
+  "hero": "zookeeper",
+  "facing": "screen-right",
+  "status": "art-source",
+  "coordinateNotes": "Atlas rectangles use image pixels. Origin uses pixels relative to the cropped rectangle. Attachment points are approximate normalized coordinates for rigging. Holds are choreography drafts.",
+  "atlases": {
+    "combat": {
+      "image": "combat.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "idle": {
+          "layer": "body",
+          "rect": {
+            "x": 39,
+            "y": 8,
+            "width": 292,
+            "height": 351
+          },
+          "origin": [
+            142,
+            346
+          ],
+          "suggestedHoldMs": 400
+        },
+        "move-a": {
+          "layer": "body",
+          "rect": {
+            "x": 389,
+            "y": 7,
+            "width": 298,
+            "height": 349
+          },
+          "origin": [
+            154,
+            344
+          ],
+          "suggestedHoldMs": 117
+        },
+        "move-b": {
+          "layer": "body",
+          "rect": {
+            "x": 742,
+            "y": 10,
+            "width": 318,
+            "height": 345
+          },
+          "origin": [
+            163,
+            340
+          ],
+          "suggestedHoldMs": 117
+        },
+        "windup": {
+          "layer": "body",
+          "rect": {
+            "x": 1127,
+            "y": 1,
+            "width": 283,
+            "height": 357
+          },
+          "origin": [
+            140,
+            352
+          ],
+          "suggestedHoldMs": 133
+        },
+        "attack": {
+          "layer": "body",
+          "rect": {
+            "x": 17,
+            "y": 367,
+            "width": 345,
+            "height": 346
+          },
+          "origin": [
+            164,
+            341
+          ],
+          "suggestedHoldMs": 100
+        },
+        "charge": {
+          "layer": "body",
+          "rect": {
+            "x": 379,
+            "y": 386,
+            "width": 328,
+            "height": 322
+          },
+          "origin": [
+            164,
+            317
+          ],
+          "suggestedHoldMs": 233
+        },
+        "active-cast": {
+          "layer": "body",
+          "rect": {
+            "x": 755,
+            "y": 364,
+            "width": 308,
+            "height": 348
+          },
+          "origin": [
+            150,
+            343
+          ],
+          "suggestedHoldMs": 150
+        },
+        "recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 1127,
+            "y": 367,
+            "width": 305,
+            "height": 346
+          },
+          "origin": [
+            140,
+            341
+          ],
+          "suggestedHoldMs": 167
+        },
+        "special-open": {
+          "layer": "body",
+          "rect": {
+            "x": 17,
+            "y": 724,
+            "width": 331,
+            "height": 354
+          },
+          "origin": [
+            164,
+            349
+          ],
+          "suggestedHoldMs": 200
+        },
+        "hit-stagger": {
+          "layer": "body",
+          "rect": {
+            "x": 376,
+            "y": 732,
+            "width": 339,
+            "height": 346
+          },
+          "origin": [
+            167,
+            341
+          ],
+          "suggestedHoldMs": 117
+        },
+        "block": {
+          "layer": "body",
+          "rect": {
+            "x": 733,
+            "y": 739,
+            "width": 314,
+            "height": 339
+          },
+          "origin": [
+            159,
+            334
+          ],
+          "suggestedHoldMs": 150
+        },
+        "knockout": {
+          "layer": "body",
+          "rect": {
+            "x": 1060,
+            "y": 879,
+            "width": 388,
+            "height": 198
+          },
+          "origin": [
+            194,
+            193
+          ],
+          "suggestedHoldMs": 400
+        }
+      }
+    },
+    "skill-layers": {
+      "image": "skill-layers.png",
+      "width": 1536,
+      "height": 1152,
+      "sprites": {
+        "whistle-start": {
+          "layer": "body",
+          "rect": {
+            "x": 42,
+            "y": 36,
+            "width": 301,
+            "height": 340
+          },
+          "origin": [
+            151,
+            335
+          ],
+          "attachmentPoints": {
+            "whistle": [
+              0.58,
+              0.35
+            ]
+          }
+        },
+        "gate-signal": {
+          "layer": "body",
+          "rect": {
+            "x": 433,
+            "y": 36,
+            "width": 286,
+            "height": 340
+          },
+          "origin": [
+            143,
+            337
+          ]
+        },
+        "rhino-cue": {
+          "layer": "body",
+          "rect": {
+            "x": 778,
+            "y": 36,
+            "width": 364,
+            "height": 340
+          },
+          "origin": [
+            182,
+            336
+          ],
+          "attachmentPoints": {
+            "laneOrigin": [
+              0.83,
+              0.86
+            ]
+          }
+        },
+        "macaw-cue": {
+          "layer": "body",
+          "rect": {
+            "x": 1188,
+            "y": 36,
+            "width": 312,
+            "height": 340
+          },
+          "origin": [
+            156,
+            336
+          ],
+          "attachmentPoints": {
+            "perch": [
+              0.7,
+              0.28
+            ]
+          }
+        },
+        "gorilla-cue": {
+          "layer": "body",
+          "rect": {
+            "x": 16,
+            "y": 420,
+            "width": 352,
+            "height": 340
+          },
+          "origin": [
+            176,
+            336
+          ]
+        },
+        "parade-recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 440,
+            "y": 441,
+            "width": 273,
+            "height": 319
+          },
+          "origin": [
+            137,
+            316
+          ]
+        },
+        "gate-closed": {
+          "layer": "object",
+          "rect": {
+            "x": 783,
+            "y": 452,
+            "width": 354,
+            "height": 308
+          },
+          "origin": [
+            178,
+            303
+          ]
+        },
+        "gate-open": {
+          "layer": "object",
+          "rect": {
+            "x": 1167,
+            "y": 452,
+            "width": 354,
+            "height": 308
+          },
+          "origin": [
+            177,
+            303
+          ]
+        },
+        "charge-lane": {
+          "layer": "ground",
+          "rect": {
+            "x": 22,
+            "y": 1037,
+            "width": 340,
+            "height": 107
+          },
+          "origin": [
+            170,
+            54
+          ]
+        },
+        "stampede-dust": {
+          "layer": "back",
+          "rect": {
+            "x": 786,
+            "y": 1022,
+            "width": 349,
+            "height": 122
+          },
+          "origin": [
+            175,
+            61
+          ]
+        },
+        "feather-wake": {
+          "layer": "back",
+          "rect": {
+            "x": 1177,
+            "y": 933,
+            "width": 334,
+            "height": 211
+          },
+          "origin": [
+            167,
+            106
+          ]
+        }
+      }
+    },
+    "animals": {
+      "image": "animals.png",
+      "width": 1810,
+      "height": 1086,
+      "sprites": {
+        "rhino-ready": {
+          "layer": "actor",
+          "rect": {
+            "x": 10,
+            "y": 83,
+            "width": 330,
+            "height": 229
+          },
+          "origin": [
+            171,
+            224
+          ]
+        },
+        "rhino-stride-a": {
+          "layer": "actor",
+          "rect": {
+            "x": 368,
+            "y": 70,
+            "width": 330,
+            "height": 247
+          },
+          "origin": [
+            175,
+            242
+          ]
+        },
+        "rhino-stride-b": {
+          "layer": "actor",
+          "rect": {
+            "x": 724,
+            "y": 68,
+            "width": 355,
+            "height": 245
+          },
+          "origin": [
+            181,
+            240
+          ]
+        },
+        "rhino-exit": {
+          "layer": "actor",
+          "rect": {
+            "x": 1105,
+            "y": 52,
+            "width": 317,
+            "height": 266
+          },
+          "origin": [
+            162,
+            261
+          ]
+        },
+        "gorilla-ready": {
+          "layer": "actor",
+          "rect": {
+            "x": 5,
+            "y": 382,
+            "width": 332,
+            "height": 323
+          },
+          "origin": [
+            175,
+            318
+          ]
+        },
+        "gorilla-stride": {
+          "layer": "actor",
+          "rect": {
+            "x": 360,
+            "y": 385,
+            "width": 347,
+            "height": 321
+          },
+          "origin": [
+            182,
+            316
+          ]
+        },
+        "gorilla-exit": {
+          "layer": "actor",
+          "rect": {
+            "x": 1083,
+            "y": 388,
+            "width": 362,
+            "height": 321
+          },
+          "origin": [
+            183,
+            316
+          ]
+        },
+        "macaw-launch": {
+          "layer": "actor",
+          "rect": {
+            "x": 0,
+            "y": 856,
+            "width": 341,
+            "height": 198
+          },
+          "origin": [
+            171,
+            99
+          ]
+        },
+        "macaw-upstroke": {
+          "layer": "actor",
+          "rect": {
+            "x": 362,
+            "y": 740,
+            "width": 349,
+            "height": 321
+          },
+          "origin": [
+            175,
+            161
+          ]
+        },
+        "macaw-downstroke": {
+          "layer": "actor",
+          "rect": {
+            "x": 722,
+            "y": 832,
+            "width": 366,
+            "height": 229
+          },
+          "origin": [
+            183,
+            115
+          ]
+        },
+        "macaw-exit": {
+          "layer": "actor",
+          "rect": {
+            "x": 1104,
+            "y": 739,
+            "width": 334,
+            "height": 340
+          },
+          "origin": [
+            167,
+            170
+          ]
+        },
+        "gorilla-windup": {
+          "layer": "actor",
+          "rect": {
+            "x": 742,
+            "y": 362,
+            "width": 333,
+            "height": 349
+          },
+          "origin": [
+            162,
+            344
+          ],
+          "attachmentPoints": {
+            "shield": [
+              0.65,
+              0.56
+            ]
+          }
+        },
+        "gorilla-slam": {
+          "layer": "actor",
+          "rect": {
+            "x": 1462,
+            "y": 480,
+            "width": 335,
+            "height": 230
+          },
+          "origin": [
+            168,
+            226
+          ]
+        }
+      }
+    }
+  },
+  "identity": {
+    "bust": "bust.png",
+    "avatar": "avatar.png",
+    "icons": {
+      "passive": "passive-icon.png",
+      "active": "active-icon.png",
+      "special": "special-icon.png"
+    }
+  },
+  "effects": {
+    "crook-sweep": {
+      "image": "crook-sweep.png",
+      "layer": "back",
+      "origin": [
+        131,
+        117
+      ]
+    },
+    "crook-charge": {
+      "image": "crook-charge.png",
+      "layer": "back",
+      "origin": [
+        153,
+        116
+      ]
+    },
+    "crook-impact": {
+      "image": "crook-impact.png",
+      "layer": "front",
+      "origin": [
+        138,
+        112
+      ]
+    }
+  },
+  "moves": {
+    "basic": {
+      "frames": [
+        {
+          "pose": "windup",
+          "holdMs": 125,
+          "layers": []
+        },
+        {
+          "pose": "attack",
+          "holdMs": 100,
+          "layers": [
+            "crook-sweep",
+            "crook-impact"
+          ]
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 150,
+          "layers": []
+        }
+      ],
+      "chargeLayers": [
+        "crook-charge"
+      ]
+    },
+    "passiveLayers": [
+      "rhino-ready",
+      "gorilla-ready"
+    ],
+    "active": {
+      "clock": "combat",
+      "frames": [
+        {
+          "pose": "whistle-start",
+          "holdMs": 160,
+          "layers": []
+        },
+        {
+          "pose": "rhino-cue",
+          "holdMs": 200,
+          "layers": [
+            "charge-lane",
+            "rhino-ready",
+            "rhino-stride-a",
+            "rhino-stride-b",
+            "stampede-dust",
+            "rhino-exit"
+          ],
+          "motion": "Rhino branch."
+        },
+        {
+          "pose": "gorilla-cue",
+          "holdMs": 200,
+          "layers": [
+            "gorilla-ready",
+            "gorilla-stride",
+            "gorilla-windup",
+            "gorilla-slam",
+            "stampede-dust",
+            "crook-impact",
+            "gorilla-exit"
+          ],
+          "motion": "Gorilla rushes to a marked spot, slams both fists, and exits."
+        },
+        {
+          "pose": "parade-recovery",
+          "holdMs": 160,
+          "layers": []
+        }
+      ]
+    },
+    "special": {
+      "name": "Grand Parade",
+      "warning": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "whistle-start",
+            "holdMs": 170,
+            "layers": [
+              "gate-closed"
+            ]
+          }
+        ]
+      },
+      "hold": {
+        "clock": "sequence",
+        "frames": [
+          {
+            "pose": "gate-signal",
+            "holdMs": 300,
+            "layers": [
+              "gate-closed",
+              "gate-open"
+            ],
+            "motion": "Open the gate on the mark."
+          },
+          {
+            "pose": "rhino-cue",
+            "holdMs": 200,
+            "layers": [
+              "gate-open",
+              "rhino-ready"
+            ]
+          }
+        ]
+      },
+      "deployment": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "rhino-cue",
+            "holdMs": 220,
+            "layers": [
+              "charge-lane",
+              "rhino-stride-a",
+              "rhino-stride-b",
+              "stampede-dust",
+              "rhino-exit"
+            ]
+          },
+          {
+            "pose": "macaw-cue",
+            "holdMs": 190,
+            "layers": [
+              "macaw-launch",
+              "macaw-upstroke",
+              "macaw-downstroke",
+              "feather-wake",
+              "macaw-exit"
+            ]
+          },
+          {
+            "pose": "gorilla-cue",
+            "holdMs": 200,
+            "layers": [
+              "gorilla-ready",
+              "gorilla-stride",
+              "gorilla-windup",
+              "gorilla-slam",
+              "stampede-dust",
+              "crook-impact",
+              "gorilla-exit"
+            ],
+            "motion": "Gorilla rushes to a marked spot, slams both fists, and exits."
+          },
+          {
+            "pose": "parade-recovery",
+            "holdMs": 150,
+            "layers": [
+              "gate-open"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

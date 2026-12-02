@@ -1,6 +1,6 @@
 import { Assets, Rectangle, Texture } from 'pixi.js';
 import { skillArtKey, type SkillSheet } from './skillSheet';
-import { MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionPose, type MotionSheet } from './motionPose';
+import { MOTION_COLUMNS, MOTION_POSES, SSR_COMBAT_NAMES, type CombatSheet, type MotionPose, type MotionSheet, type SsrArt, type SsrSheet } from './motionPose';
 import { DEFAULT_ARENA } from '../data/arenas';
 
 /**
@@ -36,6 +36,7 @@ export interface CharArt {
     frames: Record<string, Record<MotionPose, Texture>>;
     load?: () => Promise<unknown>;
   };
+  ssr?: { frames: Record<string, Texture>; poses: string[]; scale: number };
   bustUrl?: string;
   iconUrl?: string;
   rig: Rig;
@@ -46,7 +47,7 @@ export interface ArenaArt { name: string; texture: Texture; floor: Floor }
 interface Manifest {
   version: number;
   stamp?: number;
-  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; ssr?: SsrArt; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: Floor }>;
   props?: Record<string, string>;
   /** gacha card icons and card effect sprites (art/PROMPTS_CARDS.md) */
@@ -65,6 +66,46 @@ async function loadMotion(motion: MotionSheet, version: string, boot = false) {
     source: atlas.source,
     frame: new Rectangle(i % MOTION_COLUMNS * cell, Math.floor(i / MOTION_COLUMNS) * cell, cell, cell),
   })])) as Record<MotionPose, Texture>;
+}
+
+async function loadSsrSheet(sheet: SsrSheet, version: string) {
+  const atlas = await track(Assets.load<Texture>(BASE + sheet.src + version));
+  return Object.fromEntries(Object.entries(sheet.frames).map(([name, { rect, origin }]) => [name, new Texture({
+    source: atlas.source,
+    frame: new Rectangle(...rect),
+    defaultAnchor: { x: origin[0] / rect[2], y: origin[1] / rect[3] },
+  })]));
+}
+
+async function loadSsrArt(id: string, ssr: SsrArt, art: CharArt, version: string) {
+  const frames = await loadSsrSheet(ssr.combat, version);
+  const idleHeight = ssr.combat.frames.idle.origin[1];
+  art.ssr = { frames, poses: ssr.poses, scale: 154 / idleHeight };
+  art.motion = Object.fromEntries(MOTION_POSES.map(pose => [pose, frames[SSR_COMBAT_NAMES[pose]]])) as CharArt['motion'];
+  art.knockout = frames.knockout;
+  const cue = (name: string, texture: Texture) => props.set(skillArtKey(id, name), texture);
+  await Promise.allSettled([
+    ...Object.entries(ssr.layers).map(async ([layer, sheet]) => {
+      for (const [name, texture] of Object.entries(await loadSsrSheet(sheet, version))) {
+        if (layer === 'skill-layers' && ssr.poses.includes(name)) frames[name] = texture;
+        else cue(name, texture);
+      }
+    }),
+    ...Object.entries(ssr.effects).map(async ([name, { src, origin }]) => {
+      const texture = await track(Assets.load<Texture>(BASE + src + version));
+      cue(name, new Texture({
+        source: texture.source,
+        defaultAnchor: { x: origin[0] / texture.width, y: origin[1] / texture.height },
+      }));
+    }),
+  ]);
+  for (const [part, name] of Object.entries(ssr.aliases)) {
+    const texture = props.get(skillArtKey(id, name));
+    if (!texture) continue;
+    cue(part, texture);
+    if (part === 'active' || part === 'special') cue(`${part}-effect`, texture);
+    props.set(combatArtKey(id, part === 'basic' ? 'attack' : part), texture);
+  }
 }
 
 const BASE = `${import.meta.env.BASE_URL}art/`;
@@ -160,6 +201,10 @@ export async function loadArt(): Promise<void> {
         rig: c.rig, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v,
         knockoutUrl: c.knockout && BASE + c.knockout + v,
       };
+      if (c.ssr) {
+        try { await loadSsrArt(id, c.ssr, art, v); }
+        catch (e) { console.warn(`art: couldn't load ${id} motion`, e); }
+      }
       if (c.srProps) {
         const frames: NonNullable<CharArt['sr']>['frames'] = {};
         art.sr = {

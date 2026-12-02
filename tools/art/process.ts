@@ -3,7 +3,7 @@
 //   npm run art -- --raw X --out Y   custom folders (used by tests)
 import sharp, { type Sharp } from 'sharp';
 import { ATTACK_SHEET_LAYOUT, skillSheetLayout, SKILL_SHEETS, SKILL_TIPS, type SkillSheet } from '../../src/render/skillSheet';
-import { MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionSheet } from '../../src/render/motionPose';
+import { MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionSheet, type SsrArt } from '../../src/render/motionPose';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -158,7 +158,7 @@ export interface ProcessReport {
 export interface Manifest {
   version: 1;
   stamp: number;
-  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; ssr?: SsrArt; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
   arenas: Record<string, { src: string; floor: typeof DEFAULT_FLOOR }>;
   props: Record<string, string>;
   cards?: Record<string, string>;
@@ -317,6 +317,11 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       } else report.warnings.push(`${id}: couldn't auto-rig from master vs body; using defaults, align it on /rig.html`);
     }
     const entry: Manifest['characters'][string] = { rig };
+    if (existsSync(join(dir, 'sprite-plan.json'))) {
+      const { processSsrArt } = await import('./ssr');
+      manifest.characters[id] = { ...entry, ...await processSsrArt(id, dir, opts.out, report) };
+      continue;
+    }
 
     for (const part of ['body', 'weapon', 'offhand', 'bust'] as const) {
       if (!has(part)) continue;

@@ -35,6 +35,11 @@ const STYLES: Record<string, { style: AttackStyle; prop?: string; useSkillPose?:
   'priest': { style: 'bash' },
   'pharmacist': { style: 'toss' },
   'author': { style: 'cast' },
+  'deep-sea-diver': { style: 'bash' },
+  beekeeper: { style: 'cast' },
+  butcher: { style: 'toss' },
+  zookeeper: { style: 'bash' },
+  mentalist: { style: 'cast' },
 };
 
 const MELEE = { style: 'strike' } as const;

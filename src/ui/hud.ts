@@ -169,6 +169,11 @@ class Banner {
           case 'priest': label = `${state.priestResolve}/3 Resolve`; break;
           case 'pharmacist': label = `${state.pharmacistAntidote}/3 Antidote`; break;
           case 'author': label = state.authorPages >= 6 ? 'Manuscript ready' : `${state.authorPages}/6 pages`; break;
+          case 'deep-sea-diver': label = state.ssrSubmerged ? 'Submerged' : (state.ssrBallastAt ?? 0) > sim.t ? 'Ballast recharging' : 'Ballast ready'; break;
+          case 'beekeeper': label = `${state.ssrHoney ?? 0}/3 Honey`; break;
+          case 'butcher': label = state.ssrCatch ? 'Clean Catch ready' : ''; break;
+          case 'zookeeper': label = state.ssrFeeding ? 'Next: Gorilla Slam' : 'Next: Rhino Charge'; break;
+          case 'mentalist': label = state.ssrMarkedUntil > sim.t ? `Suggestion · ${Math.ceil(state.ssrMarkedUntil - sim.t)}s` : ''; break;
         }
       }
       if ((f.kit.srXrayUntil ?? 0) > sim.t) label = 'Exposed · +12% damage';

@@ -32,24 +32,27 @@ test('a scan applies temporary vulnerability without dealing damage', () => {
   expect(f.stats.hits).toBe(0);
 });
 
-test('an evasion roll dodges the scan without exposing the fighter', () => {
+test('the scan applies exposure even at full evasion', () => {
   const { sim, f, foes: [foe] } = match('x-ray-technician', 0, 1, 1);
   const events = advance(sim, 24);
-  expect(events).toContainEqual(expect.objectContaining({ type: 'dodge', a: f.idx, b: foe.idx }));
-  expect(events).not.toContainEqual(expect.objectContaining({ type: 'fx', prop: 'sr-xray-skeleton' }));
-  expect(sim.damage(foe, 100, f.idx, true)).toBe(100);
+  expect(events).not.toContainEqual(expect.objectContaining({ type: 'dodge', a: f.idx, b: foe.idx }));
+  expect(events).toContainEqual(expect.objectContaining({ type: 'fx', prop: 'sr-xray-skeleton' }));
+  expect(sim.damage(foe, 100, f.idx, true)).toBeCloseTo(112);
 });
 
-test('moving out of the warned X-ray lane avoids the delayed beam', () => {
+test('the warned X-ray beam confirms against its primary target', () => {
   const { sim, f, foes: [foe] } = match('x-ray-technician');
   f.special = 'ready';
   f.kit.passiveReadyAt = 12;
   sim.setManualInput(f.team, { x: 0, y: 0, buttons: SPECIAL });
   expect(sim.step()).toContainEqual(expect.objectContaining({ type: 'skillLane', impact: false }));
   advance(sim, 20);
-  foe.y += 260;
-  advance(sim, 60);
-  expect(foe.hp).toBe(foe.maxHp);
+  const y = foe.y;
+  sim.setManualInput(foe.team, { x: 0, y: 1, buttons: 0 });
+  advance(sim, 15);
+  expect(foe.y).toBe(y);
+  advance(sim, 45);
+  expect(foe.hp).toBeLessThan(foe.maxHp);
 });
 
 test('Blessing heals the nearby ally with the lowest HP ratio and removes one debuff', () => {

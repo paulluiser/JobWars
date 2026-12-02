@@ -867,7 +867,7 @@ const lawyer: Kit = {
   tick(sim, f) {
     if ((f.kit.objT ?? 0) <= sim.t && !f.kit.objReady) f.kit.objReady = 1;
   },
-  negateSkill(sim, f, from) {
+  mitigateSkill(sim, f, from) {
     if (!f.kit.objReady) return false;
     f.kit.objReady = 0;
     f.kit.objT = sim.t + (f.def.passive.cooldown ?? 12);

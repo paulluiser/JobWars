@@ -69,7 +69,7 @@ export function runGacha(
   const sim = new Sim(teams, seed, { ...gachaOpts(cards, format, rules), ...extra, cards, royale: extra.royale ?? teams.length > 2 });
   while (!sim.over) {
     const pending = sim.pendingDraft;
-    if (pending && sim.tick >= pending.applyAt) {
+    if (!sim.cinematic && pending && sim.tick >= pending.applyAt) {
       pickFor(pending.sides, pending.pick);
       sim.resolveDraft(log);
     }
@@ -83,7 +83,7 @@ export function replayGacha(teams: FighterDef[][], seed: number, log: Pick[], st
   const cards = teams.map((_, side) => [...(extra.cards?.[side] ?? []), ...log.filter(p => p.team === side && p.pick < 2).map(p => p.id)]);
   const sim = new Sim(teams, seed, { ...gachaOpts(cards, format), ...extra, cards, royale: extra.royale ?? teams.length > 2 });
   while (!sim.over && sim.tick < stopAt) {
-    if (sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt && !sim.resolveDraft(log)) break;
+    if (!sim.cinematic && sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt && !sim.resolveDraft(log)) break;
     sim.step();
   }
   return sim;

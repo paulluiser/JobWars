@@ -164,6 +164,11 @@ const newSignatures = [
   signature('priest', 'sanctuary', 'Sanctuary', '🕯️', 'Vigil heals and cleanses better, even in overtime.', 'Vigil heals 20% more and cleanses one debuff. Your side receives 50% of normal healing in overtime instead of 40%.', {}, 'special-icon'),
   signature('pharmacist', 'extended-release', 'Extended Release', '🧪', 'Your statuses last longer and Compound Reaction’s patches hit harder.', 'Outgoing statuses last 15% longer. Compound Reaction’s patches deal 15% more damage.', { ccPower: 1.15 }, 'special-icon'),
   signature('author', 'plot-twist', 'Plot Twist', '🖋️', 'Rough Draft returns sooner and Final Chapter hits harder.', 'Rough Draft cooldown −15%. Final Chapter deals 15% more damage.', { cdMul: .85 }, 'special-icon'),
+  signature('deep-sea-diver', 'pressure-seal', 'Pressure Seal', '⚓', 'Gain defense and resist knockback.', '+6% DEF and +15% weight.', { def: .06, weightMul: 1.15 }),
+  signature('beekeeper', 'queen-cell', 'Queen Cell', '🐝', 'Land more basic attacks and call your swarm sooner.', '+7 percentage points accuracy. Send the Swarm cooldown −12%.', { acc: .07, cdMul: .88 }),
+  signature('butcher', 'honed-edge', 'Honed Edge', '🔪', 'Land critical hits more often and make them hit harder.', '+5 percentage points crit chance and +18 percentage points crit damage.', { crit: .05, critDmg: .18 }),
+  signature('zookeeper', 'keepers-whistle', 'Keeper’s Whistle', '🐾', 'Gain health and call your helpers sooner.', '+8% max HP. Keeper’s Call cooldown −10%.', { hpMul: 1.08, cdMul: .90 }),
+  signature('mentalist', 'cold-reading', 'Cold Reading', '◉', 'Land more basic attacks and dodge more often.', '+6 percentage points accuracy and evasion.', { acc: .06, eva: .06 }),
 ] as const;
 
 const adaptSignature = (card: Card): FamilyCard => ({ ...card, ...classUpdates[card.id], family: 'signature', art: card.id });

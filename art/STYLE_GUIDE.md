@@ -5,8 +5,8 @@
 The reference standard is the **latest SR roster**: Ari (Astronaut), Malik (Boxer), Lucian (Priest), Renata (Animal
 Trainer), Sana (X-Ray Technician), Hana (Pharmacist), Idris (Author), Samira (Paleontologist), Mira (Meteorologist)
 and Aveline (Royal Guard). Every new or revised asset must look like it belongs on the same sheet as these. Older
-B, A and S art that doesn't match is migrated toward this standard (section 7). Rarity is shown by the frames, glow and
-effects the game draws around the art, **never by a different drawing style**.
+B, A and S art that doesn't match is migrated toward this standard (section 7). Rarity is shown through frames,
+glow, effects and, from SSR upward, more elaborate animation and staging. Keep the same drawing style across tiers.
 
 Reference files (attach them when generating):
 
@@ -34,7 +34,8 @@ Reference files (attach them when generating):
 - **Facing.** Full-body poses face **screen-right**, in three-quarter view. The game flips them for the other side.
 - **Faces.** Expressive anime eyes with a catchlight, readable eyebrows, and a mouth that shows the action (gritted teeth on a strike, a shout on a special). Keep the same face across every cell.
 - **Silhouette.** Readable at **48 px tall**: the job tool, hair shape and one signature colour must be recognisable at arena scale.
-- **Tools.** The job tool is always visible, gripped firmly, attached to the hand, and complete (no clipped tips).
+- **Tools.** Keep the job tool visible, clearly held and complete in carried poses. For throws, deployment and
+  retrieval, show a matching hand pose and move the tool to its own layer.
 - **Colour story.** One dominant costume colour, one accent colour and one metal (gold, brass, copper or silver). Saturated but warm. Avoid neon, except in magic effects.
 
 ### 1.1a Every character is a distinct individual: no shared base face
@@ -116,8 +117,8 @@ Decide these before drawing. The art, the attack style and the kit must agree.
   - The off-hand item has its own rig settings (`offhand…` in `art/rig.json`, tuned on `/rig.html`).
 - **Several weapons:** a set the hero cycles through (Tomas's hammer, cleaver, rapier and greatblade) or deploys (Tiago's drones).
   - The carried one is drawn on the main sheet.
-  - Each alternate weapon gets its own motion sheet (form or `sr2-extra`).
-  - Each deployed object gets its own sprites in `sr2-extra.png`.
+  - In SR2, give each alternate weapon its own motion sheet and put deployed object sprites in `sr2-extra.png`.
+    For SSR and higher, use the action and object layers defined in section 2.5.
   - Never draw more weapons than the kit uses.
 
 **The range rule.** If a character **holds a ranged weapon** (gun, bow, launcher, sling, wand or focus) or **can attack
@@ -145,8 +146,9 @@ attack ranged when its attack style is `shoot`, `toss`, `cast` or `kick` (`range
 
 ### 1.7 Kit visual requirements: every mechanic needs its own art
 
-The 20-cell main sheet covers the basics. A kit almost always needs more. **Read the hero's passive, active and special
-text and list every mechanic, then add the art each one requires from this table.** Every row is a real pattern from
+The SR2 20-cell main sheet covers the basics through SR. SSR and higher use the asset plan in section 2.5.
+**Read the hero's passive, active and special text and list every mechanic, then add the art each one requires
+from this table.** Every row is a real pattern from
 the SR heroes; their cell names are in `tools/art/sr.ts` (first SR group) and `extras` in `tools/art/sr2.ts`.
 
 | Mechanic in the kit | Art it requires | SR example (cell names) |
@@ -168,14 +170,15 @@ the SR heroes; their cell names are in `tools/art/sr.ts` (first SR group) and `e
 | **Signature prop** (the hero's identifying object) | The passive prop cell, plus any variant used by a skill | Mira: `sr-wind-vane` · Ari's keychain (cell 20) |
 
 **Rules for kit art**
-- **Every distinct state is its own sprite.** If the code can show it at a different moment (idle vs striking, alive vs collapsed, teal vs amber), it needs its own cell.
+- **Every gameplay state needs a readable pose or visual cue.** SR2 uses separate cells. SSR and higher can also
+  compose sprites, animate attachments or use continuous effects to show state changes.
 - **Variants share a silhouette and change colour** (two drones, two puppets, three forms), so players learn one shape.
 - **Effects that sit on the floor are drawn from the three-quarter top-down view** of the arena. Effects in the air face the viewer.
 - **Projectiles point right**; the game rotates them toward the target.
 - **Sizes:**
   - **Summons, objects and overlays:** drawn at the hero's body scale.
   - **Zones:** drawn to fill their cell (the game scales them to the zone radius).
-- **One sheet holds them all.** Put the kit art in `sr2-extra.png` and register its grid and the exact cell names in `extras` in `tools/art/sr2.ts`, **in the same order as the sheet**. Use as many rows as needed, with the same cell size as the main sheet.
+- **For SR2 sheets**, put the kit art in `sr2-extra.png` and register its grid and exact cell names in `extras` in `tools/art/sr2.ts`, **in the same order as the sheet**. Use as many rows as needed, with the same cell size as the main sheet.
 
 ### 1.8 Worksheet: list the art before generating anything
 
@@ -195,8 +198,9 @@ If a row has no art yet, the game falls back to code-drawn shapes. Ship the art 
 
 ## 2. What a new character needs (the complete set)
 
-Every new character ships with the **SR2 package**. The art build (`tools/art/sr2.ts`, run by `npm run art`) detects
-`sr2-main.png` and cuts everything by **grid position**, so the order is mandatory.
+Sections 2.1–2.3 describe the **SR2 package** for fighters through SR. The art build (`tools/art/sr2.ts`, run by
+`npm run art`) detects `sr2-main.png` and cuts by **grid position**, so the order is mandatory when using that format.
+Section 2.5 defines the SSR and higher tier asset rules.
 
 Folder: `art/raw/<job-id>/` (e.g. `art/raw/florist/`). The id is the fighter's `id` in `src/data/`.
 
@@ -268,12 +272,41 @@ Art is only half of a new hero. Also update:
 5. The hero's colour story row in this guide (section 6).
 6. `npm run pvp:version` after any sim or data change, and the handoff (`docs/HANDOFF.md`).
 
+### 2.5 SSR and higher tiers
+
+Start with a neutral combat pose and bust as the identity reference. Record the face, build, signature trait,
+costume palette and tool together. Attach the SR source sheets listed above and the relevant shipped sprites
+from `public/art/<job-id>/` when generating. Use Ari's launch and landing
+for phased movement, Malik's cross and uppercut for follow-through, Renata's bulldog for animal motion, Tomas's
+cleaver for blade shapes, Sana's scan for target overlays and Lucian's bust for face and material treatment.
+Use the full-body and portrait standards in section 1, including the 48 px silhouette test and 32 px icon check.
+
+Create an asset list from the kit. Supply a high-resolution bust, roster avatar, passive/active/special medallions,
+legible core combat motion (idle, locomotion, attack, charge, recovery and knockout where used), and the visuals for
+each skill state. The 5 × 4 grid, fixed cell count and single extra sheet are optional for SSR and higher. Use
+per-action strips, atlases, individual sprites or rigged attachments according to the move. Use transparent PNG
+sources and record frame names, durations, anchors, facing, and attachment points. The build and loader must support
+the chosen format before the assets ship.
+
+Split sequences into the layers the move actually needs: ground telegraphs, back effects, body and costume motion,
+held or released props, companions, target overlays, foreground effects and transitions. Ground art follows the
+arena perspective. Flying or rotating objects use their own pivots. Keep hazard edges and occupied space legible
+through the spectacle. A moving layer should carry through from anticipation to follow-through and recovery, with
+separate impact and recovery beats, and a cancellation beat when a target becomes unavailable.
+
+Storyboard each special against its gameplay cues. For each beat, mark the live warning, when the clock holds and
+resumes, which actors and objects move, the actual contact cues and the return to regular combat. Use original
+choreography and camera framing. Define a reduced presentation for repeated casts and the Short/Off settings.
+Verify both facings, contact and recovery in motion, with portrait and landscape framing and effects reduced.
+
 ---
 
 ## 3. Prompt templates
 
 Fill in the `<…>` parts. Always **attach the reference files** listed at the top. Generate in **one chat per character**
 so the face stays consistent, and reply "redo cell N, keep everything else" for fixes.
+For SSR and higher, use the same style and bust directions and replace the grid prompt with the approved asset list
+and storyboard.
 
 ### 3.1 `sr2-main.png`
 
@@ -415,6 +448,11 @@ Full facial anatomy, posture and kit notes are in [ROSTER_SPRITE_MIGRATION.md](R
 | Esmé (Jeweler) | Existing `#294c58` palette | `#acf3d8` | Existing equipment finish | `#acf3d8` with warm gold | Green–brown heterochromia |
 | Bastien (Pastry Sculptor) | Existing `#735844` palette | `#ffb381` | Existing equipment finish | `#ffb381` with warm gold | Inward-hooked icing-curl moustache |
 | Vesper (Observatory Keeper) | Existing `#443458` palette | `#beb9ff` | Existing equipment finish | `#beb9ff` with warm gold | Four-point temple beauty mark |
+| Deep-Sea Diver (SSR concept) | Petrol-blue canvas `#344b5a` | Sea-glass green `#8eaa9b` | Tarnished brass | Sea-glass and warm brass | Brass repair staple across the porthole rim. Broad, stocky build with warm mahogany skin, hooded amber-brown eyes, strong brows and a swept-back silver temple lock. |
+| Beekeeper (SSR concept) | Warm ivory `#ddc79d` | Honey amber `#ba8241` | Copper | Pollen gold and amber smoke | Skewed square veil frame. Young woman with warm fair skin, a round freckled face, hazel eyes and dark honey-brown curls. |
+| Butcher (SSR concept) | Oxblood `#783943` | Slate `#555b60` | Brushed steel | Warm silver and oxblood | Three-tooth cutout on apron clasp. Stocky middle-aged man with ruddy fair skin, a square face, salt-and-pepper crop and auburn handlebar moustache. |
+| Zookeeper (SSR concept) | Moss `#5e5a36` | Turquoise `#44847d` | Brass | Turquoise, warm hoof dust and orange feathers | Paw-notched ear cuff. Wiry older man with fair sun-marked skin, a long face, swept-back white fringe and pale blue eyes. |
+| Mentalist (SSR concept) | Midnight plum `#503447` | Pale jade `#afc7aa` | Burnished silver | Jade light and plum sparks | Split ink-black and silver-ivory bob. Adult woman with cool fair skin, pale gray eyes, a sage shoulder drape and a lean silhouette with longer shins. |
 
 Add a row for every new hero before generating. Pick a dominant colour that isn't already the dominant of a hero in the same role, and a signature trait no other hero has. Fill in the rows marked "(record from art)" the next time those heroes are touched.
 

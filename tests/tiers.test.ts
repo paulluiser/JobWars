@@ -6,13 +6,14 @@ import { LEVELS } from '../src/modes/story';
 
 const count = (tier: string) => ROSTER.filter((fighter) => tierOf(fighter) === tier).length;
 
-it('splits the roster into 15 B, 15 A, 15 S and 15 SR heroes, with SSR and UR reserved', () => {
+it('splits the roster into 15 B, 15 A, 15 S, 15 SR and 5 SSR heroes, with UR reserved', () => {
   expect(TIERS).toEqual(['B', 'A', 'S', 'SR', 'SSR', 'UR']);
   expect(count('B')).toBe(15);
   expect(count('A')).toBe(15);
   expect(count('S')).toBe(15);
   expect(count('SR')).toBe(15);
-  for (const tier of ['SSR', 'UR']) expect(count(tier), tier).toBe(0);
+  expect(count('SSR')).toBe(5);
+  expect(count('UR')).toBe(0);
 });
 
 it('names every standard hero in exactly one of the B and A lists', () => {

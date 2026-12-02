@@ -15,7 +15,7 @@ function battle() {
     update: vi.fn(), charge: vi.fn(), mood: vi.fn(), tick: vi.fn(), heartbeat: vi.fn(), special: vi.fn(), bell: vi.fn(), skill: vi.fn(), jingle: vi.fn(),
   };
   const hud = { update: vi.fn(), trackFighters: vi.fn(), skillFired: vi.fn(), callout: vi.fn(), announce: vi.fn() };
-  const cutscene = { play: vi.fn() };
+  const cutscene = { sequence: vi.fn(), play: vi.fn() };
   const intro = { stop: vi.fn() };
   const telegraph = vi.fn();
   const reticle = vi.fn();

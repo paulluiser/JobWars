@@ -6,8 +6,7 @@ import type { FighterDef } from '../sim/types';
  * (tools/room-version.mjs hashes src/sim, src/data and src/ai).
  *
  * Ladder, lowest to highest: B, A, S, SR, SSR, UR. S is the lineup that will become paid heroes in
- * future releases (`premium` in the data); Five enhanced heroes are SR. SSR and UR are reserved for later heroes. The game never
- * labels anyone "Premium"; it shows tier and class like everyone else.
+ * future releases (`premium` in the data). The first SSR wave has five heroes. UR is reserved.
  */
 export type Tier = 'B' | 'A' | 'S' | 'SR' | 'SSR' | 'UR';
 export const TIERS: readonly Tier[] = ['B', 'A', 'S', 'SR', 'SSR', 'UR'];
@@ -30,7 +29,12 @@ export const SR_TIER_IDS: ReadonlySet<string> = new Set([
   'animal-trainer', 'x-ray-technician', 'priest', 'pharmacist', 'author',
 ]);
 
+export const SSR_TIER_IDS: ReadonlySet<string> = new Set([
+  'deep-sea-diver', 'beekeeper', 'butcher', 'zookeeper', 'mentalist',
+]);
+
 export function tierOf(fighter: FighterDef): Tier {
+  if (SSR_TIER_IDS.has(fighter.id)) return 'SSR';
   if (SR_TIER_IDS.has(fighter.id)) return 'SR';
   if (fighter.premium) return 'S';
   if (A_TIER.has(fighter.id)) return 'A';

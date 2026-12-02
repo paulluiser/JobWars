@@ -75,18 +75,18 @@ test('Slip Counter answers a dodge only once during its window', () => {
   const { sim, owner, rival, advance } = setup('boxer');
   owner.def = { ...owner.def, evasion: .45 };
   sim.castActive(owner);
-  expect(sim.skillHit(rival, owner, 1, { dodgeable: true })).toBe(false);
+  expect(sim.skillHit(rival, owner, 1, { dodgeable: true, source: 'device' })).toBe(false);
   const events = advance(20);
   expect(events.filter(event => event.type === 'hit' && event.a === owner.idx)).toHaveLength(1);
   expect(owner.kit.srSlipUntil).toBe(0);
 });
 
-test('the Boxer special skips follow-ups when the opener misses', () => {
+test('the Boxer special can still confirm its primary target at long range', () => {
   const { sim, owner, rival, advance } = setup('boxer');
   rival.x = 800;
   owner.special = 'ready';
   sim.castSpecial(owner);
-  expect(advance(70)).not.toContainEqual(expect.objectContaining({ type: 'hit', a: owner.idx }));
+  expect(advance(70)).toContainEqual(expect.objectContaining({ type: 'hit', a: owner.idx, b: rival.idx }));
 });
 
 test('destroying an Unearth fossil during its warning cancels the attack', () => {

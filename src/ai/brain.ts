@@ -11,7 +11,7 @@ import type { Fighter } from '../sim/types';
  */
 export function think(sim: Sim, f: Fighter) {
   const kit = kitOf(f);
-  if (f.special === 'ready' && f.state !== 'stun' && f.state !== 'cast' &&
+  if (f.special === 'ready' && f.state !== 'stun' && f.state !== 'cast' && !sim.has(f, 'silence') &&
     (kit.special.canCast?.(sim, f, sim.foeOf(f)) ?? true)) {
     sim.castSpecial(f);
     return;

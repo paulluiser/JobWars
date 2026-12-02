@@ -57,4 +57,4 @@ export const TAG_REACH = 0.9;
  */
 export const OVERTIME_HP_DRAIN = .01;
 
-export const RAGE = { max: 100, dealt: 80, taken: 92, passive: 1.8 };
+export const RAGE = { max: 100, dealt: 95, taken: 105, passive: 2.6 };

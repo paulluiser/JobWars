@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796131566855,
+  "stamp": 1796199324212,
   "characters": {
     "accountant": {
       "rig": {
@@ -7000,6 +7000,1945 @@
         "active": "x-ray-technician/sr2-active.webp",
         "special": "x-ray-technician/sr2-special.webp",
         "passive-prop": "x-ray-technician/sr2-passive-prop.webp"
+      }
+    },
+    "beekeeper": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "ssr": {
+        "combat": {
+          "src": "beekeeper/combat.webp",
+          "frames": {
+            "idle": {
+              "rect": [
+                82,
+                4,
+                239,
+                346
+              ],
+              "origin": [
+                99,
+                341
+              ]
+            },
+            "move-a": {
+              "rect": [
+                425,
+                7,
+                234,
+                342
+              ],
+              "origin": [
+                118,
+                337
+              ]
+            },
+            "move-b": {
+              "rect": [
+                770,
+                8,
+                246,
+                341
+              ],
+              "origin": [
+                135,
+                336
+              ]
+            },
+            "windup": {
+              "rect": [
+                1126,
+                18,
+                269,
+                332
+              ],
+              "origin": [
+                141,
+                327
+              ]
+            },
+            "attack": {
+              "rect": [
+                25,
+                373,
+                323,
+                339
+              ],
+              "origin": [
+                156,
+                334
+              ]
+            },
+            "charge": {
+              "rect": [
+                391,
+                371,
+                300,
+                341
+              ],
+              "origin": [
+                152,
+                336
+              ]
+            },
+            "active-cast": {
+              "rect": [
+                733,
+                366,
+                312,
+                345
+              ],
+              "origin": [
+                172,
+                340
+              ]
+            },
+            "recovery": {
+              "rect": [
+                1159,
+                364,
+                242,
+                347
+              ],
+              "origin": [
+                108,
+                342
+              ]
+            },
+            "special-open": {
+              "rect": [
+                27,
+                731,
+                302,
+                341
+              ],
+              "origin": [
+                154,
+                336
+              ]
+            },
+            "hit-stagger": {
+              "rect": [
+                401,
+                738,
+                253,
+                331
+              ],
+              "origin": [
+                142,
+                326
+              ]
+            },
+            "block": {
+              "rect": [
+                763,
+                758,
+                261,
+                312
+              ],
+              "origin": [
+                142,
+                307
+              ]
+            },
+            "knockout": {
+              "rect": [
+                1086,
+                872,
+                357,
+                185
+              ],
+              "origin": [
+                181,
+                180
+              ]
+            }
+          }
+        },
+        "layers": {
+          "skill-layers": {
+            "src": "beekeeper/skill-layers.webp",
+            "frames": {
+              "latch": {
+                "rect": [
+                  44,
+                  15,
+                  306,
+                  343
+                ],
+                "origin": [
+                  137,
+                  338
+                ]
+              },
+              "hive-recoil": {
+                "rect": [
+                  405,
+                  4,
+                  293,
+                  355
+                ],
+                "origin": [
+                  138,
+                  350
+                ]
+              },
+              "swarm-brace": {
+                "rect": [
+                  740,
+                  25,
+                  338,
+                  334
+                ],
+                "origin": [
+                  165,
+                  329
+                ]
+              },
+              "queen-rise": {
+                "rect": [
+                  1147,
+                  3,
+                  266,
+                  356
+                ],
+                "origin": [
+                  120,
+                  351
+                ]
+              },
+              "direct": {
+                "rect": [
+                  33,
+                  367,
+                  320,
+                  357
+                ],
+                "origin": [
+                  148,
+                  353
+                ]
+              },
+              "swarm-recovery": {
+                "rect": [
+                  421,
+                  364,
+                  296,
+                  358
+                ],
+                "origin": [
+                  122,
+                  353
+                ]
+              },
+              "hive-closed": {
+                "rect": [
+                  776,
+                  431,
+                  264,
+                  276
+                ],
+                "origin": [
+                  129,
+                  271
+                ]
+              },
+              "hive-open": {
+                "rect": [
+                  1140,
+                  369,
+                  265,
+                  338
+                ],
+                "origin": [
+                  127,
+                  333
+                ]
+              },
+              "worker-cluster": {
+                "rect": [
+                  16,
+                  745,
+                  329,
+                  327
+                ],
+                "origin": [
+                  165,
+                  322
+                ]
+              },
+              "queen": {
+                "rect": [
+                  385,
+                  759,
+                  326,
+                  284
+                ],
+                "origin": [
+                  158,
+                  279
+                ]
+              },
+              "pollen-lane": {
+                "rect": [
+                  736,
+                  827,
+                  339,
+                  180
+                ],
+                "origin": [
+                  170,
+                  90
+                ]
+              },
+              "smoke-sting": {
+                "rect": [
+                  1092,
+                  793,
+                  343,
+                  198
+                ],
+                "origin": [
+                  172,
+                  99
+                ]
+              }
+            }
+          }
+        },
+        "poses": [
+          "latch",
+          "hive-recoil",
+          "swarm-brace",
+          "queen-rise",
+          "direct",
+          "swarm-recovery"
+        ],
+        "effects": {
+          "smoker-puff": {
+            "src": "beekeeper/smoker-puff.webp",
+            "origin": [
+              132,
+              76
+            ]
+          },
+          "smoker-charge": {
+            "src": "beekeeper/smoker-charge.webp",
+            "origin": [
+              153,
+              106
+            ]
+          },
+          "smoker-impact": {
+            "src": "beekeeper/smoker-impact.webp",
+            "origin": [
+              150,
+              86
+            ]
+          }
+        },
+        "aliases": {
+          "basic": "smoker-puff",
+          "charge": "smoker-charge",
+          "impact": "smoker-impact",
+          "active": "hive-open",
+          "special": "queen"
+        }
+      },
+      "bust": "beekeeper/bust.webp",
+      "icon": "beekeeper/avatar.webp",
+      "combat": {
+        "passive-icon": "beekeeper/passive-icon.webp",
+        "active-icon": "beekeeper/active-icon.webp",
+        "special-icon": "beekeeper/special-icon.webp"
+      }
+    },
+    "butcher": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "ssr": {
+        "combat": {
+          "src": "butcher/combat.webp",
+          "frames": {
+            "idle": {
+              "rect": [
+                26,
+                5,
+                306,
+                357
+              ],
+              "origin": [
+                155,
+                357
+              ]
+            },
+            "move-a": {
+              "rect": [
+                391,
+                12,
+                303,
+                350
+              ],
+              "origin": [
+                152,
+                349
+              ]
+            },
+            "move-b": {
+              "rect": [
+                765,
+                10,
+                269,
+                352
+              ],
+              "origin": [
+                140,
+                351
+              ]
+            },
+            "windup": {
+              "rect": [
+                1113,
+                0,
+                312,
+                362
+              ],
+              "origin": [
+                154,
+                362
+              ]
+            },
+            "attack": {
+              "rect": [
+                30,
+                368,
+                304,
+                354
+              ],
+              "origin": [
+                151,
+                350
+              ]
+            },
+            "charge": {
+              "rect": [
+                372,
+                374,
+                323,
+                348
+              ],
+              "origin": [
+                171,
+                348
+              ]
+            },
+            "active-cast": {
+              "rect": [
+                732,
+                372,
+                337,
+                350
+              ],
+              "origin": [
+                173,
+                346
+              ]
+            },
+            "recovery": {
+              "rect": [
+                1110,
+                364,
+                304,
+                358
+              ],
+              "origin": [
+                157,
+                354
+              ]
+            },
+            "special-open": {
+              "rect": [
+                26,
+                722,
+                336,
+                358
+              ],
+              "origin": [
+                155,
+                353
+              ]
+            },
+            "hit-stagger": {
+              "rect": [
+                388,
+                734,
+                318,
+                345
+              ],
+              "origin": [
+                155,
+                340
+              ]
+            },
+            "block": {
+              "rect": [
+                727,
+                756,
+                318,
+                321
+              ],
+              "origin": [
+                169,
+                316
+              ]
+            },
+            "knockout": {
+              "rect": [
+                1067,
+                860,
+                372,
+                183
+              ],
+              "origin": [
+                191,
+                178
+              ]
+            }
+          }
+        },
+        "layers": {
+          "skill-layers": {
+            "src": "butcher/skill-layers.webp",
+            "frames": {
+              "cleaver-release": {
+                "rect": [
+                  17,
+                  21,
+                  344,
+                  335
+                ],
+                "origin": [
+                  164,
+                  330
+                ]
+              },
+              "blade-duck": {
+                "rect": [
+                  384,
+                  79,
+                  323,
+                  276
+                ],
+                "origin": [
+                  159,
+                  271
+                ]
+              },
+              "boning-catch": {
+                "rect": [
+                  743,
+                  12,
+                  324,
+                  345
+                ],
+                "origin": [
+                  162,
+                  340
+                ]
+              },
+              "cross-toss": {
+                "rect": [
+                  1121,
+                  17,
+                  302,
+                  340
+                ],
+                "origin": [
+                  146,
+                  335
+                ]
+              },
+              "chop": {
+                "rect": [
+                  20,
+                  382,
+                  321,
+                  336
+                ],
+                "origin": [
+                  161,
+                  331
+                ]
+              },
+              "whiff-catch": {
+                "rect": [
+                  389,
+                  370,
+                  315,
+                  348
+                ],
+                "origin": [
+                  154,
+                  343
+                ]
+              },
+              "trimming-knife": {
+                "rect": [
+                  789,
+                  518,
+                  230,
+                  58
+                ],
+                "origin": [
+                  115,
+                  29
+                ]
+              },
+              "boning-knife": {
+                "rect": [
+                  1130,
+                  505,
+                  276,
+                  69
+                ],
+                "origin": [
+                  138,
+                  35
+                ]
+              },
+              "cleaver": {
+                "rect": [
+                  18,
+                  834,
+                  326,
+                  143
+                ],
+                "origin": [
+                  189,
+                  72
+                ]
+              },
+              "outbound-trail": {
+                "rect": [
+                  373,
+                  792,
+                  343,
+                  236
+                ],
+                "origin": [
+                  172,
+                  118
+                ]
+              },
+              "return-trail": {
+                "rect": [
+                  758,
+                  797,
+                  308,
+                  204
+                ],
+                "origin": [
+                  154,
+                  102
+                ]
+              },
+              "chopping-block": {
+                "rect": [
+                  1118,
+                  808,
+                  299,
+                  195
+                ],
+                "origin": [
+                  149,
+                  190
+                ]
+              }
+            }
+          }
+        },
+        "poses": [
+          "cleaver-release",
+          "blade-duck",
+          "boning-catch",
+          "cross-toss",
+          "chop",
+          "whiff-catch"
+        ],
+        "effects": {
+          "knife-aircut": {
+            "src": "butcher/knife-aircut.webp",
+            "origin": [
+              147,
+              48
+            ]
+          },
+          "blade-charge": {
+            "src": "butcher/blade-charge.webp",
+            "origin": [
+              152,
+              112
+            ]
+          },
+          "steel-impact": {
+            "src": "butcher/steel-impact.webp",
+            "origin": [
+              148,
+              98
+            ]
+          }
+        },
+        "aliases": {
+          "basic": "cleaver",
+          "charge": "cleaver",
+          "impact": "steel-impact",
+          "active": "cleaver",
+          "special": "chopping-block"
+        }
+      },
+      "bust": "butcher/bust.webp",
+      "icon": "butcher/avatar.webp",
+      "combat": {
+        "passive-icon": "butcher/passive-icon.webp",
+        "active-icon": "butcher/active-icon.webp",
+        "special-icon": "butcher/special-icon.webp"
+      }
+    },
+    "deep-sea-diver": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "ssr": {
+        "combat": {
+          "src": "deep-sea-diver/combat.webp",
+          "frames": {
+            "idle": {
+              "rect": [
+                46,
+                4,
+                254,
+                342
+              ],
+              "origin": [
+                135,
+                337
+              ]
+            },
+            "move-a": {
+              "rect": [
+                412,
+                13,
+                262,
+                338
+              ],
+              "origin": [
+                131,
+                333
+              ]
+            },
+            "move-b": {
+              "rect": [
+                762,
+                10,
+                285,
+                340
+              ],
+              "origin": [
+                143,
+                335
+              ]
+            },
+            "windup": {
+              "rect": [
+                1126,
+                34,
+                292,
+                312
+              ],
+              "origin": [
+                141,
+                307
+              ]
+            },
+            "attack": {
+              "rect": [
+                21,
+                368,
+                339,
+                339
+              ],
+              "origin": [
+                160,
+                334
+              ]
+            },
+            "charge": {
+              "rect": [
+                397,
+                373,
+                300,
+                334
+              ],
+              "origin": [
+                146,
+                329
+              ]
+            },
+            "active-cast": {
+              "rect": [
+                731,
+                406,
+                363,
+                195
+              ],
+              "origin": [
+                178,
+                190
+              ]
+            },
+            "recovery": {
+              "rect": [
+                1127,
+                423,
+                301,
+                287
+              ],
+              "origin": [
+                144,
+                282
+              ]
+            },
+            "special-open": {
+              "rect": [
+                44,
+                725,
+                286,
+                341
+              ],
+              "origin": [
+                137,
+                336
+              ]
+            },
+            "hit-stagger": {
+              "rect": [
+                386,
+                727,
+                311,
+                339
+              ],
+              "origin": [
+                157,
+                334
+              ]
+            },
+            "block": {
+              "rect": [
+                751,
+                769,
+                275,
+                297
+              ],
+              "origin": [
+                145,
+                292
+              ]
+            },
+            "knockout": {
+              "rect": [
+                1068,
+                855,
+                376,
+                184
+              ],
+              "origin": [
+                190,
+                179
+              ]
+            }
+          }
+        },
+        "layers": {
+          "skill-layers": {
+            "src": "deep-sea-diver/skill-layers.webp",
+            "frames": {
+              "dive-start": {
+                "rect": [
+                  7,
+                  86,
+                  352,
+                  266
+                ],
+                "origin": [
+                  176,
+                  133
+                ]
+              },
+              "dive-travel": {
+                "rect": [
+                  372,
+                  93,
+                  356,
+                  197
+                ],
+                "origin": [
+                  178,
+                  99
+                ]
+              },
+              "emerge": {
+                "rect": [
+                  773,
+                  24,
+                  274,
+                  338
+                ],
+                "origin": [
+                  137,
+                  169
+                ]
+              },
+              "lift": {
+                "rect": [
+                  1139,
+                  3,
+                  246,
+                  348
+                ],
+                "origin": [
+                  123,
+                  174
+                ]
+              },
+              "slam": {
+                "rect": [
+                  45,
+                  378,
+                  303,
+                  290
+                ],
+                "origin": [
+                  152,
+                  145
+                ]
+              },
+              "whiff-recovery": {
+                "rect": [
+                  392,
+                  398,
+                  322,
+                  304
+                ],
+                "origin": [
+                  151,
+                  299
+                ]
+              },
+              "valve-vent": {
+                "rect": [
+                  792,
+                  412,
+                  236,
+                  272
+                ],
+                "origin": [
+                  118,
+                  136
+                ]
+              },
+              "dive-wake": {
+                "rect": [
+                  1104,
+                  462,
+                  316,
+                  181
+                ],
+                "origin": [
+                  158,
+                  91
+                ]
+              },
+              "pressure-ring": {
+                "rect": [
+                  9,
+                  854,
+                  343,
+                  125
+                ],
+                "origin": [
+                  172,
+                  63
+                ]
+              },
+              "breach-column": {
+                "rect": [
+                  400,
+                  730,
+                  285,
+                  334
+                ],
+                "origin": [
+                  143,
+                  329
+                ]
+              },
+              "lift-curtain": {
+                "rect": [
+                  738,
+                  767,
+                  307,
+                  277
+                ],
+                "origin": [
+                  154,
+                  139
+                ]
+              },
+              "slam-impact": {
+                "rect": [
+                  1089,
+                  839,
+                  352,
+                  171
+                ],
+                "origin": [
+                  176,
+                  86
+                ]
+              }
+            }
+          }
+        },
+        "poses": [
+          "dive-start",
+          "dive-travel",
+          "emerge",
+          "lift",
+          "slam",
+          "whiff-recovery"
+        ],
+        "effects": {
+          "gauntlet-trail": {
+            "src": "deep-sea-diver/gauntlet-trail.webp",
+            "origin": [
+              148,
+              52
+            ]
+          },
+          "ballast-charge": {
+            "src": "deep-sea-diver/ballast-charge.webp",
+            "origin": [
+              149,
+              120
+            ]
+          },
+          "gauntlet-impact": {
+            "src": "deep-sea-diver/gauntlet-impact.webp",
+            "origin": [
+              145,
+              103
+            ]
+          }
+        },
+        "aliases": {
+          "basic": "gauntlet-trail",
+          "charge": "ballast-charge",
+          "impact": "gauntlet-impact",
+          "active": "dive-wake",
+          "special": "breach-column"
+        }
+      },
+      "bust": "deep-sea-diver/bust.webp",
+      "icon": "deep-sea-diver/avatar.webp",
+      "combat": {
+        "passive-icon": "deep-sea-diver/passive-icon.webp",
+        "active-icon": "deep-sea-diver/active-icon.webp",
+        "special-icon": "deep-sea-diver/special-icon.webp"
+      }
+    },
+    "mentalist": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "ssr": {
+        "combat": {
+          "src": "mentalist/combat.webp",
+          "frames": {
+            "idle": {
+              "rect": [
+                76,
+                3,
+                201,
+                344
+              ],
+              "origin": [
+                105,
+                339
+              ]
+            },
+            "move-a": {
+              "rect": [
+                414,
+                12,
+                228,
+                336
+              ],
+              "origin": [
+                129,
+                331
+              ]
+            },
+            "move-b": {
+              "rect": [
+                768,
+                21,
+                268,
+                325
+              ],
+              "origin": [
+                137,
+                320
+              ]
+            },
+            "windup": {
+              "rect": [
+                1141,
+                84,
+                266,
+                263
+              ],
+              "origin": [
+                126,
+                258
+              ]
+            },
+            "attack": {
+              "rect": [
+                54,
+                366,
+                268,
+                344
+              ],
+              "origin": [
+                127,
+                339
+              ]
+            },
+            "charge": {
+              "rect": [
+                427,
+                366,
+                211,
+                344
+              ],
+              "origin": [
+                116,
+                339
+              ]
+            },
+            "active-cast": {
+              "rect": [
+                769,
+                363,
+                275,
+                347
+              ],
+              "origin": [
+                136,
+                342
+              ]
+            },
+            "recovery": {
+              "rect": [
+                1154,
+                365,
+                208,
+                344
+              ],
+              "origin": [
+                113,
+                339
+              ]
+            },
+            "special-open": {
+              "rect": [
+                43,
+                733,
+                281,
+                342
+              ],
+              "origin": [
+                138,
+                337
+              ]
+            },
+            "hit-stagger": {
+              "rect": [
+                413,
+                744,
+                258,
+                331
+              ],
+              "origin": [
+                130,
+                326
+              ]
+            },
+            "block": {
+              "rect": [
+                756,
+                743,
+                262,
+                332
+              ],
+              "origin": [
+                139,
+                327
+              ]
+            },
+            "knockout": {
+              "rect": [
+                1066,
+                944,
+                369,
+                126
+              ],
+              "origin": [
+                191,
+                121
+              ]
+            }
+          }
+        },
+        "layers": {
+          "skill-layers": {
+            "src": "mentalist/skill-layers.webp",
+            "frames": {
+              "tell": {
+                "rect": [
+                  90,
+                  42,
+                  205,
+                  334
+                ],
+                "origin": [
+                  103,
+                  331
+                ]
+              },
+              "link": {
+                "rect": [
+                  444,
+                  42,
+                  265,
+                  334
+                ],
+                "origin": [
+                  133,
+                  329
+                ]
+              },
+              "forced-step": {
+                "rect": [
+                  846,
+                  42,
+                  229,
+                  334
+                ],
+                "origin": [
+                  115,
+                  331
+                ]
+              },
+              "forced-swing": {
+                "rect": [
+                  1194,
+                  42,
+                  301,
+                  334
+                ],
+                "origin": [
+                  151,
+                  330
+                ]
+              },
+              "psychic-finish": {
+                "rect": [
+                  48,
+                  426,
+                  289,
+                  334
+                ],
+                "origin": [
+                  145,
+                  331
+                ]
+              },
+              "link-break": {
+                "rect": [
+                  453,
+                  426,
+                  247,
+                  334
+                ],
+                "origin": [
+                  124,
+                  331
+                ]
+              },
+              "pulse": {
+                "rect": [
+                  818,
+                  513,
+                  284,
+                  247
+                ],
+                "origin": [
+                  142,
+                  124
+                ]
+              },
+              "suggestion": {
+                "rect": [
+                  1192,
+                  464,
+                  305,
+                  296
+                ],
+                "origin": [
+                  153,
+                  148
+                ]
+              },
+              "tether": {
+                "rect": [
+                  18,
+                  1058,
+                  349,
+                  86
+                ],
+                "origin": [
+                  0,
+                  43
+                ]
+              },
+              "projection-rings": {
+                "rect": [
+                  405,
+                  870,
+                  343,
+                  274
+                ],
+                "origin": [
+                  172,
+                  137
+                ]
+              },
+              "override-overlay": {
+                "rect": [
+                  827,
+                  823,
+                  267,
+                  321
+                ],
+                "origin": [
+                  134,
+                  161
+                ]
+              },
+              "snap-burst": {
+                "rect": [
+                  1172,
+                  841,
+                  344,
+                  303
+                ],
+                "origin": [
+                  172,
+                  152
+                ]
+              }
+            }
+          }
+        },
+        "poses": [
+          "tell",
+          "link",
+          "forced-step",
+          "forced-swing",
+          "psychic-finish",
+          "link-break"
+        ],
+        "effects": {
+          "psychic-pulse": {
+            "src": "mentalist/psychic-pulse.webp",
+            "origin": [
+              144,
+              51
+            ]
+          },
+          "psychic-charge": {
+            "src": "mentalist/psychic-charge.webp",
+            "origin": [
+              149,
+              124
+            ]
+          },
+          "psychic-impact": {
+            "src": "mentalist/psychic-impact.webp",
+            "origin": [
+              154,
+              107
+            ]
+          }
+        },
+        "aliases": {
+          "basic": "psychic-pulse",
+          "charge": "psychic-charge",
+          "impact": "psychic-impact",
+          "active": "pulse",
+          "special": "override-overlay"
+        }
+      },
+      "bust": "mentalist/bust.webp",
+      "icon": "mentalist/avatar.webp",
+      "combat": {
+        "passive-icon": "mentalist/passive-icon.webp",
+        "active-icon": "mentalist/active-icon.webp",
+        "special-icon": "mentalist/special-icon.webp"
+      }
+    },
+    "zookeeper": {
+      "rig": {
+        "height": 132,
+        "shoulder": {
+          "x": 10,
+          "y": -58
+        },
+        "weaponLength": 100,
+        "weaponAngle": 0
+      },
+      "ssr": {
+        "combat": {
+          "src": "zookeeper/combat.webp",
+          "frames": {
+            "idle": {
+              "rect": [
+                39,
+                8,
+                292,
+                351
+              ],
+              "origin": [
+                142,
+                346
+              ]
+            },
+            "move-a": {
+              "rect": [
+                389,
+                7,
+                298,
+                349
+              ],
+              "origin": [
+                154,
+                344
+              ]
+            },
+            "move-b": {
+              "rect": [
+                742,
+                10,
+                318,
+                345
+              ],
+              "origin": [
+                163,
+                340
+              ]
+            },
+            "windup": {
+              "rect": [
+                1127,
+                1,
+                283,
+                357
+              ],
+              "origin": [
+                140,
+                352
+              ]
+            },
+            "attack": {
+              "rect": [
+                17,
+                367,
+                345,
+                346
+              ],
+              "origin": [
+                164,
+                341
+              ]
+            },
+            "charge": {
+              "rect": [
+                379,
+                386,
+                328,
+                322
+              ],
+              "origin": [
+                164,
+                317
+              ]
+            },
+            "active-cast": {
+              "rect": [
+                755,
+                364,
+                308,
+                348
+              ],
+              "origin": [
+                150,
+                343
+              ]
+            },
+            "recovery": {
+              "rect": [
+                1127,
+                367,
+                305,
+                346
+              ],
+              "origin": [
+                140,
+                341
+              ]
+            },
+            "special-open": {
+              "rect": [
+                17,
+                724,
+                331,
+                354
+              ],
+              "origin": [
+                164,
+                349
+              ]
+            },
+            "hit-stagger": {
+              "rect": [
+                376,
+                732,
+                339,
+                346
+              ],
+              "origin": [
+                167,
+                341
+              ]
+            },
+            "block": {
+              "rect": [
+                733,
+                739,
+                314,
+                339
+              ],
+              "origin": [
+                159,
+                334
+              ]
+            },
+            "knockout": {
+              "rect": [
+                1060,
+                879,
+                388,
+                198
+              ],
+              "origin": [
+                194,
+                193
+              ]
+            }
+          }
+        },
+        "layers": {
+          "skill-layers": {
+            "src": "zookeeper/skill-layers.webp",
+            "frames": {
+              "whistle-start": {
+                "rect": [
+                  42,
+                  36,
+                  301,
+                  340
+                ],
+                "origin": [
+                  151,
+                  335
+                ]
+              },
+              "gate-signal": {
+                "rect": [
+                  433,
+                  36,
+                  286,
+                  340
+                ],
+                "origin": [
+                  143,
+                  337
+                ]
+              },
+              "rhino-cue": {
+                "rect": [
+                  778,
+                  36,
+                  364,
+                  340
+                ],
+                "origin": [
+                  182,
+                  336
+                ]
+              },
+              "macaw-cue": {
+                "rect": [
+                  1188,
+                  36,
+                  312,
+                  340
+                ],
+                "origin": [
+                  156,
+                  336
+                ]
+              },
+              "gorilla-cue": {
+                "rect": [
+                  16,
+                  420,
+                  352,
+                  340
+                ],
+                "origin": [
+                  176,
+                  336
+                ]
+              },
+              "parade-recovery": {
+                "rect": [
+                  440,
+                  441,
+                  273,
+                  319
+                ],
+                "origin": [
+                  137,
+                  316
+                ]
+              },
+              "gate-closed": {
+                "rect": [
+                  783,
+                  452,
+                  354,
+                  308
+                ],
+                "origin": [
+                  178,
+                  303
+                ]
+              },
+              "gate-open": {
+                "rect": [
+                  1167,
+                  452,
+                  354,
+                  308
+                ],
+                "origin": [
+                  177,
+                  303
+                ]
+              },
+              "charge-lane": {
+                "rect": [
+                  22,
+                  1037,
+                  340,
+                  107
+                ],
+                "origin": [
+                  170,
+                  54
+                ]
+              },
+              "stampede-dust": {
+                "rect": [
+                  786,
+                  1022,
+                  349,
+                  122
+                ],
+                "origin": [
+                  175,
+                  61
+                ]
+              },
+              "feather-wake": {
+                "rect": [
+                  1177,
+                  933,
+                  334,
+                  211
+                ],
+                "origin": [
+                  167,
+                  106
+                ]
+              }
+            }
+          },
+          "animals": {
+            "src": "zookeeper/animals.webp",
+            "frames": {
+              "rhino-ready": {
+                "rect": [
+                  10,
+                  83,
+                  330,
+                  229
+                ],
+                "origin": [
+                  171,
+                  224
+                ]
+              },
+              "rhino-stride-a": {
+                "rect": [
+                  368,
+                  70,
+                  330,
+                  247
+                ],
+                "origin": [
+                  175,
+                  242
+                ]
+              },
+              "rhino-stride-b": {
+                "rect": [
+                  724,
+                  68,
+                  355,
+                  245
+                ],
+                "origin": [
+                  181,
+                  240
+                ]
+              },
+              "rhino-exit": {
+                "rect": [
+                  1105,
+                  52,
+                  317,
+                  266
+                ],
+                "origin": [
+                  162,
+                  261
+                ]
+              },
+              "gorilla-ready": {
+                "rect": [
+                  5,
+                  382,
+                  332,
+                  323
+                ],
+                "origin": [
+                  175,
+                  318
+                ]
+              },
+              "gorilla-stride": {
+                "rect": [
+                  360,
+                  385,
+                  347,
+                  321
+                ],
+                "origin": [
+                  182,
+                  316
+                ]
+              },
+              "gorilla-exit": {
+                "rect": [
+                  1083,
+                  388,
+                  362,
+                  321
+                ],
+                "origin": [
+                  183,
+                  316
+                ]
+              },
+              "macaw-launch": {
+                "rect": [
+                  0,
+                  856,
+                  341,
+                  198
+                ],
+                "origin": [
+                  171,
+                  99
+                ]
+              },
+              "macaw-upstroke": {
+                "rect": [
+                  362,
+                  740,
+                  349,
+                  321
+                ],
+                "origin": [
+                  175,
+                  161
+                ]
+              },
+              "macaw-downstroke": {
+                "rect": [
+                  722,
+                  832,
+                  366,
+                  229
+                ],
+                "origin": [
+                  183,
+                  115
+                ]
+              },
+              "macaw-exit": {
+                "rect": [
+                  1104,
+                  739,
+                  334,
+                  340
+                ],
+                "origin": [
+                  167,
+                  170
+                ]
+              },
+              "gorilla-windup": {
+                "rect": [
+                  742,
+                  362,
+                  333,
+                  349
+                ],
+                "origin": [
+                  162,
+                  344
+                ]
+              },
+              "gorilla-slam": {
+                "rect": [
+                  1462,
+                  480,
+                  335,
+                  230
+                ],
+                "origin": [
+                  168,
+                  226
+                ]
+              }
+            }
+          }
+        },
+        "poses": [
+          "whistle-start",
+          "gate-signal",
+          "rhino-cue",
+          "macaw-cue",
+          "gorilla-cue",
+          "parade-recovery"
+        ],
+        "effects": {
+          "crook-sweep": {
+            "src": "zookeeper/crook-sweep.webp",
+            "origin": [
+              131,
+              117
+            ]
+          },
+          "crook-charge": {
+            "src": "zookeeper/crook-charge.webp",
+            "origin": [
+              153,
+              116
+            ]
+          },
+          "crook-impact": {
+            "src": "zookeeper/crook-impact.webp",
+            "origin": [
+              138,
+              112
+            ]
+          }
+        },
+        "aliases": {
+          "basic": "crook-sweep",
+          "charge": "crook-charge",
+          "impact": "crook-impact",
+          "active": "gate-open",
+          "special": "stampede-dust"
+        }
+      },
+      "bust": "zookeeper/bust.webp",
+      "icon": "zookeeper/avatar.webp",
+      "combat": {
+        "passive-icon": "zookeeper/passive-icon.webp",
+        "active-icon": "zookeeper/active-icon.webp",
+        "special-icon": "zookeeper/special-icon.webp"
       }
     }
   },

@@ -4,6 +4,7 @@ import type { FighterDef } from '../sim/types';
 import { ROSTER2 } from './roster2';
 import { BALANCE } from './balance';
 import { RATINGS, statsFromRatings } from './attributes';
+import { SSR_FIGHTERS } from './ssr';
 
 /**
  * M2 roster: 6 jobs, one per role (Controller comes with the full 30 in M4).
@@ -35,7 +36,7 @@ const CHEF: FighterDef = {
     name: 'Flambé',
     cooldown: 8.25,
     simple: 'Tosses fire from the wok and sets the enemy on fire.',
-    detailed: 'Used when the foe is within 125% of reach. 125% ATK and Burn 2.5 s (2% max HP/s, healing −30%). Can be dodged.',
+    detailed: 'Used when the foe is within 125% of reach. 125% ATK and Burn 2.5 s (2% max HP/s, healing −30%).',
   },
   special: {
     name: "Chef's Special",
@@ -69,7 +70,7 @@ const FIREFIGHTER: FighterDef = {
     name: 'High-Pressure Hose',
     cooldown: 13,
     simple: 'A water blast that pushes the enemy back and soaks them.',
-    detailed: 'Used when the foe is within 330 px. 1.5 s spray: 6 × 36% ATK, each pushing the foe back and applying Wet 4 s (Slow 15%, puts out Burn, makes Shock stun longer). Can’t be dodged.',
+    detailed: 'Used when the foe is within 330 px. 1.5 s spray: 6 × 36% ATK, each pushing the foe back and applying Wet 4 s (Slow 15%, puts out Burn, makes Shock stun longer).',
   },
   special: {
     name: 'Backdraft',
@@ -137,7 +138,7 @@ const NURSE: FighterDef = {
     name: 'Clear!',
     cooldown: 15,
     simple: 'Shocks the enemy with paddles and gets a little health back.',
-    detailed: 'Used when the foe is within 110% of reach. 165% ATK and Stun 0.9 s. Heals self for 6.5% max HP even if the foe dodges.',
+    detailed: 'Used when the foe is within 110% of reach. 165% ATK and Stun 0.9 s. Restores 6.5% of Mina’s max HP.',
   },
   special: {
     name: 'Code Blue',
@@ -171,7 +172,7 @@ const COURIER: FighterDef = {
     name: 'Ram',
     cooldown: 5.5,
     simple: 'Steers the scooter straight into the enemy.',
-    detailed: 'Used when the foe is within 430 px. Launches at the foe at 950 px/s; on contact deals 125% ATK (plus the Momentum bonus) with big knockback. Can be dodged.',
+    detailed: 'Used when the foe is within 430 px. Launches at the foe at 950 px/s; on contact deals 125% ATK (plus the Momentum bonus) with big knockback.',
   },
   special: {
     name: 'Rush Hour',
@@ -205,7 +206,7 @@ const FISHER: FighterDef = {
     name: 'Hook & Reel',
     cooldown: 7,
     simple: 'Hooks a far-away enemy and reels them in.',
-    detailed: 'Used when the foe is 170–470 px away. Casts a hook at 1000 px/s; on hit 120% ATK, yanks the foe toward the Fisher and Stuns 0.35 s. Can be dodged.',
+    detailed: 'Used when the foe is 170–470 px away. Casts a hook at 1000 px/s; on hit 120% ATK, yanks the foe toward the Fisher and Stuns 0.35 s.',
   },
   special: {
     name: 'The Big One',
@@ -247,7 +248,7 @@ export const applyJobBalance = (d: FighterDef, b = BALANCE[d.id] ?? { atk: 1, hp
 };
 
 /** Keep the individual ratings within the reach and movement profile for the job's role. */
-const profiled = (d: FighterDef): FighterDef => {
+const profiled = (d: Omit<FighterDef, keyof ReturnType<typeof statsFromRatings>>): FighterDef => {
   const p = { ...d, ...statsFromRatings(RATINGS[d.id]) };
   p.range = Math.round(ROLE_REACH[p.role] + (p.range - 154) * 0.38);
   if (p.role === 'Assassin') {
@@ -261,8 +262,8 @@ const profiled = (d: FighterDef): FighterDef => {
 };
 
 const STANDARD: FighterDef[] = [CHEF, FIREFIGHTER, ELECTRICIAN, NURSE, COURIER, FISHER, ...ROSTER2];
-export const DESIGNED = [...STANDARD, ...PREMIUM_FIGHTERS].map((fighter) => applySkillBalance(profiled(fighter)));
+export const DESIGNED = [...STANDARD, ...PREMIUM_FIGHTERS, ...SSR_FIGHTERS].map((fighter) => applySkillBalance(profiled(fighter)));
 export const ROSTER: FighterDef[] = DESIGNED.map((d) => applyJobBalance(d));
-export const COMMON_ROSTER = ROSTER.filter((d) => !d.premium);
+export const COMMON_ROSTER = ROSTER.slice(0, STANDARD.length);
 
 export const byId = (id: string) => ROSTER.find((d) => d.id === id);

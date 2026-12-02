@@ -3,14 +3,16 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SIGNATURES } from '../src/data/cardFamilies';
 import { byId } from '../src/data/roster';
-import { gachaOpts } from '../src/modes/gacha';
+import { augFromLoadout, gachaOpts } from '../src/modes/gacha';
 import { kitOf } from '../src/sim/kits';
 import { Sim } from '../src/sim/sim';
 import type { Fighter } from '../src/sim/types';
+import { SSR_TIER_IDS } from '../src/ui/tiers';
 
 /** signatures whose whole effect is stats (the card's aug), so no kit hook is needed */
 const STAT_ONLY = new Set(['mainspring', 'flawless']);
-const NEW_SIGNATURES = SIGNATURES.filter((card) => card.art?.includes('/'));
+const EXPANDED_SIGNATURES = SIGNATURES.filter((card) => card.art?.includes('/') && byId(card.job!)?.premium);
+const SSR_SIGNATURES = SIGNATURES.filter((card) => card.job && SSR_TIER_IDS.has(card.job));
 
 const simSource = readdirSync('src/sim').filter((file) => file.endsWith('.ts'))
   .map((file) => readFileSync(join('src/sim', file), 'utf8')).join('\n');
@@ -33,12 +35,11 @@ const special = (sim: Sim, f: Fighter) => {
 
 describe('S and SR signature cards', () => {
   it('has one new signature for each of the 30 S and SR heroes', () => {
-    expect(NEW_SIGNATURES).toHaveLength(30);
-    for (const card of NEW_SIGNATURES) expect(byId(card.job!), card.id).toBeDefined();
+    expect(EXPANDED_SIGNATURES).toHaveLength(30);
   });
 
   it('wires every kit-specific signature into the simulation', () => {
-    for (const card of NEW_SIGNATURES) {
+    for (const card of EXPANDED_SIGNATURES) {
       if (STAT_ONLY.has(card.id)) continue;
       expect(simSource.includes(`hasSig(f, '${card.id}')`) || simSource.includes(`hasSig(owner, '${card.id}')`) || simSource.includes(`hasSig(m, '${card.id}')`), card.id).toBe(true);
     }
@@ -109,6 +110,17 @@ describe('S and SR signature cards', () => {
     sim.heal(rival, 1000);
     expect(owner.hp - 1000).toBeGreaterThan(rival.hp - 1000);
   });
+});
+
+it('equips SSR signature bonuses only on the matching fighter', () => {
+  expect(SSR_SIGNATURES).toHaveLength(5);
+  const teammate = byId('chef')!;
+  for (const card of SSR_SIGNATURES) {
+    const owner = byId(card.job!)!;
+    const loadout = { [card.id]: 1 };
+    expect(augFromLoadout(loadout, owner), card.id).not.toEqual(augFromLoadout({}, owner));
+    expect(augFromLoadout(loadout, teammate), card.id).toEqual(augFromLoadout({}, teammate));
+  }
 });
 
 describe('roster changes', () => {

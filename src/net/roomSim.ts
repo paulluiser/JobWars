@@ -62,7 +62,7 @@ function recordEvents(sim: Sim, events: SimEvent[]) {
 /** Advance exactly to the requested tick, stopping at any draft without every eligible pick. */
 export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present?: (events: SimEvent[]) => void, inputs: readonly ManualEvent[] = []) {
   while (!sim.over) {
-    if (sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt) {
+    if (!sim.cinematic && sim.pendingDraft && sim.tick >= sim.pendingDraft.applyAt) {
       const events = sim.resolveDraft(log);
       if (!events) return;
       if (events.length) {
@@ -85,7 +85,8 @@ export function stepRoom(sim: Sim, log: readonly Pick[], target: number, present
     }
     // Sim announces a surge before consuming the next tick.
     const rules = sim.opts.draftRules;
-    const atSurge = rules ? sim.tick === draftTick(sim.surges + 1, rules) : sim.surgeEvery && sim.tick === LEGACY_SURGE_TICKS[sim.surges];
+    const atSurge = !sim.cinematic && (rules ? sim.combatTick === draftTick(sim.surges + 1, rules)
+      : sim.surgeEvery && sim.combatTick === LEGACY_SURGE_TICKS[sim.surges]);
     if (sim.tick >= target && !atSurge) return;
     if (sim.opts.manual) {
       let cursor = inputCursors.get(sim) ?? 0;

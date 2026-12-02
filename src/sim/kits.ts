@@ -4,9 +4,10 @@ import { SR2_CASTER_KITS } from './kitsSr2Casters';
 import { DT } from './constants';
 import { triggerPassive } from './passive';
 import type { Sim } from './sim';
-import type { Fighter, Hazard, StatusKind } from './types';
+import type { Cinematic, Fighter, Hazard, StatusKind } from './types';
 import { KITS2 } from './kits2';
 import { PREMIUM_KITS } from './kitsPremium';
+import { SSR_KITS } from './kitsSsr';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 
 /**
@@ -14,8 +15,8 @@ import { datan2, dcos, dhypot, dsin } from './dmath';
  * The player-facing text (simple + detailed) lives with the stats in src/data/roster.ts;
  * keep the numbers there in sync with the numbers here.
  *
- * Skill rules (all kits): skills never miss and can't be blocked. Actives can be
- * dodged (target's evasion). Specials can't be dodged and freeze time for a cutscene.
+ * Kits define their own range and warnings. Most skills ignore guard, and
+ * individual moves can opt into evasion and guard checks.
  */
 export interface Kit {
   init?(sim: Sim, f: Fighter): void;
@@ -29,6 +30,7 @@ export interface Kit {
   beforeMove?(sim: Sim, f: Fighter): void;
   afterCollision?(sim: Sim, f: Fighter): void;
   onDisplaced?(sim: Sim, f: Fighter, dx: number, dy: number): void;
+  knockMul?(sim: Sim, f: Fighter, impulse: number): number;
   onDodge?(sim: Sim, f: Fighter, attacker: Fighter): void;
   saveLethal?(sim: Sim, f: Fighter): boolean;
   onDamaged?(sim: Sim, f: Fighter, dmg: number): void;
@@ -56,8 +58,8 @@ export interface Kit {
   damageTakenMul?(sim: Sim, f: Fighter): number;
   /** multiplier on skill damage this fighter takes from `from` (Teacher) */
   skillTakenMul?(sim: Sim, f: Fighter, from: Fighter): number;
-  /** return true to cancel an incoming skill hit (Lawyer's Objection) */
-  negateSkill?(sim: Sim, f: Fighter, from: Fighter): boolean;
+  /** return true to reduce an incoming skill hit (Lawyer's Objection) */
+  mitigateSkill?(sim: Sim, f: Fighter, from: Fighter): boolean;
   onEnemyCast?(sim: Sim, f: Fighter, caster: Fighter): void;
   onParryOrDodge?(sim: Sim, f: Fighter): void;
   onBlock?(sim: Sim, f: Fighter): void;
@@ -74,6 +76,7 @@ export interface Kit {
   hazardTick?(sim: Sim, h: Hazard): void;
   /** runs every tick while the fighter is in its 'cast' state */
   castTick?(sim: Sim, f: Fighter, foe?: Fighter): void;
+  cinematicTick?(sim: Sim, f: Fighter, sequence: Cinematic): void;
   active: { castTime: number; canCast(sim: Sim, f: Fighter, foe?: Fighter): boolean; cast(sim: Sim, f: Fighter, foe?: Fighter): void };
   special: { castTime: number; canCast?(sim: Sim, f: Fighter, foe?: Fighter): boolean; cast(sim: Sim, f: Fighter, foe?: Fighter): void };
 }
@@ -376,7 +379,7 @@ const NONE: Kit = {
   special: { castTime: 0, cast: () => {} },
 };
 
-export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS };
+export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS, ...SSR_KITS };
 
 export function kitOf(f: Fighter): Kit {
   return SR2_COMPANION_KITS[f.def.id] ?? SR2_TERRAIN_KITS[f.def.id] ?? SR2_CASTER_KITS[f.def.id] ?? KITS[f.def.id] ?? NONE;

@@ -169,7 +169,7 @@ export interface Fighter {
 /** Things on the floor or in the air that kits spawn (traps, hooks, …). */
 export interface Hazard {
   id: number;
-  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow';
+  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow' | 'ssr-actor';
   /** free-form state (crop ripeness, wall HP, zone type, bounces left, …) */
   data: Record<string, number>;
   /** solid hazards (walls) bounce fighters off */
@@ -192,7 +192,16 @@ export type FxKind =
   // generic cues used by the M4 kits (colour in `color`)
   | 'premium' | 'premium-active' | 'premium-lane' | 'steam-vent' | 'shot' | 'drop' | 'shockwave' | 'burst' | 'slashx' | 'rewind' | 'clone';
 
+export interface Cinematic {
+  a: number;
+  b: number;
+  frame: number;
+  length: number;
+}
+
 export type SimEvent =
+  | { type: 'cinematic'; a: number; b: number }
+  | { type: 'ssr-layer'; a: number; b: number; prop: string; x: number; y: number; size: number; duration: number; layer: 'ground' | 'back' | 'front'; angle?: number; width?: number; follow?: boolean; sequence?: boolean; at: number }
   | { type: 'device'; a: number; id: string; kind: DeviceEventKind; level?: number }
   | { type: 'windup'; a: number }
   | { type: 'swing'; a: number; heavy: boolean; inReach: boolean; path?: { x: number; y: number; cover: boolean } }

@@ -78,6 +78,7 @@ export const SR_VESPER_KIT: Kit = {
         kind: 'gravity-well', owner: f.idx, x, y, vx: 0, vy: 0, r: radius, life: WELL_TIME,
         data: {
           power: core ? 3.15 : 2.25,
+          primary: target?.idx ?? -1,
           acceleration: core ? 350 : 230,
           inwardSpeed: core ? 125 : 85,
         },
@@ -98,7 +99,7 @@ export const SR_VESPER_KIT: Kit = {
       closeHazard(sim, hazard, 'trigger');
       sim.fx('premium', f.idx, f.idx, hazard.x, hazard.y, 0, .32, f.def.accent, 'gravity-implosion');
       for (const rival of sim.enemiesOf(f)) {
-        if (dhypot(rival.x - hazard.x, rival.y - hazard.y) <= hazard.r + rival.def.radius) {
+        if (rival.idx === hazard.data.primary || dhypot(rival.x - hazard.x, rival.y - hazard.y) <= hazard.r + rival.def.radius) {
           sim.skillHit(f, rival, hazard.data.power, { knock: 0 });
         }
       }

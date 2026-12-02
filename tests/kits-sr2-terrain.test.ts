@@ -97,14 +97,14 @@ describe('Royal Guard', () => {
     expect(owner.x).toBeLessThan(160);
   });
 
-  it('gallops along the warned lane and leaves a rival that escaped the lane unharmed', () => {
+  it('gallops down the lane and confirms its primary target', () => {
     const { sim, owner, rival, other } = fight('royal-guard', true);
     Object.assign(other, { x: 360, y: 320 });
     special(sim, owner);
     rival.y = 495;
     const charged = stepFor(sim, 1.5).filter(e => e.type === 'hit' && e.a === owner.idx);
-    expect(charged).toHaveLength(1);
-    expect(charged[0]).toMatchObject({ b: other.idx });
+    expect(charged).toHaveLength(2);
+    expect(charged.map(e => 'b' in e && e.b)).toEqual([other.idx, rival.idx]);
     expect(owner.x).toBeGreaterThan(350);
   });
 });
