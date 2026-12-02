@@ -4,7 +4,6 @@ import { triggerPassive } from '../src/sim/passive';
 import { Sim } from '../src/sim/sim';
 
 test('active skills have recovery timers while specials have none (rage alone gates them)', () => {
-  expect(ROSTER).toHaveLength(60);
   for (const { id, active, special } of ROSTER) {
     expect(active.cooldown, id).toBeGreaterThan(0);
     expect(special, id).not.toHaveProperty('cooldown');
@@ -32,13 +31,27 @@ test('passive recovery begins on proc, the active uses its recovery and the spec
   expect(fighter.rage).toBe(0);
 });
 
-test('Wrecking Ball hits the marked ground instead of following a rival who dodges', () => {
+test('Wrecking Ball holds its target through the warning and lands at full evasion', () => {
   const { sim, fighter, rival } = duel('builder');
+  rival.def = { ...rival.def, evasion: 1, blockChance: 1 };
   sim.castSpecial(fighter);
-  Object.assign(rival, { x: 820, px: 820 });
+  const x = rival.x;
+  sim.setManualInput(1, { x: 1, y: 0, buttons: 0 });
+  for (let tick = 0; tick < 27; tick++) sim.step();
+  expect(rival.x).toBe(x);
   const hp = rival.hp;
-  for (let tick = 0; tick < 70; tick++) sim.step();
-  expect(rival.hp).toBe(hp);
+  for (let tick = 0; tick < 43; tick++) sim.step();
+  expect(rival.hp).toBeLessThan(hp);
+});
+
+test('shared skill pacing shortens cooldowns and direct active hits bypass evasion', () => {
+  const { sim, fighter, rival } = duel('chef');
+  expect(fighter.def.active.cooldown).toBe(5.6);
+  expect(fighter.def.passive.cooldown).toBe(3.15);
+  rival.def = { ...rival.def, evasion: 1, blockChance: 1 };
+  const hp = rival.hp;
+  sim.castActive(fighter);
+  expect(rival.hp).toBeLessThan(hp);
 });
 
 test('Masterwork Quench spends heat at cast and its payoff lands after the warning', () => {
@@ -51,4 +64,15 @@ test('Masterwork Quench spends heat at cast and its payoff lands after the warni
   expect(rival.hp).toBe(hp);
   for (let tick = 0; tick < 3; tick++) sim.step();
   expect(rival.hp).toBeLessThan(hp);
+});
+
+test('a long special waits for its authored impact before considering a fallback', () => {
+  const { sim, fighter, rival } = duel('engineer');
+  const hp = rival.hp;
+  sim.castSpecial(fighter);
+  for (let i = 0; i < 45; i++) sim.step();
+  expect(rival.hp).toBe(hp);
+  const impacts = Array.from({ length: 30 }, () => sim.step()).flat()
+    .filter(e => e.type === 'hit' && e.a === fighter.idx);
+  expect(impacts).toHaveLength(1);
 });

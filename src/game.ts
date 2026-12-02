@@ -1,4 +1,5 @@
 import { srStrikeWarning } from './sim/kitsSrForms';
+import { SSR_KITS } from './sim/kitsSsr';
 import { srVariant } from './render/srArt';
 import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
@@ -12,7 +13,7 @@ import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
 import { CARD_BY_ID, type Card } from './data/cardsLegacy';
 import { FAMILY_BY_ID, type FamilyCard } from './data/cardFamilies';
-import { draftTick, gachaFormat, gachaOpts, goldenDraft, loadoutFromCards, type Pick } from './modes/gacha';
+import { gachaFormat, gachaOpts, goldenDraft, loadoutFromCards, type Pick } from './modes/gacha';
 import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from './modes/gachaDraft';
 import { gachaOpts as legacyOpts, cpuPick as legacyCpu, offersFor as legacyOffers } from './modes/gachaLegacy';
 import { DraftOverlay, LiveDraftTray, buffPanelHtml } from './ui/cards';
@@ -828,12 +829,13 @@ export class Game {
     if (view.repair && run.repair !== view.repair.hash) {
       run.repair = view.repair.hash;
       const repaired = roomSimulation(view);
-      const draft = REVAMP.goldenPicks.find(pick => draftTick(pick) === view.repair!.tick);
+      const draft = view.repair.pick;
       const log = draft ? view.log.filter((pick) => pick.pick < draft) : view.log;
-      stepRoom(repaired, log, view.repair.tick);
+      const layers = this.replayRoomLayers(repaired, log, view.repair.tick, view.inputs);
       if (roomCheckpoint(repaired) === view.repair.hash) {
         this.sim = repaired;
         this.scene.setFighters(repaired);
+        for (const layer of layers) this.scene.cueSsrLayer(layer);
         this.hud.setup(repaired, TEAM_HEX, view.team, view.playerNames);
         this.hud.callout('Fight resynchronized');
       } else {
@@ -894,7 +896,7 @@ export class Game {
     };
     if (view.live) {
       this.liveDraft.show(offers(), loadout, rerollsFor(pick) - reroll, rerollCards, submit, this.select.detailed);
-      this.liveDraft.update(Math.max(0, (view.live.closeAt - room.clock()) / 1000));
+      this.liveDraft.update(Math.max(Number.EPSILON, (view.live.closeAt - room.clock()) / 1000));
       this.sfx.ui('tab');
       return;
     }
@@ -981,11 +983,19 @@ export class Game {
     button.textContent = voted ? 'Voted' : run.rematchPending ? 'Sending vote…' : 'Vote for rematch';
   }
 
+  private replayRoomLayers(sim: Sim, log: readonly Pick[], tick: number, inputs?: RoomView['inputs']) {
+    const layers: Extract<SimEvent, { type: 'ssr-layer' }>[] = [];
+    stepRoom(sim, log, tick, events => {
+      for (const e of events) if (e.type === 'ssr-layer') layers.push(e);
+    }, inputs);
+    return layers.filter(e => (e.sequence ? sim.tick * DT : sim.t) - e.at < e.duration);
+  }
+
   private tickRoom(room: RoomClient, run: RoomRun) {
     const view = room.view;
     if (!run.fightBuilt || run.shownResult || run.blocked || !this.started) return 0;
     const current = room.clock();
-    if (view.live) this.liveDraft.update(Math.max(0, (view.live.closeAt - current) / 1000));
+    if (view.live) this.liveDraft.update(Math.max(Number.EPSILON, (view.live.closeAt - current) / 1000));
     if (view.phase === 'fight' && current < view.at) return 0;
     if (this.introT > 0) {
       if (view.phase === 'fight') {
@@ -1014,9 +1024,10 @@ export class Game {
       if (inputs.length > seen && inputs.slice(seen).some((event) => event.tick < this.sim.tick)) {
         room.noteLateInput();
         const correction = roomSimulation(view);
-        stepRoom(correction, view.log, this.sim.tick, undefined, inputs);
+        const layers = this.replayRoomLayers(correction, view.log, this.sim.tick, inputs);
         this.sim = correction;
         this.scene.setFighters(correction);
+        for (const layer of layers) this.scene.cueSsrLayer(layer);
         this.hud.setup(correction, TEAM_HEX, view.team, view.playerNames);
         run.report = '';
       }
@@ -1027,8 +1038,9 @@ export class Game {
     const catchUp = target - before > 12;
     stepRoom(this.sim, view.log, Math.min(target, before + 480), (events) => {
       if (!catchUp) this.handle(events);
-      else if (this.sim.opts.royale && target - this.sim.tick <= 3 / DT) {
-        for (const event of events) if (event.type === 'ko') this.showElimination(event);
+      else for (const event of events) {
+        if (event.type === 'ssr-layer') this.scene.cueSsrLayer(event);
+        if (event.type === 'ko' && this.sim.opts.royale && target - this.sim.tick <= 3 / DT) this.showElimination(event);
       }
     }, view.inputs);
     const pending = this.sim.pendingDraft;
@@ -1620,6 +1632,7 @@ export class Game {
     this.juice.update(dt);
     this.sfx.update(dt);
     let simDt = 0;
+    const before = this.sim?.t ?? 0;
 
     const room = this.roomLink;
     if (room && this.roomRun) {
@@ -1646,7 +1659,7 @@ export class Game {
           this.acc += dt * COMBAT_PACE * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale * this.draftWindDown();
           while (this.acc >= DT && !this.sim.over) {
             const pending = this.sim.pendingDraft;
-            if (pending?.live) {
+            if (pending?.live && !this.sim.cinematic) {
               const seconds = Math.max(0, (pending.applyAt - this.sim.tick) * DT);
               this.liveDraft.update(seconds);
               if (!seconds) {
@@ -1710,7 +1723,11 @@ export class Game {
           aiming, this.sim.targetInReach(combatant), alpha, dt, this.sim.reachOf(combatant));
       }
     }
-    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide);
+    const sequence = this.sim.cinematic;
+    const ssrZoom = !sequence || this.cutMode === 'off' || this.replaying ? 1
+      : this.cutMode === 'full' && this.specialCasts[sequence.a] === 1 ? 1.33 : 1.15;
+    this.cutscene.sequence(sequence ? this.sim.fighters[sequence.a].def : undefined, ssrZoom > 1, sequence ? sequence.frame / sequence.length : 0);
+    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide, ssrZoom, Math.max(0, this.sim.t - before));
     this.hud.trackFighters(!!battle && this.introT <= 0 && !this.replaying, this.scene.app.screen,
       idx => this.scene.views[idx]?.root.visible ? this.scene.views[idx].overheadAnchor() : undefined);
     const audible = battle && !this.paused && this.introT <= 0;
@@ -1853,6 +1870,14 @@ export class Game {
       }
       this.trackCard(events, k);
       switch (e.type) {
+        case 'cinematic':
+          if (on && this.cutMode === 'full' && !this.replaying && this.specialCasts[e.a] === 1) {
+            this.hud.flash(.16, 125);
+          }
+          break;
+        case 'ssr-layer':
+          this.scene.cueSsrLayer(e);
+          break;
         case 'swing': {
           // Keep the actual wind-up and swing pose readable on misses.
           const a = F[e.a];
@@ -2120,7 +2145,7 @@ export class Game {
             const casts = (this.specialCasts[e.a] = (this.specialCasts[e.a] ?? 0) + 1);
             const mode = this.replaying ? 'off' : this.cutMode === 'full' && casts > 1 ? 'short' : this.cutMode;
             this.sfx.special(a.def.id);
-            if (mode !== 'off' && !royale && !this.manualBattle) {
+            if (mode !== 'off' && !SSR_KITS[a.def.id] && !royale && !this.manualBattle) {
               this.cutscene.play(a.def, a.team, mode);
               if (!this.roomLink) {
                 this.cutT = CUTSCENE_DUR[mode];

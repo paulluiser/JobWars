@@ -71,12 +71,17 @@ export const RATINGS: Record<string, Ratings> = {
   'priest': [7, 3, 6, 3, 3, 5, 7, 3, 7, 3, 6],
   'pharmacist': [5, 6, 5, 7, 4, 4, 8, 5, 4, 3, 4],
   'author': [4, 6, 3, 5, 3, 8, 7, 3, 4, 7, 4],
+  'deep-sea-diver': [10, 7, 9, 2, 3, 2, 6, 1, 9, 2, 10],
+  beekeeper: [5, 4, 3, 5, 5, 8, 7, 8, 3, 2, 3],
+  butcher: [6, 8, 4, 6, 4, 8, 8, 3, 3, 9, 7],
+  zookeeper: [7, 4, 6, 5, 7, 4, 6, 7, 7, 3, 5],
+  mentalist: [3, 6, 2, 7, 6, 7, 8, 8, 2, 8, 2],
 };
 
 const lerp = (r: number, lo: number, hi: number) => lo + ((hi - lo) * (r - 1)) / 9;
 
 /** Ratings → the stats the sim uses. */
-export function statsFromRatings(r: Ratings): Partial<FighterDef> {
+export function statsFromRatings(r: Ratings) {
   const [hp, atk, def, aspd, move, reach, acc, eva, block, crit, weight] = r;
   // swing cycle: 1.35 s at rating 1 … 0.62 s at rating 10, split wind-up 30% / recover 30% / cooldown 40%
   const cycle = lerp(aspd, 1.35, 0.62);
@@ -99,7 +104,7 @@ export function statsFromRatings(r: Ratings): Partial<FighterDef> {
     radius: Math.round(lerp(weight, 27, 38)),
     chargeChance: +(0.06 + 0.012 * weight).toFixed(3),
     chargeMult: +(2.0 + 0.05 * weight).toFixed(2),
-  };
+  } satisfies Partial<FighterDef>;
 }
 
 /** Strongest and weakest attribute relative to the whole roster (shown on the select card). */

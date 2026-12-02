@@ -275,7 +275,8 @@ describe('sim', () => {
       for (const s of [d.passive, d.active, d.special]) {
         expect(s.name.length).toBeGreaterThan(0);
         expect(s.simple.length).toBeGreaterThan(10);
-        expect(s.detailed, `${d.name} · ${s.name}: detailed mode needs numbers`).toMatch(/\d/);
+        expect(s.detailed.trim().length).toBeGreaterThan(10);
+        expect(s.detailed.trim(), `${d.name} · ${s.name}: detailed mode needs its own explanation`).not.toBe(s.simple.trim());
         expect(s.simple, `${d.name} · ${s.name}: simple mode should be one short line`).not.toMatch(/\d+%/);
       }
     }

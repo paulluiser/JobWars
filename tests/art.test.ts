@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, cpSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -7,7 +7,7 @@ import { makeFixtures } from '../tools/art/fixtures';
 import { processArt } from '../tools/art/process';
 import { ingest } from '../tools/art/ingest';
 import { jobIdFor } from '../tools/art/jobs';
-import { mkdirSync } from 'node:fs';
+import { ssrCombatPose } from '../src/render/motionPose';
 
 async function alphaAt(path: string, fx: number, fy: number) {
   const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -17,6 +17,44 @@ async function alphaAt(path: string, fx: number, fy: number) {
 }
 
 describe('art pipeline', () => {
+  it('packages SSR coordinate sheets, grounded pose origins, and dedicated identity art', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'jobwars-ssr-art-'));
+    try {
+      const raw = join(root, 'raw');
+      const out = join(root, 'out');
+      mkdirSync(raw);
+      cpSync(join(process.cwd(), 'art/raw/zookeeper'), join(raw, 'zookeeper'), { recursive: true });
+      const report = await processArt({ raw, out });
+      const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+      const hero = characters.zookeeper;
+      expect(hero.ssr).toBeDefined();
+      expect(report.warnings).toEqual([]);
+      expect(hero.icon).toBe('zookeeper/avatar.webp');
+      expect(hero.combat['special-icon']).toBe('zookeeper/special-icon.webp');
+      expect(hero.ssr.poses).toEqual(['whistle-start', 'gate-signal', 'rhino-cue', 'macaw-cue', 'gorilla-cue', 'parade-recovery']);
+      const source = JSON.parse(readFileSync(join(raw, 'zookeeper/sprite-plan.json'), 'utf8'));
+      const { rect, origin } = source.atlases.combat.sprites.block;
+      expect(hero.ssr.combat.frames.block).toEqual({ rect: [rect.x, rect.y, rect.width, rect.height], origin });
+      expect(Object.keys(hero.ssr.combat.frames)).toContain('knockout');
+      expect(Object.keys(hero.ssr.layers.animals.frames)).toContain('gorilla-slam');
+      expect(hero.ssr.aliases.basic).toBe('crook-sweep');
+      for (const path of [hero.icon, hero.bust, hero.combat['special-icon'], hero.ssr.combat.src, hero.ssr.layers.animals.src]) {
+        expect((await sharp(join(out, path)).metadata()).hasAlpha, path).toBe(true);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it('selects an SSR body pose for recovery, guards, hit reactions and skill beats', () => {
+    const skill = ['whistle-start', 'gate-signal'];
+    expect(ssrCombatPose('recover', .2, 0, 0, null, false, false, skill, 0)).toBe('recovery');
+    expect(ssrCombatPose('move', 0, 0, 0, null, true, false, skill, 0)).toBe('block');
+    expect(ssrCombatPose('stagger', 0, 0, 0, null, false, false, skill, 1)).toBe('hit-stagger');
+    expect(ssrCombatPose('move', 0, 0, 0, null, false, false, skill, 2)).toBe('gate-signal');
+    expect(ssrCombatPose('ko', 0, 0, 0, null, true, true, skill, 2)).toBe('knockout');
+  });
+
   it('cleans ChatGPT-style images into game assets and writes a manifest', async () => {
     const root = mkdtempSync(join(tmpdir(), 'jobwars-art-'));
     const raw = join(root, 'raw');

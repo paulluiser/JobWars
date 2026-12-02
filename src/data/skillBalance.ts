@@ -32,13 +32,15 @@ const RECOVERY: Record<string, readonly [active: number, passive?: number]> = {
   'priest': [9],
   'pharmacist': [8.75],
   'author': [6],
+  'deep-sea-diver': [10.5, 6],
 };
 
 export function applySkillBalance(fighter: FighterDef): FighterDef {
-  const [normal, passive] = RECOVERY[fighter.id] ?? [fighter.active.cooldown];
+  const [normal, passive] = RECOVERY[fighter.id] ?? [fighter.active.cooldown, fighter.passive.cooldown];
+  const faster = (seconds: number) => Math.round(seconds * 70) / 100;
   return {
     ...fighter,
-    passive: { ...fighter.passive, cooldown: passive },
-    active: { ...fighter.active, cooldown: normal },
+    passive: { ...fighter.passive, cooldown: passive === undefined ? undefined : faster(passive) },
+    active: { ...fighter.active, cooldown: faster(normal) },
   };
 }

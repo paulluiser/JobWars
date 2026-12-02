@@ -1,17 +1,20 @@
 import { ACTIVE, ATTACK, CHARGE, MANUAL_INPUT_INTERVAL_MS, SPECIAL, type ManualEvent } from '../sim/manual';
 import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
 import { byId } from '../data/roster';
+import { SSR_FIGHTERS } from '../data/ssr';
 import { draftTick, gachaFormat, goldenDraft, liveApplyTick, type Pick } from '../modes/gacha';
 import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from '../modes/gachaDraft';
 import { COMBAT_TICKS_PER_SECOND } from '../sim/constants';
+import type { Sim } from '../sim/sim';
 import type { BattleSide, Team } from '../sim/types';
 import { PVP_MODES, type PvpMode } from './pvpModes';
 import { roomBoundary, roomCheckpoint, roomSimulation, stepRoom, targetTick } from './roomSim';
-import { normalizeDisplayName, type LiveDraft, type Checkpoint, type Outcome, type Phase, type RoomAction, type RoomView } from './roomWire';
+import { normalizeDisplayName, type LiveDraft, type Checkpoint, type Outcome, type Phase, type RepairCheckpoint, type RoomAction, type RoomView } from './roomWire';
 
 interface Seat { token: string; mmr: number; displayName?: string; userId?: string }
 type Report = Checkpoint & { winner?: BattleSide | -1 };
 const ROOM_IDLE_MS = 5 * 60_000;
+const CINEMATIC_IDS = new Set(SSR_FIGHTERS.map(fighter => fighter.id));
 const other = (seat: Team): Team => seat === 0 ? 1 : 0;
 
 export class Room {
@@ -28,6 +31,7 @@ export class Room {
   seed = 0;
   at = 0;
   tick = 0;
+  private combatDelay = 0;
   pick = 0;
   draftVersion = 2;
   live: LiveDraft | null = null;
@@ -44,7 +48,7 @@ export class Room {
   private verifyAt: number | null = null;
   rematch: boolean[];
   result: Outcome | null = null;
-  repair: Checkpoint | null = null;
+  repair: RepairCheckpoint | null = null;
 
   constructor(readonly mode: PvpMode, now: number) {
     this.expires = now + ROOM_IDLE_MS;
@@ -66,8 +70,9 @@ export class Room {
   }
 
   private get rules() { return PVP_MODES[this.mode]; }
+  private get hasCinematics() { return this.lineups?.some(lineup => lineup.some(id => CINEMATIC_IDS.has(id))) ?? false; }
 
-  get boundary() { return roomBoundary(this.mode, this.pick); }
+  get boundary() { return roomBoundary(this.mode, this.pick) + this.combatDelay; }
   get alarmAt() {
     return Math.min(this.phaseAlarmAt, this.verifyAt ?? Infinity, this.settleAt ?? Infinity);
   }
@@ -78,8 +83,9 @@ export class Room {
     switch (this.phase) {
       case 'fight': {
         if (this.live) return this.live.closeAt;
-        const pickAt = this.rules.gacha ? draftTick(this.pick + 1) : Infinity;
-        return this.wallAt(Math.min(pickAt, this.boundary)) + (pickAt < this.boundary ? 0 : 1000);
+        const pickAt = this.rules.gacha ? draftTick(this.pick + 1) + this.combatDelay : Infinity;
+        // Check cinematic rooms as soon as their playback cap may need to move.
+        return this.wallAt(Math.min(pickAt, this.boundary)) + (pickAt < this.boundary || this.hasCinematics ? 0 : 1000);
       }
       case 'draft': return this.at;
       default: return this.expires;
@@ -132,16 +138,18 @@ export class Room {
     }
     if (now < this.phaseAlarmAt) return changed;
     if (this.phase === 'result' && this.settlement && this.settlement.status !== 'settled') return changed;
-    if (this.phase === 'draft' || this.live) this.finishDraft(now);
+    if (this.live) this.closeLiveDraft(now);
+    else if (this.phase === 'draft') this.finishDraft(now);
     else if (this.phase === 'fight') {
       const next = this.pick + 1;
       const canDraft = this.rules.gacha && next < REVAMP.schedule.length;
-      const tick = canDraft ? draftTick(next) : this.boundary;
+      const tick = canDraft ? draftTick(next) + this.combatDelay : this.boundary;
       const live = REVAMP.liveDrafts && canDraft && !goldenDraft(next);
       const [first, second] = this.reports;
-      const agreedPause = !live && !this.rules.royale && first?.tick === tick && second?.tick === tick &&
+      const agreedPause = !live && !this.rules.royale && !this.hasCinematics && first?.tick === tick && second?.tick === tick &&
         first.winner === undefined && second.winner === undefined && first.hash === second.hash;
       const verified = !canDraft || !agreedPause ? this.replay(tick) : null;
+      if (verified && !verified.over && this.extendCombatDelay(verified)) return true;
       if (verified?.over || !canDraft) {
         this.finish({ tick: verified!.tick, hash: roomCheckpoint(verified!), winner: verified!.winner ?? -1 }, now);
       } else {
@@ -150,9 +158,8 @@ export class Room {
         this.auto = [];
         if (verified) this.eligible = verified.livingSides();
         if (live) {
-          const applyTick = liveApplyTick(next);
-          this.live = { applyTick, closeAt: this.wallAt(applyTick) - 500 };
-          if (now >= this.live.closeAt) this.finishDraft(now);
+          this.live = this.liveWindow();
+          if (now >= this.live.closeAt) this.closeLiveDraft(now);
         } else {
           this.tick = tick;
           this.phase = 'draft';
@@ -303,6 +310,27 @@ export class Room {
     return sim;
   }
 
+  private extendCombatDelay(sim: Sim) {
+    const hold = sim.cinematic;
+    // A hold already in progress has committed its remaining fixed steps.
+    const delay = sim.combatDelay + (hold ? hold.length - hold.frame : 0);
+    if (delay <= this.combatDelay) return false;
+    this.combatDelay = delay;
+    return true;
+  }
+
+  private liveWindow() {
+    const applyTick = liveApplyTick(this.pick) + this.combatDelay;
+    return { applyTick, closeAt: this.wallAt(applyTick) - 500 };
+  }
+
+  private closeLiveDraft(now: number) {
+    const sim = this.replay(targetTick(this, this.live!.closeAt));
+    if (sim.over) this.finish({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, now);
+    else if (this.extendCombatDelay(sim)) this.live = this.liveWindow();
+    else this.finishDraft(now);
+  }
+
   private report(team: BattleSide, report: Report, now: number) {
     if (!this.lineups || (this.phase !== 'fight' && (this.rules.royale || this.phase !== 'draft'))) return false;
     const { tick, hash, winner } = report;
@@ -339,7 +367,13 @@ export class Room {
       } else {
         const sim = this.replay(checkpoint);
         if (sim.over) this.finish({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, now);
-        else this.repair = { tick: sim.tick, hash: roomCheckpoint(sim) };
+        else {
+          const draft = sim.pendingDraft;
+          this.repair = {
+            tick: sim.tick, hash: roomCheckpoint(sim),
+            ...(draft && sim.tick >= draft.applyAt ? { pick: draft.pick } : {}),
+          };
+        }
       }
     }
     return true;

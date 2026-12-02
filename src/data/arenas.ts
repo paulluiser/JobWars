@@ -21,12 +21,12 @@ export function isArenaId(id: string): id is ArenaId {
 
 const districts = ['downtown', 'construction', 'hospital', 'city-hall', 'farm-harbour', 'theatre'] as const;
 const homeJobs = [
-  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef', 'train-conductor', 'locksmith', 'photographer', 'boxer'],
+  ['courier', 'waiter', 'cleaner', 'merchant', 'police', 'chef', 'train-conductor', 'locksmith', 'photographer', 'boxer', 'butcher'],
   ['builder', 'welder', 'electrician', 'engineer', 'plumber', 'blacksmith', 'architect', 'drone-operator', 'glassblower', 'paleontologist'],
   ['nurse', 'doctor', 'scientist', 'programmer', 'mechanic', 'perfumer', 'observatory-keeper', 'pharmacist', 'x-ray-technician'],
   ['teacher', 'accountant', 'lawyer', 'athlete', 'cartographer', 'clockmaker', 'jeweler', 'royal-guard', 'priest'],
-  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter', 'lighthouse-keeper', 'customs-inspector', 'florist', 'meteorologist', 'animal-trainer'],
-  ['tailor', 'barber', 'artist', 'musician', 'stage-magician', 'choreographer', 'puppeteer', 'sound-engineer', 'pastry-sculptor', 'author'],
+  ['farmer', 'fisher', 'miner', 'pilot', 'soldier', 'firefighter', 'lighthouse-keeper', 'customs-inspector', 'florist', 'meteorologist', 'animal-trainer', 'deep-sea-diver', 'beekeeper', 'zookeeper'],
+  ['tailor', 'barber', 'artist', 'musician', 'stage-magician', 'choreographer', 'puppeteer', 'sound-engineer', 'pastry-sculptor', 'author', 'mentalist'],
 ];
 
 export function homeArena(job: string): ArenaId {

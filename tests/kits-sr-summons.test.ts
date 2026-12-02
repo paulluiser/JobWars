@@ -43,7 +43,7 @@ test('Final Act removes both existing puppets after their warning', () => {
   expect(sim.hazards).toHaveLength(0);
 });
 
-test('destroying a puppet during the Final Act warning cancels its tug', () => {
+test('destroying a puppet during Final Act cancels its tug while the primary hit confirms', () => {
   const { sim, owner, rival } = setup('puppeteer');
   sim.castActive(owner);
   const [puppet] = sim.hazards;
@@ -56,7 +56,8 @@ test('destroying a puppet during the Final Act warning cancels its tug', () => {
   expect(events).toContainEqual(expect.objectContaining({
     type: 'hazard', action: 'expire', id: puppet.id,
   }));
-  expect(events).not.toContainEqual(expect.objectContaining({ type: 'hit', a: owner.idx, skill: true }));
+  expect(events).not.toContainEqual(expect.objectContaining({ type: 'fx', prop: 'sr-puppet-snap' }));
+  expect(events).toContainEqual(expect.objectContaining({ type: 'hit', a: owner.idx, skill: true }));
 });
 
 test('a third Take Your Mark replaces the oldest live puppet', () => {

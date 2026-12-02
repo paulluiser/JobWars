@@ -1,0 +1,550 @@
+{
+  "hero": "mentalist",
+  "facing": "screen-right",
+  "status": "art-source",
+  "coordinateNotes": "Atlas rectangles use image pixels. Origin uses pixels relative to the cropped rectangle. Attachment points are approximate normalized coordinates for rigging. Holds are choreography drafts.",
+  "atlases": {
+    "combat": {
+      "image": "combat.png",
+      "width": 1448,
+      "height": 1086,
+      "sprites": {
+        "idle": {
+          "layer": "body",
+          "rect": {
+            "x": 76,
+            "y": 3,
+            "width": 201,
+            "height": 344
+          },
+          "origin": [
+            105,
+            339
+          ],
+          "suggestedHoldMs": 400
+        },
+        "move-a": {
+          "layer": "body",
+          "rect": {
+            "x": 414,
+            "y": 12,
+            "width": 228,
+            "height": 336
+          },
+          "origin": [
+            129,
+            331
+          ],
+          "suggestedHoldMs": 117
+        },
+        "move-b": {
+          "layer": "body",
+          "rect": {
+            "x": 768,
+            "y": 21,
+            "width": 268,
+            "height": 325
+          },
+          "origin": [
+            137,
+            320
+          ],
+          "suggestedHoldMs": 117
+        },
+        "windup": {
+          "layer": "body",
+          "rect": {
+            "x": 1141,
+            "y": 84,
+            "width": 266,
+            "height": 263
+          },
+          "origin": [
+            126,
+            258
+          ],
+          "suggestedHoldMs": 133
+        },
+        "attack": {
+          "layer": "body",
+          "rect": {
+            "x": 54,
+            "y": 366,
+            "width": 268,
+            "height": 344
+          },
+          "origin": [
+            127,
+            339
+          ],
+          "suggestedHoldMs": 100,
+          "attachmentPoints": {
+            "pulseOrigin": [
+              0.88,
+              0.4
+            ]
+          }
+        },
+        "charge": {
+          "layer": "body",
+          "rect": {
+            "x": 427,
+            "y": 366,
+            "width": 211,
+            "height": 344
+          },
+          "origin": [
+            116,
+            339
+          ],
+          "suggestedHoldMs": 233
+        },
+        "active-cast": {
+          "layer": "body",
+          "rect": {
+            "x": 769,
+            "y": 363,
+            "width": 275,
+            "height": 347
+          },
+          "origin": [
+            136,
+            342
+          ],
+          "suggestedHoldMs": 150
+        },
+        "recovery": {
+          "layer": "body",
+          "rect": {
+            "x": 1154,
+            "y": 365,
+            "width": 208,
+            "height": 344
+          },
+          "origin": [
+            113,
+            339
+          ],
+          "suggestedHoldMs": 167
+        },
+        "special-open": {
+          "layer": "body",
+          "rect": {
+            "x": 43,
+            "y": 733,
+            "width": 281,
+            "height": 342
+          },
+          "origin": [
+            138,
+            337
+          ],
+          "suggestedHoldMs": 200
+        },
+        "hit-stagger": {
+          "layer": "body",
+          "rect": {
+            "x": 413,
+            "y": 744,
+            "width": 258,
+            "height": 331
+          },
+          "origin": [
+            130,
+            326
+          ],
+          "suggestedHoldMs": 117
+        },
+        "block": {
+          "layer": "body",
+          "rect": {
+            "x": 756,
+            "y": 743,
+            "width": 262,
+            "height": 332
+          },
+          "origin": [
+            139,
+            327
+          ],
+          "suggestedHoldMs": 150
+        },
+        "knockout": {
+          "layer": "body",
+          "rect": {
+            "x": 1066,
+            "y": 944,
+            "width": 369,
+            "height": 126
+          },
+          "origin": [
+            191,
+            121
+          ],
+          "suggestedHoldMs": 400
+        }
+      }
+    },
+    "skill-layers": {
+      "image": "skill-layers.png",
+      "width": 1536,
+      "height": 1152,
+      "sprites": {
+        "tell": {
+          "layer": "body",
+          "rect": {
+            "x": 90,
+            "y": 42,
+            "width": 205,
+            "height": 334
+          },
+          "origin": [
+            103,
+            331
+          ],
+          "attachmentPoints": {
+            "sigil": [
+              0.52,
+              0.23
+            ]
+          }
+        },
+        "link": {
+          "layer": "body",
+          "rect": {
+            "x": 444,
+            "y": 42,
+            "width": 265,
+            "height": 334
+          },
+          "origin": [
+            133,
+            329
+          ],
+          "attachmentPoints": {
+            "tetherOrigin": [
+              0.88,
+              0.35
+            ]
+          }
+        },
+        "forced-step": {
+          "layer": "body",
+          "rect": {
+            "x": 846,
+            "y": 42,
+            "width": 229,
+            "height": 334
+          },
+          "origin": [
+            115,
+            331
+          ],
+          "attachmentPoints": {
+            "tetherOrigin": [
+              0.62,
+              0.43
+            ]
+          }
+        },
+        "forced-swing": {
+          "layer": "body",
+          "rect": {
+            "x": 1194,
+            "y": 42,
+            "width": 301,
+            "height": 334
+          },
+          "origin": [
+            151,
+            330
+          ],
+          "attachmentPoints": {
+            "tetherOrigin": [
+              0.85,
+              0.35
+            ]
+          }
+        },
+        "psychic-finish": {
+          "layer": "body",
+          "rect": {
+            "x": 48,
+            "y": 426,
+            "width": 289,
+            "height": 334
+          },
+          "origin": [
+            145,
+            331
+          ],
+          "attachmentPoints": {
+            "burstOrigin": [
+              0.78,
+              0.42
+            ]
+          }
+        },
+        "link-break": {
+          "layer": "body",
+          "rect": {
+            "x": 453,
+            "y": 426,
+            "width": 247,
+            "height": 334
+          },
+          "origin": [
+            124,
+            331
+          ]
+        },
+        "pulse": {
+          "layer": "projectile",
+          "rect": {
+            "x": 818,
+            "y": 513,
+            "width": 284,
+            "height": 247
+          },
+          "origin": [
+            142,
+            124
+          ]
+        },
+        "suggestion": {
+          "layer": "overlay",
+          "rect": {
+            "x": 1192,
+            "y": 464,
+            "width": 305,
+            "height": 296
+          },
+          "origin": [
+            153,
+            148
+          ]
+        },
+        "tether": {
+          "layer": "overlay",
+          "rect": {
+            "x": 18,
+            "y": 1058,
+            "width": 349,
+            "height": 86
+          },
+          "origin": [
+            0,
+            43
+          ]
+        },
+        "projection-rings": {
+          "layer": "back",
+          "rect": {
+            "x": 405,
+            "y": 870,
+            "width": 343,
+            "height": 274
+          },
+          "origin": [
+            172,
+            137
+          ]
+        },
+        "override-overlay": {
+          "layer": "overlay",
+          "rect": {
+            "x": 827,
+            "y": 823,
+            "width": 267,
+            "height": 321
+          },
+          "origin": [
+            134,
+            161
+          ]
+        },
+        "snap-burst": {
+          "layer": "front",
+          "rect": {
+            "x": 1172,
+            "y": 841,
+            "width": 344,
+            "height": 303
+          },
+          "origin": [
+            172,
+            152
+          ]
+        }
+      }
+    }
+  },
+  "identity": {
+    "bust": "bust.png",
+    "avatar": "avatar.png",
+    "icons": {
+      "passive": "passive-icon.png",
+      "active": "active-icon.png",
+      "special": "special-icon.png"
+    }
+  },
+  "effects": {
+    "psychic-pulse": {
+      "image": "psychic-pulse.png",
+      "layer": "projectile",
+      "origin": [
+        144,
+        51
+      ]
+    },
+    "psychic-charge": {
+      "image": "psychic-charge.png",
+      "layer": "projectile",
+      "origin": [
+        149,
+        124
+      ]
+    },
+    "psychic-impact": {
+      "image": "psychic-impact.png",
+      "layer": "front",
+      "origin": [
+        154,
+        107
+      ]
+    }
+  },
+  "moves": {
+    "basic": {
+      "frames": [
+        {
+          "pose": "windup",
+          "holdMs": 115,
+          "layers": []
+        },
+        {
+          "pose": "attack",
+          "holdMs": 100,
+          "layers": [
+            "psychic-pulse",
+            "psychic-impact"
+          ]
+        },
+        {
+          "pose": "recovery",
+          "holdMs": 145,
+          "layers": []
+        }
+      ],
+      "chargeLayers": [
+        "psychic-charge"
+      ]
+    },
+    "passiveLayers": [
+      "suggestion"
+    ],
+    "active": {
+      "clock": "combat",
+      "frames": [
+        {
+          "pose": "tell",
+          "holdMs": 160,
+          "layers": [
+            "suggestion"
+          ]
+        },
+        {
+          "pose": "link",
+          "holdMs": 160,
+          "layers": [
+            "tether"
+          ]
+        },
+        {
+          "pose": "forced-step",
+          "holdMs": 180,
+          "layers": [
+            "tether",
+            "override-overlay"
+          ],
+          "motion": "On clean contact, the target takes one forced step."
+        },
+        {
+          "pose": "link-break",
+          "holdMs": 130,
+          "layers": [
+            "snap-burst"
+          ]
+        }
+      ]
+    },
+    "special": {
+      "name": "Borrowed Will",
+      "warning": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "tell",
+            "holdMs": 210,
+            "layers": [
+              "suggestion",
+              "projection-rings"
+            ]
+          },
+          {
+            "pose": "link",
+            "holdMs": 150,
+            "layers": [
+              "tether"
+            ]
+          }
+        ]
+      },
+      "hit": {
+        "clock": "sequence",
+        "frames": [
+          {
+            "pose": "forced-step",
+            "holdMs": 205,
+            "layers": [
+              "tether",
+              "projection-rings",
+              "override-overlay"
+            ],
+            "motion": "Use the target's existing locomotion pose under its overlay."
+          },
+          {
+            "pose": "forced-swing",
+            "holdMs": 230,
+            "layers": [
+              "tether",
+              "override-overlay"
+            ],
+            "motion": "Use the target's own basic attack toward an eligible former ally, or into space in a duel."
+          },
+          {
+            "pose": "psychic-finish",
+            "holdMs": 215,
+            "layers": [
+              "snap-burst",
+              "psychic-impact"
+            ],
+            "motion": "Release the tether. The finisher deals damage in a duel."
+          }
+        ]
+      },
+      "miss": {
+        "clock": "combat",
+        "frames": [
+          {
+            "pose": "link-break",
+            "holdMs": 175,
+            "layers": [
+              "snap-burst"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

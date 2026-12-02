@@ -78,7 +78,7 @@ function scanned(sim: Sim, f: Fighter, rival: Fighter) {
 
 function scan(sim: Sim, f: Fighter, lane: Lane, extra = 0) {
   for (const rival of sim.enemiesOf(f)) {
-    if (!inLine(lane, rival) || sim.untargetable(rival) || sim.skillDodged(f, rival)) continue;
+    if (!inLine(lane, rival) || sim.untargetable(rival)) continue;
     f.kit[`xrayScanUntil${rival.idx}`] = sim.t + SCAN_DURATION + extra;
     rival.kit.srXrayUntil = sim.t + SCAN_DURATION + extra;
     cue(sim, f, rival, 'sr-xray-skeleton', SCAN_DURATION + extra);

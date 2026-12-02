@@ -14,6 +14,8 @@ const lum = (n: number) => (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + 
  */
 export class Cutscene {
   private el: HTMLElement;
+  private sequenceEl: HTMLElement;
+  private sequenceName: HTMLElement;
   private timer = 0;
 
   constructor(stage: HTMLElement) {
@@ -26,6 +28,20 @@ export class Cutscene {
       <div class="cs-plate"><div class="cs-kicker">SPECIAL MOVE</div><div class="cs-name"></div><div class="cs-quote"></div></div>
       <div class="cs-flash"></div>`;
     stage.appendChild(this.el);
+    this.sequenceEl = document.createElement('div');
+    this.sequenceEl.id = 'ssr-cutscene';
+    this.sequenceEl.hidden = true;
+    this.sequenceName = document.createElement('strong');
+    this.sequenceEl.append(this.sequenceName);
+    stage.appendChild(this.sequenceEl);
+  }
+
+  sequence(def: FighterDef | undefined, visible: boolean, progress: number) {
+    this.sequenceEl.hidden = !def || !visible;
+    if (!def || !visible) return;
+    if (this.sequenceName.textContent !== def.special.name) this.sequenceName.textContent = def.special.name;
+    this.sequenceEl.style.setProperty('--skill-color', hex(def.accent));
+    this.sequenceEl.style.setProperty('--skill-progress', String(progress));
   }
 
   play(def: FighterDef, side: BattleSide, mode: CutsceneMode) {
@@ -48,5 +64,6 @@ export class Cutscene {
   stop() {
     clearTimeout(this.timer);
     this.el.className = '';
+    this.sequenceEl.hidden = true;
   }
 }

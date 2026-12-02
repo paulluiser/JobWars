@@ -1,5 +1,5 @@
 import { srVariant } from './srArt';
-import { motionPose } from './motionPose';
+import { motionPose, ssrCombatPose } from './motionPose';
 import { attackStyle } from '../data/attackStyles';
 import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
@@ -310,12 +310,12 @@ export class FighterView {
     this.glow.blendMode = 'add';
 
     this.sprites = hasSprites(d.id);
-    const frames = charArt(d.id)?.motion;
-    if (frames) this.buildMotionRig(frames);
+    this.knockoutArt = charArt(d.id);
+    const frames = this.knockoutArt?.motion;
+    if (frames) this.buildMotionRig(frames, this.knockoutArt?.ssr?.scale);
     else if (this.sprites) this.buildSpriteRig();
     else this.buildShapePuppet();
-    this.knockoutArt = charArt(d.id);
-    if (this.knockoutArt?.knockoutUrl) {
+    if (this.knockoutArt?.knockoutUrl || this.knockoutArt?.ssr) {
       this.knockoutSprite = new Sprite();
       this.knockoutSprite.anchor.set(.5, 1);
       this.knockoutSprite.visible = false;
@@ -345,11 +345,11 @@ export class FighterView {
    * (shoulder at the bottom centre, pointing up) rotating around the shoulder. Sizes and the
    * shoulder position come from art/rig.json, tuned on /rig.html.
    */
-  private buildMotionRig(frames: NonNullable<CharArt['motion']>) {
+  private buildMotionRig(frames: NonNullable<CharArt['motion']>, ssrScale?: number) {
     const sprite = new Sprite(frames.idle);
-    sprite.anchor.set(.5, 1);
-    // The atlas frames share a canvas. All poses use its scale, including crouches.
-    sprite.scale.set(162 / frames.idle.height);
+    if (!ssrScale) sprite.anchor.set(.5, 1);
+    // Match the idle pose's scale across differently sized SSR frames.
+    sprite.scale.set(ssrScale ?? 162 / frames.idle.height);
     this.bodyH = 131;
     this.tipLen = 43;
     this.arm.position.set(18, -76);
@@ -559,6 +559,7 @@ export class FighterView {
         this.puppet.addChildAt(this.smear, 0);
       }
       this.smear.texture = this.motion.frames.windup;
+      if (this.smear.texture.defaultAnchor) this.smear.anchor.copyFrom(this.smear.texture.defaultAnchor);
       this.smear.scale.set(this.motion.sprite.scale.x * 1.04, this.motion.sprite.scale.y);
       this.smear.position.set(-26, 0);
       this.smear.tint = color;
@@ -591,6 +592,8 @@ export class FighterView {
     this.root.zIndex = y;
 
     const st = f.state;
+    const ssr = this.knockoutArt?.ssr;
+    const ssrLift = f.kit.ssrLift ?? 0;
     const p = f.stateDur > 0 ? f.stateT / f.stateDur : 0;
     const facing = Math.cos(f.face);
     const committed = st === 'windup' || st === 'charge' || st === 'cast' || (st === 'recover' && f.stateT < 0.07);
@@ -690,14 +693,18 @@ export class FighterView {
       const speed = Math.hypot(f.vx, f.vy);
       const pose = motionPose(st, f.stateT, this.walkT, speed, f.casting);
       const variant = srVariant(f);
-      const frame = (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
+      const ssrPose = ssr && ssrCombatPose(st, f.stateT, this.walkT, speed, f.casting,
+        this.shieldT > 0, this.hurtT > .12, ssr.poses, f.kit.ssrPose ?? 0);
+      const frame = (ssrPose ? ssr?.frames[ssrPose] : undefined) ??
+        (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
       if (this.motion.sprite.texture !== frame) {
         this.motion.sprite.texture = frame;
         const mounted = variant === 'mounted' && !!this.knockoutArt?.sr?.frames.mounted;
-        this.motion.sprite.scale.set((mounted ? 204 : 162) / frame.height);
+        this.motion.sprite.scale.set(ssr?.scale ?? (mounted ? 204 : 162) / frame.height);
+        if (ssr && frame.defaultAnchor) this.motion.sprite.anchor.copyFrom(frame.defaultAnchor);
       }
       if (st === 'move' && speed < 25) lift = 0;
-      lift *= 0.45;
+      lift *= ssr && f.kit.ssrPose ? 0 : 0.45;
       lean *= 0.45;
     }
 
@@ -770,19 +777,20 @@ export class FighterView {
       this.koT = Math.min(1, this.koT + dt * 3.5);
       const pose = this.knockoutArt?.knockout;
       const sprite = this.knockoutSprite;
-      const onFloor = !!pose && !!sprite && this.koT >= .42;
+      const onFloor = !!pose && !!sprite && (!!ssr || this.koT >= .42);
       this.puppet.visible = !onFloor;
       if (pose && sprite && onFloor) {
         if (sprite.texture !== pose) sprite.texture = pose;
-        const size = s * Math.min(148 / pose.width, 80 / pose.height);
+        if (ssr && pose.defaultAnchor) sprite.anchor.copyFrom(pose.defaultAnchor);
+        const size = s * (ssr?.scale ?? Math.min(148 / pose.width, 80 / pose.height));
         sprite.scale.set(size * this.dir, size);
-        sprite.position.set(0, 6 - (1 - this.koT) * 5);
+        sprite.position.set(0, (ssr ? 0 : 6 - (1 - this.koT) * 5) - ssrLift);
         sprite.tint = 0xe6ddcf;
         sprite.visible = true;
       } else {
         if (sprite) sprite.visible = false;
         this.puppet.rotation = -1.45 * this.dir * ease(this.koT);
-        this.puppet.position.y = -8 * Math.sin(this.koT * Math.PI);
+        this.puppet.position.y = -8 * Math.sin(this.koT * Math.PI) - ssrLift;
         this.puppet.scale.set(s * this.dir, s);
       }
       this.ring.alpha = this.guardArc.alpha = 0.25;
@@ -817,7 +825,7 @@ export class FighterView {
       this.smear.alpha = Math.max(0, this.smearT / 0.12) * 0.5;
       this.smear.visible = this.smearT > 0;
     }
-    this.puppet.position.y = -lift;
+    this.puppet.position.y = -lift - ssrLift;
 
     // ---- flash ----
     if (this.flashT > 0) {

@@ -81,3 +81,10 @@ export function dexp(x: number) {
 export function dhypot(x: number, y: number) {
   return Math.sqrt(x * x + y * y);
 }
+
+export function segmentDistance(p: { x: number; y: number }, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const projection = ((p.x - from.x) * dx + (p.y - from.y) * dy) / (dx * dx + dy * dy || 1);
+  const t = Math.min(1, Math.max(0, projection));
+  return dhypot(p.x - from.x - t * dx, p.y - from.y - t * dy);
+}

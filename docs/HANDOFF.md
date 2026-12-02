@@ -1,8 +1,8 @@
 # Job Wars: Handoff Document
 
-_Last updated: 2026-12-01. Includes 15 SR fighters, the shared screen system, the roster tier filter, and the Orbital Deck arena. The new kits change the room rules fingerprint. Deploy the frontend and Worker from the same commit._
+_Last updated 2026-12-02. Includes five playable SSR fighters and the revised skill pacing and target rules._
 
-Job Wars is a browser arena game with 60 named fighters: 15 B tier, 15 A tier, 15 S tier and 15 SR tier (tier ladder B, A, S, SR, SSR, UR). Auto battles
+Job Wars is a browser arena game with 65 named fighters: 15 B tier, 15 A tier, 15 S tier, 15 SR tier and five SSR tier (tier ladder B, A, S, SR, SSR, UR). Auto battles
 use momentum, wall bounces and job-themed moves. In manual modes players steer, attack and use skills directly.
 Gacha adds card drafts to supported formats. Vercel hosts the Vite, PixiJS and TypeScript frontend. Cloudflare
 Workers and Durable Objects provide the room service for online play.
@@ -39,12 +39,12 @@ reference.
 
 | Area | State |
 |---|---|
-| Combat simulation | Deterministic 60 Hz steps, 0.8× combat pace, 60 fighter kits, weapon-specific attacks and rage specials. |
+| Combat simulation | Deterministic 60 Hz steps, 0.8× combat pace, 65 fighter kits, weapon-specific attacks and rage specials. |
 | Modes | CPU Duel, Tag Team, Tournament, Manual vs CPU, Story with 24 levels, and 10 online PvP variants. |
-| Gacha | Card families (12 tools, 18 perks, 12 evolutions, 67 signatures, 6 bonus) per `docs/gachacardsrevamp.md`. Two opening picks, live drafts that don't pause, golden drafts at 0:50 and 1:30. Devices change look per level. Old `?g=` links replay through the frozen legacy catalog. |
+| Gacha | Card families (12 tools, 18 perks, 12 evolutions, 72 signatures, 6 bonus) per `docs/gachacardsrevamp.md`. Two opening picks, live drafts that don't pause, golden drafts at 0:50 and 1:30. Devices change look per level. Old `?g=` links replay through the frozen legacy catalog. |
 | Online PvP | Cloudflare room service with reconnect, cross-network transport, match chat, emotes and rematch votes. PeerJS fallback supports auto Duel and Tag Team. |
 | MMR and ranks | Browser-local Elo for ranked auto Duel and Tag Team. Reports show applied rating movement. |
-| Art | 60 fighters, 8 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
+| Art | 65 fighters, 8 calibrated arenas, 132 illustrated cards, posters, HUD and menu emblems, and 9 illustrated chat emotes. |
 | Audio | Oculus Audio Pack 01 SFX (CC BY 4.0) and procedural music. No voice lines. |
 | UI | Shared screen frame (full-viewport menus, one header, segmented controls, painted utility icons). Responsive picker with lineup, spotlight and a roster filtered by one Tier/Role pill. Hero tiers B–UR shown as letters over full-bleed avatars. Seeds hidden everywhere. See `docs/UI_AUDIT.md`. |
 | Verification | The 60-fighter update passed the full Vitest suite. The earlier Playwright truncation check covering 15 screens at 7 viewports (360×740 to 1920×1080) found no clipped text or elements. |
@@ -228,14 +228,16 @@ least 9 rating points and each attribute has a single champion (enforced by test
 
 ### 5.5 Special moves
 
-Rage (0–100) fills from elapsed combat time (1.8 per second), attacks landed (actual HP lost by the target,
-divided by its max HP, ×80), and attacks received (actual HP lost by the fighter, divided by its max HP, ×92).
-Shield absorption and non-attack attrition do not count as HP lost to an attack. Use `RAGE` in `constants.ts`
-as the source of truth. **Specials have no cooldown**: these three rage sources alone decide when a special is
-ready, the moment the bar is full. Casting spends the rage (Encore cards keep a share). Active skills and
-passives keep their per-hero cooldowns in `data/skillBalance.ts`. Measured pace after the change: about one
-special per 17 s per fighter in Classic and per 36 s in Gacha. In full cutscene mode, the first special per
-fighter gets the full cutscene and repeats get the short one.
+Rage (0–100) fills from elapsed combat time (2.6 per second), attacks landed (actual HP lost by the target
+divided by its max HP, ×95), and attacks received (actual HP lost by the fighter divided by its max HP, ×105).
+Shield absorption and non-attack attrition do not fill rage. Specials spend rage, with no separate cooldown.
+Active and timed passive cooldowns use 70% of their previous per-hero values. Auto and buffered manual inputs
+try specials first, then available actives, then basic attacks and charges. Each kit's conditions still apply.
+
+Hero skill impacts skip basic-attack dodge and guard rolls. Ground fields still use their hit areas. Offensive
+specials confirm on the eligible primary target. Most hold that target during windup. A few already carry their
+own target handling, such as Event Horizon's implosion and the Astronaut's orbit. Shields, invulnerability and
+battlefield boundaries still matter. Utility specials retain their existing recipients and effects.
 
 #### SR mechanics
 
@@ -259,6 +261,29 @@ The second SR group adds ten new jobs and extends the roster to 60:
 - Idris (Author) writes a manuscript between attacks and spends it on letter waves. His special also resets the manuscript.
 
 Tier describes the kit's presentation and mechanics. The revised fighters share the same draft and matchmaking rules as the rest of the roster. Form rolls, summon state, core placement and blade cycling are simulated and checkpointed with the rest of combat.
+
+#### SSR fighters and cinematics
+
+Maris (Deep-Sea Diver), Elspeth (Beekeeper), Ewan (Butcher), Calder (Zookeeper) and Lenore (Mentalist) appear
+under the SSR filter. The 30 B and A Story recruits use their existing progression.
+
+The special starts with the move's warning and confirmation, then a fixed-step sequence moves sprites and
+resolves attack beats while the combat clock, ordinary movement, status timers, cooldowns and drafts are held.
+Only one sequence runs at a time. Camera and title framing use the local cutscene setting. Full and Short
+keep the arena visible behind the title and framing. Off keeps the move's animation and gameplay timing.
+Room playback and reconnection reconstruct the sequence and its sprite layers from the same timeline.
+
+| Hero | Special sequence |
+|---|---|
+| Deep-Sea Diver | Pressure ring → breach → rising water and paired lift → ballast slam. |
+| Beekeeper | Hive latch → worker spiral → queen rise → staggered live swarm lanes. The queen confirms on the primary target. |
+| Butcher | Classic cleaver throw → crossing blades and catch → chopping-block impact. The classic cleaver also serves as the ranged basic attack. Return Cut sends the cleaver first and follows with the curved boning knife. |
+| Zookeeper | Whistle → gates open → animal entrance → rhino charge and macaw dive → gorilla ground slam. The rhino confirms on the primary target. Keeper’s Call alternates the rhino charge and gorilla slam. Animals are rendered at adult scale relative to Calder. |
+| Mentalist | Psychic link → aligned rings and forced step → one compelled basic swing → tether snap and psychic hit. |
+
+SSR source atlases and pose plans live under `art/raw/<job-id>/`. The art build encodes per-action atlases,
+busts, avatars, medallions and effect layers as WebP. Zookeeper also has independent rhino, gorilla and macaw
+frames. See `art/STYLE_GUIDE.md` §2.5 for the source conventions.
 
 ### 5.6 Gacha cards (`data/cardFamilies.ts`, spec in `docs/gachacardsrevamp.md`)
 
@@ -525,6 +550,9 @@ For the first five SR fighters, `art/SR_FIGHTER_PROMPTS.md` records the alternat
 
 The ten new SR jobs use the 5 × 4 baseline sheet and supplemental art described in `art/SR_EXPANSION_PROMPTS.md`. Use `npm run art` to rebuild the processed files from `art/raw`. Only the mounted version of Aveline's artwork was restyled. The lunar crater is a temporary backdrop with its own combat layer. The Orbital Deck is a selectable painting with ordinary arena geometry.
 
+For SSR and higher, follow `art/STYLE_GUIDE.md` §2.5 and the sequence rules in §5.5. The SSR build reads `sprite-plan.json`
+and publishes the authored frame rectangles and anchors alongside the transparent atlases.
+
 The source emote sheets in `art/raw/emotes/` are processed to `public/art/emotes/` by `npm run art`.
 
 Workflow: put images (any file names) in folders named after the job / `Props` / `Cards` / `Poster` / `UI` /
@@ -693,12 +721,12 @@ level options), card synergies display, a codex of all 132 cards, collection tra
 | Decision | Choice |
 |---|---|
 | Genre | Momentum-driven auto battles plus direct-control manual modes |
-| Roster | 60 jobs in tiers: 15 B, 15 A, 15 S and 15 SR. The ladder is B, A, S, SR, SSR, UR. SSR and UR remain reserved. Story uses the recruited B and A heroes. |
+| Roster | 65 playable jobs: 15 B, 15 A, 15 S, 15 SR and five SSR. UR is reserved. Story uses the recruited B and A heroes. |
 | Hero tiers | A rarity label only: no stat or balance effect. S heroes will be paid characters in future releases but are never labelled "Premium"; they show tier and class like everyone else. Tier data lives in `src/ui/tiers.ts`, outside the rules fingerprint. |
 | Visual style | Original hand-painted chibi RPG (Zenonia 4 as a quality bar only); workplace ID-badge UI |
 | Art source | Generated manually in ChatGPT from prompt packs; processed by our pipeline |
 | Layouts | Landscape 16:9 and portrait (device shape) |
-| Specials | Full rage and an elapsed fighter-specific cooldown. Rage grows over time and through attacks dealt and received. |
+| Specials | Full rage. Rage grows over time and through attacks dealt and received. Offensive specials confirm the primary target. SSR sequences hold the combat clock. |
 | Overtime | Each surviving fighter loses 1% of max HP per combat second. |
 | Battlefield items | Deferred. The proposal specifies auto modes only and randomized 30-second drops. |
 | Character selection | Centered lineup, independently scrolling roster and art-led profile with expandable skills. |
