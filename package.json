@@ -24,6 +24,8 @@
     "pvp:deploy": "wrangler deploy"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "jose": "^6.2.19",
     "peerjs": "^1.5.4",
     "pixi.js": "^8.23.0"
   },

@@ -12,6 +12,7 @@ import { posterUrl, uiArtUrl } from '../render/art';
 import { icon, type IconName } from './icons';
 import { tierBadge, tierOf } from './tiers';
 import { bindFilterBar, emptyFilter, filterBarHtml, type RosterFilter } from './rosterFilter';
+import { authUser } from '../auth/client';
 
 /** the shared header back button: an arrow icon, with the label shown when there is room */
 export const backButton = (m: string, label: string, aria = label) =>
@@ -78,7 +79,8 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
     <div class="menu">
       <div class="m-bg">${poster ? `<div class="m-poster" style="background-image:url('${poster}')"></div>` : `<div class="m-crowd">${order.slice(0, 6).map((d, i) => `<span style="--i:${i}">${face(d, 'bust')}</span>`).join('')}</div>`}</div>
       <header class="m-bar">
-        <span class="m-profile" title="PvP rank">${rankEmblem(rankOf(profile.mmr).name)}<span>${rankOf(profile.mmr).name}</span><b>${ratingNumber.format(profile.mmr)}</b></span>
+        <span class="m-profile" title="${authUser ? 'Official PvP rank' : 'Legacy local rating, unverified'}">${rankEmblem(rankOf(profile.mmr).name)}<span>${rankOf(profile.mmr).name}${authUser ? '' : ' · Legacy'}</span><b>${ratingNumber.format(profile.mmr)}</b></span>
+        <button class="icon-btn" data-act="account" aria-label="Account" title="Account">👤</button>
         <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
       </header>
       <div class="m-navigation">
@@ -90,7 +92,7 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
           <button class="m-card pvp" data-m="pvp" style="--i:0">
             <span class="m-strap"></span>${emblem('mode-pvp', '⚔️', 'm-icon')}
             <span class="m-name">Player vs Player</span>
-            <span class="m-desc">Ranked auto battles, manual duels and Royale lobbies.</span>
+            <span class="m-desc">${authUser ? 'Ranked' : 'Casual'} auto battles, manual duels and Royale lobbies.</span>
             <span class="m-meta"><span>${profile.wins}W ${profile.losses}L</span><span>Duel · Tag · Royale</span></span>
             <span class="m-go" aria-hidden="true">›</span>
           </button>
@@ -198,6 +200,7 @@ function pvpRating(profile: Profile) {
         ${rankEmblem(rank.name)}
         <div><span class="rating-rank">${rank.name}</span><div class="rating-score"><b>${ratingNumber.format(profile.mmr)}</b> <span>MMR</span></div></div>
       </div>
+      ${authUser ? '<p>Official ranked quick matches</p>' : '<p>Legacy local rating · unverified. Sign in for official ranked matches.</p>'}
       <div class="rating-progress">
         ${next ? `<span>${ratingNumber.format(next.min - profile.mmr)} MMR to <b>${next.name}</b></span>
           <progress aria-label="Progress to ${next.name}" value="${profile.mmr - rank.min}" max="${next.min - rank.min}"></progress>` : '<span>Top rank reached</span>'}
@@ -212,7 +215,7 @@ function pvpRating(profile: Profile) {
 }
 
 function pvpHistory(profile: Profile) {
-  if (!profile.history.length) return '<p class="history-empty">No ranked matches yet.</p>';
+  if (!profile.history.length) return '<p class="history-empty">No matches recorded yet.</p>';
   const rows = profile.history.map(({ at, mode, result, delta, opp }) => {
     const date = new Date(at);
     const when = Number.isFinite(date.getTime()) ? `<time datetime="${date.toISOString()}">${matchDate.format(date)}</time>` : '';
@@ -224,7 +227,7 @@ function pvpHistory(profile: Profile) {
       <td class="history-number history-${delta > 0 ? 'gain' : delta < 0 ? 'loss' : 'even'}">${delta > 0 ? '+' : ''}${ratingNumber.format(delta)}</td>
     </tr>`;
   }).join('');
-  return `<table aria-label="Ranked matches, newest first">
+  return `<table aria-label="${authUser ? 'Ranked' : 'Legacy local'} matches, newest first">
     <thead><tr><th scope="col">Result</th><th scope="col">Format</th><th scope="col">Opponent MMR</th><th scope="col">MMR change</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>`;
@@ -253,13 +256,13 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
     const picked = current.modes === modes;
     const ranked = !PVP_MODES[modes[0]].manual && !PVP_MODES[modes[0]].royale;
     return `<button class="match-format" data-m="mode" data-v="${gachaRule ? modes[1] : modes[0]}" aria-pressed="${picked}" ${disabled}>
-      <b>${name}</b><small>${size}${ranked ? ' · Ranked' : ''}</small></button>`;
+      <b>${name}</b><small>${size}${ranked && roomHosted ? ' · Ranked with account' : ''}</small></button>`;
   }).join('');
   const ruleToggle = `<div class="seg-control match-rule" role="group" aria-label="Rules">${current.modes.map((id, index) =>
     `<button type="button" data-m="mode" data-v="${id}" aria-pressed="${v.mode === id}" ${disabled}>${index === 0 ? 'Classic' : 'Gacha'}</button>`).join('')}</div>`;
   const matchDetails = [
     mode.manual ? 'Manual controls' : 'Auto combat',
-    mode.manual || mode.royale ? 'Unranked' : 'Ranked',
+    mode.manual || mode.royale ? 'Unranked' : authUser && roomHosted ? 'Ranked quick match · invite rooms casual' : 'Quick match · unranked',
     ...(mode.gacha ? ['Tools, perks and evolutions'] : []),
   ].join(' · ');
   show(panel, `
@@ -284,11 +287,11 @@ export function renderPvp(panel: HTMLElement, v: PvpView, act: (a: string, value
           ${v.queue ? `<section class="matchmaking ${v.queue.rival ? 'found' : ''}" aria-label="Matchmaking">
             <div class="matchmaking-progress" aria-hidden="true"><i></i><i></i><i></i></div>
             <div class="matchmaking-message" role="status"><strong>${v.queue.rival ? 'Match found' : 'Matching up'}</strong>
-              ${v.queue.rival ? `<span>${esc(v.playerName)} <b>vs</b> ${esc(v.queue.rival)}</span>` : ''}</div>
+              ${v.queue.rival ? `<span>${esc(v.playerName || 'You')} <b>vs</b> ${esc(v.queue.rival)}</span>` : ''}</div>
             ${v.queue.rival ? '' : `<time data-queue-time aria-label="Time in queue">${queueTime(v.queue.seconds)}</time><button data-m="cancel">Cancel</button>`}
           </section>` : ''}
-          <label class="player-name" for="playername">Display name
-            <input id="playername" maxlength="${MAX_DISPLAY_NAME_LENGTH}" value="${esc(v.playerName)}" placeholder="Your name" autocomplete="nickname" ${v.busy ? 'disabled' : ''} required>
+          <label class="player-name" for="playername">Display name${authUser && roomHosted ? ' for casual rooms' : ''}
+            <input id="playername" maxlength="${MAX_DISPLAY_NAME_LENGTH}" value="${esc(v.playerName)}" placeholder="Your name" autocomplete="nickname" ${v.busy ? 'disabled' : ''} ${authUser && roomHosted ? '' : 'required'}>
           </label>
           ${mode.royale ? '' : `<button class="primary big" data-m="quick" ${v.busy ? 'disabled' : ''}>Quick match</button>`}
           <button class="${mode.royale ? 'primary big' : ''}" data-m="host" ${v.busy ? 'disabled' : ''}>Create a lobby</button>

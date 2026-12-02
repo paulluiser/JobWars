@@ -5,8 +5,9 @@ import type { ManualEvent } from '../src/sim/manual';
 import { CHAT_INTERVAL_MS, chatContent, chatPhase, normalizeDisplayName, ROOM_CODE, ROOM_WIRE_VERSION, type RoomAction, type RoomPacket } from '../src/net/roomWire';
 import { ROOM_RULES } from '../src/net/roomVersion';
 import type { BattleSide } from '../src/sim/types';
+import { admin, rankedIdentity, type RankedEnv } from './ranked';
 
-interface Env {
+interface Env extends RankedEnv {
   ROOMS: DurableObjectNamespace<PvpRoom>;
   QUEUE: DurableObjectNamespace<PvpQueue>;
   WEB_ORIGINS: string;
@@ -30,10 +31,10 @@ const openSocket = (ctx: DurableObjectState, attachment: unknown) => {
   };
 };
 
-async function createRoom(env: Env, action: 'create' | 'pair', params: URLSearchParams, request?: Request) {
+async function createRoom(env: Env, action: 'create' | 'pair', params: URLSearchParams, request?: Request, headers?: HeadersInit) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = codeFor();
-    const response = await env.ROOMS.getByName(code).fetch(`https://room/${action}/${code}?${params}`, request);
+    const response = await env.ROOMS.getByName(code).fetch(`https://room/${action}/${code}?${params}`, request ?? { headers });
     if (response.status !== 409) return response;
   }
   return new Response('Could not reserve a room. Try again.', { status: 503 });
@@ -71,9 +72,12 @@ export class PvpRoom extends DurableObject<Env> {
       if (!validMode(mode)) return new Response('Unknown mode.', { status: 400 });
       if (action === 'pair' && PVP_MODES[mode].royale) return new Response('Battle Royale requires an invite lobby.', { status: 400 });
       const room = new Room(mode, now);
-      const host = room.sit(mmr, now, undefined, name);
+      const hostId = request.headers.get('x-jw-host-id') ?? undefined;
+      const guestId = request.headers.get('x-jw-guest-id') ?? undefined;
+      room.ranked = action === 'pair' && !!hostId && !!guestId && !PVP_MODES[mode].manual;
+      const host = room.sit(mmr, now, undefined, name, room.ranked ? hostId : undefined);
       const guest = action === 'pair'
-        ? room.sit(Number(url.searchParams.get('rival')), now, undefined, url.searchParams.get('rivalName') ?? undefined)
+        ? room.sit(Number(url.searchParams.get('rival')), now, undefined, url.searchParams.get('rivalName') ?? undefined, room.ranked ? guestId : undefined)
         : undefined;
       if (host === null || guest === null) return new Response('Invalid display name.', { status: 400 });
       this.room = room;
@@ -165,6 +169,11 @@ export class PvpRoom extends DurableObject<Env> {
   async alarm() {
     this.scheduled = null;
     if (this.room?.elapse(Date.now())) await this.changed();
+    else if (this.room?.settlement && this.room.settlement.status !== 'settled' && (this.room.settleAt ?? Infinity) <= Date.now()) {
+      await this.settle();
+      await this.save();
+      this.broadcast();
+    }
     else if (this.room) await this.schedule();
   }
 
@@ -204,7 +213,29 @@ export class PvpRoom extends DurableObject<Env> {
       return;
     }
     await this.save();
+    await this.settle();
+    if (this.room) await this.save();
     this.broadcast();
+  }
+
+  private async settle() {
+    const room = this.room;
+    if (!room?.ranked || room.phase !== 'result' || !room.result || room.settlement?.status === 'settled') return;
+    const [first, second] = room.seats;
+    if (!first?.userId || !second?.userId) throw new Error('Ranked seats lack account identity.');
+    try {
+      const { data, error } = await admin(this.env).rpc('settle_ranked_match', {
+        p_id: room.id, p_mode: room.mode, p_user_0: first.userId, p_user_1: second.userId,
+        p_winner: room.result.winner, p_tick: room.result.tick, p_hash: room.result.hash,
+      });
+      if (error || !Array.isArray(data) || data.length !== 2 || !data.every((r) => Number.isSafeInteger(r.before) && Number.isSafeInteger(r.after))) throw error ?? new Error('Invalid settlement response.');
+      room.settlement = { status: 'settled', ratings: data };
+      room.settleAt = null;
+    } catch (error) {
+      console.error('Ranked settlement failed', error);
+      room.settlement = { status: 'failed' };
+      room.settleAt = Date.now() + 5000;
+    }
   }
 
   private async save() {
@@ -220,7 +251,7 @@ export class PvpRoom extends DurableObject<Env> {
   }
 }
 
-interface QueueSocket { mode: PvpMode; tier: number; mmr: number; since: number; name?: string; pairing?: boolean }
+interface QueueSocket { mode: PvpMode; tier: number; mmr: number; since: number; name?: string; userId?: string; pairing?: boolean }
 
 export class PvpQueue extends DurableObject<Env> {
   async fetch(request: Request) {
@@ -228,8 +259,10 @@ export class PvpQueue extends DurableObject<Env> {
     const mode = params.get('mode') ?? '';
     if (!validMode(mode) || PVP_MODES[mode].royale) return new Response('This mode is unavailable in matchmaking.', { status: 400 });
     const { response } = openSocket(this.ctx, {
-      mode, tier: Number(params.get('tier')), mmr: Number(params.get('mmr')), since: Date.now(),
-      name: params.get('name') ?? undefined,
+      mode, tier: Number(request.headers.get('x-jw-tier') ?? params.get('tier')),
+      mmr: Number(request.headers.get('x-jw-mmr') ?? params.get('mmr')), since: Date.now(),
+      name: request.headers.get('x-jw-name') ?? params.get('name') ?? undefined,
+      userId: request.headers.get('x-jw-user-id') ?? undefined,
     } satisfies QueueSocket);
     await this.ctx.blockConcurrencyWhile(() => this.pair());
     return response;
@@ -245,8 +278,10 @@ export class PvpQueue extends DurableObject<Env> {
     const now = Date.now();
     while (waiting.length > 1) {
       const host = waiting.shift()!;
-      const index = waiting.findIndex(({ data }) => data.tier === host.data.tier ||
-        (now - Math.min(host.data.since, data.since) >= 20_000 && Math.abs(host.data.tier - data.tier) <= 2));
+      const index = waiting.findIndex(({ data }) => !!data.userId === !!host.data.userId &&
+        (!data.userId || data.userId !== host.data.userId) &&
+        (data.tier === host.data.tier ||
+        (now - Math.min(host.data.since, data.since) >= 20_000 && Math.abs(host.data.tier - data.tier) <= 2)));
       if (index < 0) {
         const widenAt = host.data.since + 20_000;
         const alarm = await this.ctx.storage.getAlarm();
@@ -260,7 +295,9 @@ export class PvpQueue extends DurableObject<Env> {
           mode: host.data.mode, mmr: String(host.data.mmr), rival: String(guest.data.mmr),
           ...(host.data.name === undefined ? {} : { name: host.data.name }),
           ...(guest.data.name === undefined ? {} : { rivalName: guest.data.name }),
-        }));
+        }), undefined, host.data.userId && guest.data.userId ? {
+          'x-jw-host-id': host.data.userId, 'x-jw-guest-id': guest.data.userId,
+        } : undefined);
         if (!response.ok) throw new Error('Could not create a match.');
         const { code, tokens } = await response.json<{ code: string; tokens: [string, string] }>();
         [host, guest].forEach(({ ws }, index) => {
@@ -301,7 +338,23 @@ export default {
       if (PVP_MODES[mode as PvpMode].royale) return new Response('Battle Royale requires an invite lobby.', { status: 400 });
       const tier = Number(url.searchParams.get('tier'));
       if (!Number.isInteger(tier) || tier < 0 || tier > 6) return new Response('Invalid rank tier.', { status: 400 });
-      return env.QUEUE.getByName(mode).fetch(request);
+      const protocols = request.headers.get('sec-websocket-protocol')?.split(',').map((item) => item.trim()) ?? [];
+      const credential = protocols.find((item) => item.startsWith('auth.'))?.slice(5);
+      let identity;
+      if (credential) {
+        try { identity = await rankedIdentity(credential, env); }
+        catch { return new Response('Invalid or expired account session.', { status: 401 }); }
+      }
+      const headers = new Headers(request.headers);
+      for (const header of ['x-jw-user-id', 'x-jw-mmr', 'x-jw-tier', 'x-jw-name', 'x-jw-host-id', 'x-jw-guest-id']) headers.delete(header);
+      headers.set('sec-websocket-protocol', 'jobwars');
+      if (identity && !PVP_MODES[mode as PvpMode].manual) {
+        headers.set('x-jw-user-id', identity.userId);
+        headers.set('x-jw-mmr', String(identity.mmr));
+        headers.set('x-jw-tier', String(identity.tier));
+        headers.set('x-jw-name', identity.name ?? 'Player');
+      }
+      return env.QUEUE.getByName(mode).fetch(new Request(request, { headers }));
     }
     if (route === 'room' && ROOM_CODE.test(code ?? '')) {
       return env.ROOMS.getByName(code).fetch(`https://room/join/${code}?${url.searchParams}`, request);

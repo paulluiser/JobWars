@@ -380,7 +380,7 @@ export const teamName = (fs: { def: FighterDef }[]) => fs.map((f) => f.def.displ
 
 const reportNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
-function reportRating(report: HTMLElement, after: number, before?: number) {
+export function reportRating(report: HTMLElement, after: number, before?: number) {
   const area = report.querySelector<HTMLElement>('.report-rating');
   if (!area) return;
   const rank = rankOf(after);

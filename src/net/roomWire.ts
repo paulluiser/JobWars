@@ -4,7 +4,7 @@ import type { Pick } from '../modes/gacha';
 import type { BattleSide } from '../sim/types';
 import type { PvpMode } from './pvpModes';
 
-export const ROOM_WIRE_VERSION = 1;
+export const ROOM_WIRE_VERSION = 2;
 export const ROOM_CODE = /^[A-HJ-NP-Z2-9]{5}$/;
 export const MAX_DISPLAY_NAME_LENGTH = 24;
 export const CHAT_LIMIT = 120;
@@ -87,6 +87,8 @@ export interface RoomView {
   reported: number | null;
   result: Outcome | null;
   repair: Checkpoint | null;
+  ranked: boolean;
+  rating: { status: 'pending' | 'settled' | 'failed'; before?: number; after?: number } | null;
 }
 export type RoomAction =
   | ({ t: 'input'; match: number } & ManualInput)

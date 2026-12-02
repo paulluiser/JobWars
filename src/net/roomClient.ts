@@ -2,22 +2,23 @@ import { MANUAL_DELAY_MS, manualPlaybackDelay } from '../sim/manual';
 import { ROOM_RULES } from './roomVersion';
 import { chatContent, chatPhase, ROOM_WIRE_VERSION, type ChatContent, type RoomAction, type RoomPacket, type RoomView } from './roomWire';
 import { PVP_MODES, type PvpMode } from './pvpModes';
+import { authUser } from '../auth/client';
 
 export const roomService = import.meta.env.VITE_PVP_ROOM_URL?.trim();
 const STORAGE_KEY = 'jobwars-pvp-room';
 const cancelled = () => new Error('cancelled');
-export type Destination = { mode: PvpMode; mmr: number; code?: string; token?: string; tier?: number; displayName?: string };
+export type Destination = { mode: PvpMode; mmr: number; code?: string; token?: string; tier?: number; displayName?: string; accessToken?: string; owner?: string | null };
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function savedRoom(): Destination | null {
   try {
     const item = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null') as Destination | null;
-    return item?.code && item.token ? item : null;
+    return item?.code && item.token && (item.owner ?? null) === (authUser?.id ?? null) ? item : null;
   } catch { return null; }
 }
 
 function storeSeat(destination: Destination) {
-  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(destination)); } catch {}
+  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...destination, accessToken: undefined, owner: authUser?.id ?? null })); } catch {}
 }
 
 export function clearSavedRoom() {
@@ -40,7 +41,8 @@ function connect(
   path: string, destination: Destination, signal: AbortSignal, onOpen?: () => void,
 ): Promise<{ ws: WebSocket; initial: Extract<RoomPacket, { t: 'state' | 'match' }> }> {
   if (signal.aborted) return Promise.reject(cancelled());
-  const ws = new WebSocket(endpoint(path, destination), destination.token ? ['jobwars', 'seat.' + destination.token] : 'jobwars');
+  const ws = new WebSocket(endpoint(path, destination), destination.token ? ['jobwars', 'seat.' + destination.token] :
+    destination.accessToken && path === '/quick' ? ['jobwars', 'auth.' + destination.accessToken] : 'jobwars');
   return new Promise((resolve, reject) => {
     const clean = () => {
       clearTimeout(timer);

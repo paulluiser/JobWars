@@ -1,5 +1,6 @@
 import type { SimOpts } from '../sim/sim';
 import type { Sim } from '../sim/sim';
+import { byId } from '../data/roster';
 
 /**
  * Story Mode: "Career Mode at the Metro City Job Fair". You start as a new hire with three jobs
@@ -164,17 +165,54 @@ export const LEVELS: Level[] = [
 
 export interface Progress { stars: Record<string, number>; unlocked: string[]; best: Record<string, number> }
 const KEY = 'storyProgress';
+let accountId: string | null = null;
+let saveHook: (() => void) | null = null;
+const fresh = (): Progress => ({ stars: {}, unlocked: [...STARTERS], best: {} });
+
+export function setStoryAccount(id: string | null, onSave: (() => void) | null = null) {
+  accountId = id;
+  saveHook = onSave;
+}
+export const storyAccount = () => accountId;
+export function guestProgress(): Progress {
+  try { return validProgress(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return fresh(); }
+}
+
+export function validProgress(value: unknown): Progress {
+  const result = fresh();
+  if (!value || typeof value !== 'object') return result;
+  const input = value as Partial<Progress>;
+  if (input.stars && typeof input.stars === 'object') for (const [id, count] of Object.entries(input.stars)) {
+    if (LEVELS.some((level) => level.id === id) && Number.isInteger(count) && count >= 0 && count <= 3) result.stars[id] = count;
+  }
+  if (input.best && typeof input.best === 'object') for (const [id, time] of Object.entries(input.best)) {
+    if (LEVELS.some((level) => level.id === id) && typeof time === 'number' && Number.isFinite(time) && time > 0) result.best[id] = time;
+  }
+  if (Array.isArray(input.unlocked)) result.unlocked = [...new Set([...STARTERS, ...input.unlocked.filter((id): id is string => typeof id === 'string' && !!byId(id))])];
+  return result;
+}
+
+export function mergeProgress(...values: unknown[]): Progress {
+  const merged = fresh();
+  for (const value of values) {
+    const progress = validProgress(value);
+    for (const [id, stars] of Object.entries(progress.stars)) merged.stars[id] = Math.max(merged.stars[id] ?? 0, stars);
+    for (const [id, time] of Object.entries(progress.best)) merged.best[id] = Math.min(merged.best[id] ?? Infinity, time);
+    merged.unlocked = [...new Set([...merged.unlocked, ...progress.unlocked])];
+  }
+  return merged;
+}
 
 export function loadProgress(): Progress {
   try {
-    const p = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (p && p.stars && Array.isArray(p.unlocked)) return p;
+    return validProgress(JSON.parse(localStorage.getItem(accountId ? `${KEY}:${accountId}` : KEY) ?? 'null'));
   } catch {}
-  return { stars: {}, unlocked: [...STARTERS], best: {} };
+  return fresh();
 }
 
-export function saveProgress(p: Progress) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
+export function saveProgress(p: Progress, sync = true) {
+  try { localStorage.setItem(accountId ? `${KEY}:${accountId}` : KEY, JSON.stringify(validProgress(p))); } catch {}
+  if (sync) saveHook?.();
 }
 
 /** a level is open once the one before it is cleared */
