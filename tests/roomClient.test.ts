@@ -10,7 +10,7 @@ class TestSocket extends EventTarget {
   onclose?: (event: { code: number }) => void;
   onmessage?: (event: MessageEvent<string>) => void;
 
-  constructor(readonly url: URL) {
+  constructor(readonly url: URL, readonly protocols: string | string[] = '') {
     super();
     TestSocket.sockets.push(this);
   }
@@ -67,6 +67,26 @@ describe('room reconnect', () => {
     resumed.snapshot(room.view(0));
     await vi.advanceTimersByTimeAsync(0);
     expect(resumed.sent.map((action) => action.t)).toEqual(accepted ? ['ping', 'unlock'] : ['ping']);
+    client.close(false);
+  });
+
+  it('keeps the account token out of URLs and saved room seats', async () => {
+    const saved: string[] = [];
+    vi.stubGlobal('sessionStorage', { setItem: (_key: string, value: string) => saved.push(value), removeItem() {} });
+    const { RoomClient } = await import('../src/net/roomClient');
+    const opening = RoomClient.open({ mode: 'classic1', mmr: 1000, tier: 2, accessToken: 'jwt.token.value' }, new AbortController().signal, () => {});
+    const queue = TestSocket.sockets[0];
+    expect(queue.url.search).not.toContain('jwt.token.value');
+    expect(queue.protocols).toEqual(['jobwars', 'auth.jwt.token.value']);
+    queue.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ t: 'match', code: 'KC77N', token: 'seat-token' }) }));
+    await Promise.resolve();
+    const roomSocket = TestSocket.sockets[1];
+    expect(roomSocket.protocols).toEqual(['jobwars', 'seat.seat-token']);
+    const room = new Room('classic1', 1000);
+    room.sit(1000, 1000, 'seat-token');
+    roomSocket.snapshot(room.view(0));
+    const client = await opening;
+    expect(saved.every((item) => !item.includes('jwt.token.value'))).toBe(true);
     client.close(false);
   });
 

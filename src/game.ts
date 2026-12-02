@@ -23,8 +23,10 @@ import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
 import { roomCheckpoint, roomSimulation, stepRoom, targetTick } from './net/roomSim';
 import { normalizeDisplayName, type RoomView } from './net/roomWire';
-import { loadProfile, recordResult, tierOf, type RatingChange } from './modes/mmr';
-import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
+import { tierOf, type RatingChange } from './modes/mmr';
+import { authUser, accessToken } from './auth/client';
+import { currentProfile, refreshRating } from './auth/rating';
+import { LEVELS, isOpen, judge, loadProgress, saveProgress, storyAccount, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
 import { attackStyle } from './data/attackStyles';
 import { castEffectFor, skillArtKey } from './render/skillSheet';
@@ -34,7 +36,7 @@ import { Juice } from './render/juice';
 import { Scene, type Layout } from './render/scene';
 import { Cutscene, CUTSCENE_DUR, type CutsceneMode } from './ui/cutscene';
 import { Hud } from './ui/hud';
-import { randomJobs, renderResults, renderSelect, setMode, type Mode, type SelectResult, type SelectState } from './ui/screens';
+import { randomJobs, renderResults, reportRating, renderSelect, setMode, type Mode, type SelectResult, type SelectState } from './ui/screens';
 import { renderBracket } from './ui/bracket';
 import { CardLedger, type CardCallout } from './ui/cardLedger';
 import { Intro, INTRO_DUR } from './ui/intro';
@@ -89,6 +91,7 @@ interface RoomRun {
   repair: string;
   blocked: boolean;
   shownResult: boolean;
+  ratingShown?: boolean;
   fightBuilt: boolean;
   rematchPending?: boolean;
   manualInputsSeen?: number;
@@ -474,7 +477,7 @@ export class Game {
     document.body.classList.remove('replaying', 'pvp');
     document.body.classList.add('selecting');
     this.sfx.mood('menu');
-    renderMenu(this.panel, loadProfile(), loadProgress(), (where) => {
+    renderMenu(this.panel, currentProfile(), loadProgress(), (where) => {
       if (where === 'cpu') this.showSelect();
       else if (where === 'manual') this.showSelect(true);
       else if (where === 'pvp') this.showPvp();
@@ -496,7 +499,7 @@ export class Game {
 
   // ---------------- PvP ----------------
   private pvp: { view: PvpView; abort: AbortController | null; session: PvpSession | null; picks: FighterDef[]; ready: boolean; oppReady: boolean; oppPicks: string[] | null; inMatch: boolean; preview: HeroPreview; pickListen?: AbortController } = {
-    view: { mode: 'classic1', playerName: '', profile: loadProfile(), status: '', code: '', busy: false, error: '' },
+    view: { mode: 'classic1', playerName: '', profile: currentProfile(), status: '', code: '', busy: false, error: '' },
     abort: null, session: null, picks: [], ready: false, oppReady: false, oppPicks: null, inMatch: false,
     preview: { skill: 'passive', detailed: false },
   };
@@ -519,7 +522,7 @@ export class Game {
     try { const m = localStorage.getItem('pvpMode') as PvpMode | null; if (m && m in PVP_MODES && !P.view.busy) P.view.mode = m; } catch {}
     try { P.view.playerName = localStorage.getItem(DISPLAY_NAME_KEY) ?? ''; } catch {}
     if (!roomService && (PVP_MODES[P.view.mode].royale || PVP_MODES[P.view.mode].manual)) P.view.mode = 'classic1';
-    P.view.profile = loadProfile();
+    P.view.profile = currentProfile();
     if (error) P.view.error = error;
     const draw = () => renderPvp(this.panel, P.view, (a, v) => void this.pvpAct(a, v, draw), !!roomService);
     draw();
@@ -558,7 +561,7 @@ export class Game {
       case 'resume': {
         if (V.busy || (a === 'quick' && PVP_MODES[V.mode].royale)) return;
         const displayName = normalizeDisplayName(V.playerName);
-        if (a !== 'resume' && !displayName) {
+        if (a !== 'resume' && !displayName && !(a === 'quick' && authUser && roomService)) {
           V.error = 'Enter a valid display name (1–24 characters).';
           draw();
           this.panel.querySelector<HTMLInputElement>('#playername')?.focus();
@@ -597,14 +600,17 @@ export class Game {
           await new Promise<void>((resolve) => setTimeout(resolve, 1200));
           if (active()) V.queue = undefined;
         };
-        const mmr = loadProfile().mmr;
+        const mmr = currentProfile().mmr;
         const mode = V.mode;
         try {
           if (roomService) {
+            const token = a === 'quick' && authUser ? await accessToken() : null;
+            if (a === 'quick' && authUser && !token) throw new Error('Account session expired. Sign in again to play ranked.');
             const destination = a === 'resume' ? savedRoom() : {
               mode, mmr, displayName: displayName ?? undefined,
               code: a === 'join' ? code : undefined,
               tier: a === 'quick' ? tierOf(mmr) : undefined,
+              accessToken: token ?? undefined,
             };
             if (!destination) throw new Error('No previous lobby to resume.');
             status(a === 'resume' ? 'Reconnecting to your lobby…' : 'Connecting…');
@@ -808,6 +814,15 @@ export class Game {
     }
     if (view.phase === 'result' && view.result) {
       if (!run.shownResult) this.showRoomResult(view, run);
+      if (view.ranked) {
+        if (view.rating?.status === 'settled' && view.rating.after !== undefined) {
+          reportRating(this.panel, view.rating.after, view.rating.before);
+          if (!run.ratingShown) { run.ratingShown = true; void refreshRating(); }
+        } else {
+          const area = this.panel.querySelector<HTMLElement>('.report-rating');
+          if (area) { area.hidden = false; area.textContent = view.rating?.status === 'failed' ? 'Rating save failed. Retrying…' : 'Saving ranked result…'; }
+        }
+      }
       this.updateRematchVotes(view, run);
       return;
     }
@@ -919,29 +934,14 @@ export class Game {
     const confirmed = this.sim.over && roomCheckpoint(this.sim) === result.hash;
     const royale = !!PVP_MODES[view.mode].royale;
     const actions = royale || PVP_MODES[view.mode].manual ? ROYALE_RESULTS : ROOM_RESULTS;
-    const rating = royale || PVP_MODES[view.mode].manual ? undefined : this.roomResultRating(view);
     renderResults(this.panel, this.sim, TEAM_HEX, {
       actions, names: view.playerNames, localSide: view.team,
-      winner: result.winner, unverified: !confirmed, rating, cardReport: this.cardReport(),
+      winner: result.winner, unverified: !confirmed, cardReport: this.cardReport(),
     });
-  }
-
-  private roomResultRating(view: RoomView): RatingChange | { after: number } {
-    const key = `jobwars-room-result-${this.roomLink?.code}-${view.seed}`;
-    let previous: string | null = null;
-    try { previous = sessionStorage.getItem(key); } catch {}
-    if (previous) {
-      try {
-        const rating = JSON.parse(previous);
-        if (rating && Number.isFinite(rating.before) && Number.isFinite(rating.after)) return rating;
-      } catch {}
-      return { after: loadProfile().mmr };
+    if (!view.ranked) {
+      const area = this.panel.querySelector<HTMLElement>('.report-rating');
+      if (area) { area.hidden = false; area.textContent = 'Casual match · no rating change'; }
     }
-    const winner = view.result!.winner;
-    const score = winner === view.team ? 1 : winner === -1 ? 0.5 : 0;
-    const rating = recordResult(view.rivalMmr, score, view.mode);
-    try { sessionStorage.setItem(key, JSON.stringify(rating)); } catch {}
-    return rating;
   }
 
   private updateRematchVotes(view: RoomView, run: RoomRun) {
@@ -1195,15 +1195,15 @@ export class Game {
       }
     }
     if (!sess || this.pvp.session !== sess || this.spec !== spec) return;
-    const score = winner === me ? 1 : winner === -1 ? 0.5 : 0;
-    const rating = recordResult(sess.oppMmr, score, sess.mode);
-    this.legacyRating = rating;
+    this.legacyRating = undefined;
     this.legacyWinner = winner ?? -1;
     const report = this.panel.querySelector('.match-report');
     if (report && this.panel.classList.contains('show')) {
       renderResults(this.panel, this.sim, TEAM_HEX, {
-        actions: spec.resultActions, names: spec.names, localSide: me, winner: this.legacyWinner, rating, cardReport: this.cardReport(),
+        actions: spec.resultActions, names: spec.names, localSide: me, winner: this.legacyWinner, cardReport: this.cardReport(),
       });
+      const area = this.panel.querySelector<HTMLElement>('.report-rating');
+      if (area) { area.hidden = false; area.textContent = 'Peer match · no official rating'; }
     }
     if (note) console.warn(note);
   }
@@ -1304,6 +1304,7 @@ export class Game {
   }
 
   private startLevel(l: Level) {
+    const owner = storyAccount();
     const mine = [...this.storyPicks, ...(l.partner ? [byId(l.partner)!] : [])];
     const enemies = l.enemies.map((id) => byId(id)!);
     // a 1-vs-2 handicap is fought as a 2v2 with your side's second slot empty: use the sim's teams directly
@@ -1333,7 +1334,7 @@ export class Game {
           p.stars[l.id] = Math.max(p.stars[l.id] ?? 0, outcome.stars);
           p.best[l.id] = Math.min(p.best[l.id] ?? Infinity, Math.round(sim.t));
           for (const id of l.unlocks) if (!p.unlocked.includes(id)) p.unlocked.push(id);
-          saveProgress(p);
+          if (owner === storyAccount()) saveProgress(p);
         }
         recruits = l.unlocks.filter((id) => !before.has(id) && p.unlocked.includes(id)).map((id) => byId(id)!);
         this.hud.callout(outcome.won ? 'CLEARED!' : 'DEFEAT', outcome.won ? '#6dff9a' : '#ff5a46');

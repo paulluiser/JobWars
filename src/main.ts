@@ -3,11 +3,17 @@ import { portraitHeightFor, type Layout } from './render/scene';
 import { onArtProgress } from './render/art';
 import { renderSettings, type SettingsView } from './ui/menu';
 import { icon, type IconName } from './ui/icons';
+import { startAuth, onAccountChange, authUser } from './auth/client';
+import { startStorySync } from './auth/storySync';
+import { onRatingChange, startRating } from './auth/rating';
+import { showAccount } from './auth/ui';
 import './ui/system.css'; // last: the shared screen frame overrides the feature sheets
 
 const game = new Game();
 const stage = document.getElementById('stage')!;
 const panelEl = document.getElementById('panel')!;
+const authReturn = new URLSearchParams(location.search).has('code') ||
+  new URLSearchParams(location.search).has('error') || new URLSearchParams(location.hash.slice(1)).has('error');
 
 // ---- layout: auto follows the window shape; portrait can be forced for recording vertical clips ----
 type LayoutMode = SettingsView['layout'];
@@ -125,6 +131,9 @@ function act(name: string, el?: HTMLElement | null) {
         game.showMenu();
         panelEl.querySelector<HTMLButtonElement>('[data-act=settings]')?.focus();
       });
+      break;
+    case 'account':
+      showAccount(panelEl, () => game.showMenu());
       break;
     case 'buffs':
       game.toggleBuffs();
@@ -256,9 +265,34 @@ new MutationObserver(() => {
 }).observe(panelEl, { childList: true });
 
 applyLayout();
+startStorySync(() => {
+  if (panelEl.firstElementChild?.classList.contains('menu')) game.showMenu();
+  else if (panelEl.firstElementChild?.classList.contains('story')) game.showStory();
+});
+startRating();
+onRatingChange(() => {
+  if (panelEl.firstElementChild?.classList.contains('menu')) game.showMenu();
+  else if (panelEl.firstElementChild?.classList.contains('pvp') && !game.synchronizedPvp) game.showPvp();
+});
+let lastAccountId: string | null = null;
+onAccountChange(() => {
+  const id = authUser?.id ?? null;
+  const switched = lastAccountId !== id;
+  if (switched && game.synchronizedPvp) game.pvpLeave();
+  lastAccountId = id;
+  if (switched && (game.spec.kind === 'story' || panelEl.firstElementChild?.classList.contains('story'))) game.showMenu();
+  else if (switched && panelEl.firstElementChild?.classList.contains('menu')) game.showMenu();
+  else if (panelEl.firstElementChild?.classList.contains('account-screen')) showAccount(panelEl, () => game.showMenu());
+  else if (switched && panelEl.firstElementChild?.classList.contains('pvp')) game.showPvp();
+});
+void startAuth();
 game
   .init(stage, resolveLayout(), portraitH())
   .then(() => {
+    if (authReturn) {
+      stage.querySelector<HTMLButtonElement>('#title .t-start')?.click();
+      showAccount(panelEl, () => game.showMenu());
+    }
     setBtn('pause', 'Pause');
     const cards = stage.querySelector<HTMLElement>('#controls .cards-btn');
     const more = stage.querySelector<HTMLElement>('#controls .fight-more summary');

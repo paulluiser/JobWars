@@ -11,13 +11,17 @@ import { PVP_MODES, type PvpMode } from './pvpModes';
 import { roomBoundary, roomCheckpoint, roomSimulation, stepRoom, targetTick } from './roomSim';
 import { normalizeDisplayName, type LiveDraft, type Checkpoint, type Outcome, type Phase, type RepairCheckpoint, type RoomAction, type RoomView } from './roomWire';
 
-interface Seat { token: string; mmr: number; displayName?: string }
+interface Seat { token: string; mmr: number; displayName?: string; userId?: string }
 type Report = Checkpoint & { winner?: BattleSide | -1 };
 const ROOM_IDLE_MS = 5 * 60_000;
 const CINEMATIC_IDS = new Set(SSR_FIGHTERS.map(fighter => fighter.id));
 const other = (seat: Team): Team => seat === 0 ? 1 : 0;
 
 export class Room {
+  id = crypto.randomUUID();
+  ranked = false;
+  settlement: { status: 'pending' | 'settled' | 'failed'; ratings?: { before: number; after: number }[] } | null = null;
+  settleAt: number | null = null;
   seats: (Seat | null)[];
   phase: Phase = 'waiting';
   match = 1;
@@ -70,7 +74,7 @@ export class Room {
 
   get boundary() { return roomBoundary(this.mode, this.pick) + this.combatDelay; }
   get alarmAt() {
-    return Math.min(this.phaseAlarmAt, this.verifyAt ?? Infinity);
+    return Math.min(this.phaseAlarmAt, this.verifyAt ?? Infinity, this.settleAt ?? Infinity);
   }
 
   private wallAt(tick: number) { return this.at + Math.ceil((tick - this.tick) * 1000 / COMBAT_TICKS_PER_SECOND); }
@@ -88,12 +92,12 @@ export class Room {
     }
   }
 
-  sit(mmr: number, now: number, token: string = crypto.randomUUID(), displayName?: string): BattleSide | null {
+  sit(mmr: number, now: number, token: string = crypto.randomUUID(), displayName?: string, userId?: string): BattleSide | null {
     const seat = this.seats.findIndex((candidate) => !candidate);
     if (seat < 0 || this.phase !== 'waiting') return null;
     const name = displayName === undefined ? undefined : normalizeDisplayName(displayName);
     if (name === null) return null;
-    this.seats[seat] = { mmr, token, displayName: name };
+    this.seats[seat] = { mmr, token, displayName: name, userId };
     if (this.rules.royale || seat === 1) this.expires = now + ROOM_IDLE_MS;
     if (!this.rules.royale && seat === 1) this.phase = 'picks';
     return seat as BattleSide;
@@ -111,6 +115,7 @@ export class Room {
       ...((this.rules.royale && phase === 'draft') || this.live ? { eligible: this.eligible } : {}),
       live: this.live, ...(this.auto.length ? { auto: this.auto } : {}),
       chosen: this.selections[team] !== null, reported: this.reports[team]?.tick ?? null, rerolls: this.rerolls[team], result, repair,
+      ranked: this.ranked, rating: this.settlement && { status: this.settlement.status, ...this.settlement.ratings?.[team] },
     };
   }
 
@@ -132,6 +137,7 @@ export class Room {
       }
     }
     if (now < this.phaseAlarmAt) return changed;
+    if (this.phase === 'result' && this.settlement && this.settlement.status !== 'settled') return changed;
     if (this.live) this.closeLiveDraft(now);
     else if (this.phase === 'draft') this.finishDraft(now);
     else if (this.phase === 'fight') {
@@ -217,12 +223,16 @@ export class Room {
       case 'report':
         return this.report(team, action, now);
       case 'rematch':
-        if (this.phase !== 'result' || this.rematch[team] || !this.hasEnoughSeats()) return false;
+        if (this.phase !== 'result' || this.rematch[team] || !this.hasEnoughSeats() ||
+          (this.ranked && this.settlement?.status !== 'settled')) return false;
         this.rematch[team] = true;
         this.nextMatch(now);
         return true;
       case 'leave':
-        if (!this.rules.royale) this.phase = 'closed';
+        if (!this.rules.royale) {
+          if (!this.ranked || (this.phase !== 'fight' && this.phase !== 'draft' &&
+            (this.phase !== 'result' || this.settlement?.status === 'settled'))) this.phase = 'closed';
+        }
         else if (this.phase === 'waiting' || this.phase === 'result') {
           if (team === 0) this.phase = 'closed';
           else {
@@ -245,9 +255,9 @@ export class Room {
 
   private nextMatch(now: number) {
     if (!this.hasEnoughSeats() || !this.seats.every((seat, i) => !seat || this.rematch[i])) return;
-    const { seats, mode, match } = this;
+    const { seats, mode, match, ranked } = this;
     const phase = this.rules.royale ? 'waiting' : 'picks';
-    Object.assign(this, new Room(mode, now), { seats, match: match + 1, phase });
+    Object.assign(this, new Room(mode, now), { seats, match: match + 1, phase, ranked });
   }
 
   private start(now: number) {
@@ -349,7 +359,11 @@ export class Room {
     if (!rival && winner !== undefined) this.verifyAt = now + 1500;
     if (rival) {
       if (hash === rival.hash && tick === rival.tick && winner === rival.winner) {
-        if (winner !== undefined) this.finish({ tick, hash, winner }, now);
+        if (winner !== undefined) {
+          const sim = this.replay(tick);
+          if (sim.over) this.finish({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, now);
+          else this.repair = { tick: sim.tick, hash: roomCheckpoint(sim) };
+        }
       } else {
         const sim = this.replay(checkpoint);
         if (sim.over) this.finish({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner ?? -1 }, now);
@@ -367,6 +381,10 @@ export class Room {
 
   private finish(result: Outcome, now: number) {
     this.result = result;
+    if (this.ranked) {
+      this.settlement = { status: 'pending' };
+      this.settleAt = now;
+    }
     this.live = null;
     this.verifyAt = null;
     this.phase = 'result';

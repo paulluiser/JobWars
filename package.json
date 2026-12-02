@@ -21,9 +21,15 @@
     "art:cards": "tsx tools/art/cardprompt.ts",
     "pvp:version": "node tools/room-version.mjs",
     "pvp:dev": "wrangler dev --port 8787",
-    "pvp:deploy": "wrangler deploy"
+    "pvp:deploy": "wrangler deploy",
+    "db:migration:new": "supabase migration new",
+    "db:migrate:status": "supabase migration list --remote",
+    "db:migrate:preview": "supabase db push --remote --skip-vault --dry-run",
+    "db:migrate": "supabase db push --remote --skip-vault"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "jose": "^6.2.19",
     "peerjs": "^1.5.4",
     "pixi.js": "^8.23.0"
   },
@@ -31,6 +37,7 @@
     "@cloudflare/workers-types": "5.20261125.1",
     "@types/node": "^26.6.10",
     "sharp": "^0.35.5",
+    "supabase": "3.5.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",

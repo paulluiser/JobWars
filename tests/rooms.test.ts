@@ -135,6 +135,41 @@ describe('authoritative room', () => {
     room.act(1, { t: 'report', tick: sim.tick, hash: 'wrong', winner: sim.winner ?? -1, match: 1 }, t);
     expect(room.view(0).result).toEqual({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner });
   });
+  it('replays matching forged result reports before finishing', () => {
+    const room = locked();
+    const view = room.view(0);
+    const sim = roomSimulation(view);
+    stepRoom(sim, [], view.boundary);
+    const time = view.at + Math.ceil(sim.tick * 1000 / COMBAT_TICKS_PER_SECOND);
+    const forged = { t: 'report' as const, tick: sim.tick, hash: 'forged', winner: sim.winner === 0 ? 1 as const : 0 as const, match: 1 };
+    room.act(0, forged, time);
+    room.act(1, forged, time);
+    expect(room.result).toEqual({ tick: sim.tick, hash: roomCheckpoint(sim), winner: sim.winner });
+  });
+  it('keeps a ranked result until settlement and gives a rematch a new ID', () => {
+    const room = locked();
+    room.ranked = true;
+    room.elapse(room.alarmAt);
+    expect(room.settlement?.status).toBe('pending');
+    const firstId = room.id;
+    expect(room.act(0, { t: 'rematch', match: 1 }, room.at)).toBe(false);
+    room.act(0, { t: 'leave', match: 1 }, room.at);
+    expect(room.phase).toBe('result');
+    room.settlement = { status: 'settled', ratings: [{ before: 1000, after: 1024 }, { before: 1000, after: 976 }] };
+    room.settleAt = null;
+    room.act(0, { t: 'rematch', match: 1 }, room.at);
+    room.act(1, { t: 'rematch', match: 1 }, room.at);
+    expect(room.id).not.toBe(firstId);
+    expect(room.ranked).toBe(true);
+  });
+  it('closes a ranked lobby before combat and keeps account IDs out of room views', () => {
+    const room = new Room('classic1', now);
+    room.ranked = true;
+    room.sit(1000, now, 'seat', 'Player', '00000000-0000-4000-8000-000000000001');
+    expect(JSON.stringify(room.view(0))).not.toContain('00000000-0000-4000-8000-000000000001');
+    room.act(0, { t: 'leave', match: 1 }, now);
+    expect(room.phase).toBe('closed');
+  });
   it('reconnects through confirmed drafts without replay-dependent events', () => {
     const room = locked('gacha1');
     for (let guard = 0; guard < 12 && room.phase !== 'draft' || room.pick < 5; guard++) room.elapse(room.alarmAt);

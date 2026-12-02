@@ -2,6 +2,7 @@ node_modules
 dist
 .env
 .env.*
+.dev.vars*
 .vercel
 .DS_Store
 .claude/settings.local.json
