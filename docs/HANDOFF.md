@@ -231,7 +231,8 @@ least 9 rating points and each attribute has a single champion (enforced by test
 Rage (0–100) fills from elapsed combat time (2.6 per second), attacks landed (actual HP lost by the target
 divided by its max HP, ×95), and attacks received (actual HP lost by the fighter divided by its max HP, ×105).
 Shield absorption and non-attack attrition do not fill rage. Specials spend rage, with no separate cooldown.
-Active and timed passive cooldowns use 70% of their previous per-hero values. Auto and buffered manual inputs
+Timed passive cooldowns use 70% and active cooldowns 85% of their listed per-hero values (`applySkillBalance`), so
+basic attacks keep a real share of the damage. Auto and buffered manual inputs
 try specials first, then available actives, then basic attacks and charges. Each kit's conditions still apply.
 
 Hero skill impacts skip basic-attack dodge and guard rolls. Ground fields still use their hit areas. Offensive
@@ -315,6 +316,9 @@ Default Gacha uses ×4.5 HP, a 2:30 combat limit and overtime from 1:40. In over
 healing falls to ×0.4. A time-out is judged on HP percentage. Story and older shared replays can supply
 different timing. Gacha uses its own balance layer.
 
+Classic fights on the default 99 s clock (1v1, Tag, Battle Royale) use the same overtime rules from **50 s**
+(`CLASSIC_OVERTIME`), so sustain kits can't stall a duel. Story levels set their own clock and have no overtime.
+
 ### 5.8 Tag Team
 
 2v2 with all four fighters in the arena. Bodies are scaled ×0.78 and reach ×0.9 (`TAG_SCALE`, `TAG_REACH`) so four
@@ -387,8 +391,8 @@ the relevant tuner after **any** kit, stat, rage or card change.
 
 | Command | What it does | Time |
 |---|---|---|
-| `npm run simstats` | every 1v1 matchup ×N: win-rate matrix, fight length, per-job stats | ~10 s |
-| `npm run tune -- 8 4 0.4` | 1v1 balancer (rounds, games per pair, step); continues from the current table | ~1 min |
+| `npm run simstats -- 4` | every 1v1 matchup ×N: win-rate matrix, fight length, per-job stats incl. skill share (skill hits + poison/burn/bleed) | ~1 min at N=4 |
+| `npm run tune -- 8 3 0.5` | 1v1 balancer (rounds, games per pair, step); continues from the current table. Mage, Support and Marksman correct more through HP, since their swings feel only a quarter of the ATK multiplier | ~7 min |
 | `npm run tagstats -- 2000` | random 2v2s: errors, time-outs, length, per-job win rate | ~5 s |
 | `npm run tune:tag -- 10 400 0.8` | 2v2 balancer | ~2 min |
 | `npm run gachastats -- 4000 [tag]` | Gacha: length, time-outs, picks, per-job and per-card win rates | ~15 s |
@@ -655,8 +659,7 @@ The temporary capture scripts and screenshots are not part of the repository.
 
 ### 16.1 Adding arenas (current pipeline)
 
-The original one-arena prototype now ships with eight calibrated arenas. Keep these assignments when
-testing older Story levels and share links:
+The active pack contains 11 arenas. These eight retain their Story and home-stage assignments:
 
 | Arena | Used for |
 |---|---|
@@ -672,7 +675,9 @@ testing older Story levels and share links:
 1. Use `art/PROMPTS_ARENAS.md` and attach a shipped arena reference to keep perspective and walls
    consistent. Keep the square image’s playable floor clear.
 2. Ingest to `art/raw/arena/<id>.png`, set the floor in `art/rig.json` with `/rig.html`, run
-   `npm run art` and check the generated arena manifest entries.
+   `npm run art` and check the generated arena manifest entries. Store the mobile and desktop
+   paintings in `public/art/arena/` and register their floor rectangles in the arena entry’s
+   `variants`. The selector uses the matching `<id>-cover.webp` in that directory.
 3. Register the arena and home-job assignments in `src/data/arenas.ts`. CPU Auto and hosted PvP use
    deterministic selection. Verify both orientations and Battle Royale before changing existing floor
    calibration.
@@ -710,11 +715,33 @@ Clip/GIF export of the last 10 s (MediaRecorder on the canvas), more arenas (§1
 challenge seed, spectator/caster view, localisation (all strings are in data files and templates), real composed
 music (the procedural score is a placeholder), more Story chapters.
 
-### 16.8 Story/Gacha polish
+### 16.8 PvP interaction moments (phase 3, parked)
+Moments where both players choose mid-fight (a Clash on the combat triangle, reading a special's telegraph, a
+Battle Royale crowd vote). Concepts, rules and the build plan are in [PVP_INTERACTIONS.md](PVP_INTERACTIONS.md).
+Nothing is built yet.
+
+### 16.9 Story/Gacha polish
 Playtest Story difficulty (consider a headless "can a random/greedy player clear it?" script using `runGacha` with
 level options), card synergies display, a codex of all 132 cards, collection tracking.
 
 ---
+
+
+### Interactive arenas
+
+Eight arenas have terrain hazards without role modifiers. Kilnworks, Tidal Docks and Stone Quarry modify both basic attack and
+skill power by +8% for their favored role and −8% for their hindered role. The arena picker shows the modifier and
+hazard before battle. Each hazard uses the combat clock and seeded placement, so warnings, impacts and role
+modifiers replay consistently. The Story chapter schedule continues to select its original arenas.
+
+| Arena | Trait | Favored | Hindered |
+|---|---|---|---|
+| Kilnworks | Steam vents deal damage and knock fighters back. | Tank | Assassin |
+| Tidal Docks | Shifting mud patches slow movement. | Marksman | Fighter |
+| Stone Quarry | Rockfall deals damage and leaves temporary debris that blocks travel. | Fighter | Support |
+
+Regenerate the room fingerprint after changing terrain rules. Deploy the Worker and frontend from the same
+commit so both sides simulate the same arena. Legacy arena rules remain available for historical simulations.
 
 ## 17. Decision log
 

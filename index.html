@@ -45,13 +45,28 @@
     <div id="stage">
       <div id="fighter-markers" hidden aria-hidden="true"></div>
       <div id="hud">
-        <div class="banner" id="b0"></div>
-        <div class="clock"><div id="timer">99</div><div id="overtime-indicator" role="status" hidden></div><div id="next-draft" hidden></div><span id="draft-alert" role="status"></span><div id="seed"></div></div>
-        <div id="royale-hud" aria-label="Battle Royale fighters" hidden></div>
+        <div id="overtime-bleed" aria-hidden="true"></div>
+        <div class="hud-north">
+          <section class="hud-fighters" id="hud-rivals" aria-label="Opposing fighters"></section>
+          <div class="clock">
+            <div class="clock-face"><div id="timer" role="timer" aria-label="Time remaining in seconds">99</div></div>
+            <div id="overtime-indicator" role="status" hidden></div><div id="next-draft" hidden></div><span id="draft-alert" role="status"></span>
+          </div>
+        </div>
+        <div class="hud-dock">
+          <section class="hud-fighters" id="hud-allies" aria-label="Your fighters"></section>
+          <section class="hud-loadouts" aria-label="Picked cards" hidden></section>
+        </div>
+        <section class="hud-inspector" id="hud-inspector" aria-labelledby="hud-skill-title" hidden>
+          <div class="hud-inspect-icon"></div>
+          <div>
+            <div class="hud-inspect-meta"></div>
+            <h2 id="hud-skill-title" tabindex="-1"></h2>
+            <p></p>
+          </div>
+          <button type="button" class="hud-inspect-close" aria-label="Close skill info">×</button>
+        </section>
         <ol id="elimination-feed" aria-label="Battle Royale eliminations" aria-live="polite" aria-relevant="additions"></ol>
-        <div class="banner right" id="b1"></div>
-        <div class="banner second" id="b2"></div>
-        <div class="banner right second" id="b3"></div>
       </div>
       <div id="vig0" class="vignette left"></div>
       <div id="vig1" class="vignette right"></div>
