@@ -2,20 +2,29 @@
 
 **Read this before creating or changing any character, card, icon or effect art.**
 
-The reference standard is the **latest SR roster**: Ari (Astronaut), Malik (Boxer), Lucian (Priest), Renata (Animal
-Trainer), Sana (X-Ray Technician), Hana (Pharmacist), Idris (Author), Samira (Paleontologist), Mira (Meteorologist)
-and Aveline (Royal Guard). Every new or revised asset must look like it belongs on the same sheet as these. Older
-B, A and S art that doesn't match is migrated toward this standard (section 7). Rarity is shown through frames,
-glow, effects and, from SSR upward, more elaborate animation and staging. Keep the same drawing style across tiers.
+The reference standard is five heroes: **Aveline (Royal Guard)**, **Ari (Astronaut)**, **Maris (Deep-Sea Diver)**,
+**Bastien (Pastry Sculptor)** and **Mira (Meteorologist)**. Every new or revised asset must look like it belongs on the
+same sheet as these. Older art that doesn't match is migrated toward this standard (section 7). Rarity is shown through
+costume, skills, effects and cutscenes (1.9), never through a different drawing style.
 
-Reference files (attach them when generating):
+Companion documents: [SPRITE_STANDARD.md](SPRITE_STANDARD.md) (what to draw: frames, morphs, effects, files) and
+[ROSTER_SPRITE_MIGRATION.md](ROSTER_SPRITE_MIGRATION.md) (per-hero designs for the older roster).
 
-| Use | File |
+**Reference files: attach these to every character generation, every time**
+
+| Hero | Files |
 |---|---|
-| Full-body sheet, icons and effects | `art/raw/astronaut/sr2-main.png`, `art/raw/priest/sr2-main.png` |
-| Headbust | `art/raw/boxer/bust.png`, `art/raw/astronaut/bust.png` |
-| Supplemental poses and props | `art/raw/animal-trainer/sr2-extra.png`, `art/raw/boxer/sr2-extra.png` |
-| Hero colour story (to avoid clashes) | the table in `art/SR_EXPANSION_PROMPTS.md` |
+| Royal Guard | `art/raw/royal-guard/sr2-main.png`, `art/raw/royal-guard/bust.png` |
+| Astronaut | `art/raw/astronaut/sr2-main.png`, `art/raw/astronaut/bust.png` |
+| Deep-Sea Diver | `art/raw/deep-sea-diver/combat.png`, `art/raw/deep-sea-diver/skill-layers.png`, `art/raw/deep-sea-diver/bust.png` |
+| Pastry Sculptor | `art/raw/pastry-sculptor/sr2-main.png`, `art/raw/pastry-sculptor/bust.png` |
+| Meteorologist | `art/raw/meteorologist/sr2-main.png`, `art/raw/meteorologist/bust.png` |
+
+If the generator limits attachments, keep the five full-body sheets and drop busts first (keep one bust: the
+Astronaut's). Add the hero's own approved idle and bust once they exist. For kit art, also attach the closest
+supplemental sheet (`art/raw/royal-guard/sr2-extra.png` for mounts, `art/raw/meteorologist/sr2-extra.png` for
+weather and zone effects, `art/raw/astronaut/sr2-extra.png` for movement phases). Never use another migrated hero as
+the style reference: copies of copies drift.
 
 ---
 
@@ -23,7 +32,19 @@ Reference files (attach them when generating):
 
 ### 1.1 Full-body sprites (combat, roster, knockout)
 
-- **Proportions.** Chibi but solid, about **2.5–3 heads tall**. The head is large, hands and boots chunky, and the torso compact. Heavy builds (Malik, Royal Guard, Pastry Sculptor) are wider, never taller.
+- **Proportions.** Chibi but solid. Every hero shares one proportion system, so the roster reads as one cast:
+
+  | Measure | Standard |
+  |---|---|
+  | Height | About **2.5–3 heads** from feet to the top of the head; every hero stands the same height in the arena |
+  | Head | Large, about a third of the standing height; same eye size range across heroes |
+  | Hands and boots | Chunky, about the size of the face from brow to chin; same chunkiness for every build |
+  | Torso and legs | Compact torso; legs about a third of the height (longer shins only as a signature trait, e.g. the Mentalist) |
+  | Width | Set by build: slim, average, athletic, stocky, heavy. Builds change **width and posture, never height** (Malik, Aveline, Bastien and Maris are wider, not taller) |
+  | Age | Changes posture, face and hair (a stoop, laugh lines, grey hair), not body size |
+
+  Check a new hero against the five references at arena size: the head, hands and height must match; only width,
+  posture and features differ.
 - **Rendering.** Painterly **semi-realistic anime** rendering on a chibi body:
   - clear anime shapes with soft painted gradients, broad readable shadows, and selective seams and folds;
   - a warm rim light;
@@ -33,15 +54,56 @@ Reference files (attach them when generating):
 - **Light.** A key light from the **upper left**, warm bounce from below, and a subtle cool shadow side.
 - **Facing.** Full-body poses face **screen-right**, in three-quarter view. The game flips them for the other side.
 - **Faces.** Expressive anime eyes with a catchlight, readable eyebrows, and a mouth that shows the action (gritted teeth on a strike, a shout on a special). Keep the same face across every cell.
+- **Scale.** In the pose cells (1–8) the hero's head-to-feet height fills about **80% of the cell height**; a tool raised
+  above the head may use the space left. The build then evens out every hero to the same standing height
+  (`tools/art/heroSize.ts`) and warns when a sheet needs more than a ±20–25% correction: regenerate that sheet rather
+  than stretching it.
 - **Silhouette.** Readable at **48 px tall**: the job tool, hair shape and one signature colour must be recognisable at arena scale.
 - **Tools.** Keep the job tool visible, clearly held and complete in carried poses. For throws, deployment and
   retrieval, show a matching hand pose and move the tool to its own layer.
 - **Colour story.** One dominant costume colour, one accent colour and one metal (gold, brass, copper or silver). Saturated but warm. Avoid neon, except in magic effects.
 
-### 1.1a Every character is a distinct individual: no shared base face
+### 1.1a Every character is a distinct individual: identity and diversity
 
 A consistent **style** never means a consistent **face**. Each hero must be recognisable from the face and silhouette
 alone, with the costume and tool hidden. Never generate from a single base face or body and recolour it.
+
+**Every hero has an identity card**, written before any art and kept in the hero's design notes (for the older
+roster, `ROSTER_SPRITE_MIGRATION.md`). Every line is required:
+
+| Field | What to record |
+|---|---|
+| Gender | Woman, man or nonbinary (matches `gender` in the fighter data) |
+| Heritage and skin tone | The hero's heritage (a real-world region or mix), and the skin tone on the scale below, with undertone |
+| Age band | Young adult (18–29), adult (30–44), middle-aged (45–59) or elder (60+) |
+| Build | Slim, average, athletic, stocky or heavy, plus posture |
+| Face | Shape, eyes, brows, nose, mouth (table below) |
+| Hair | Type (straight, wavy, curly, coily, locs or braids, shaved, bald), silhouette, colour; facial hair |
+| Unique features | At least **one signature trait no other hero has**, plus any marks: scars, freckles, glasses, prosthetics, vitiligo, hearing aids, tattoos |
+| Quirk | A habit or mannerism that shows in `idle-2`, `victory` or `intro` (adjusts glasses, spins a tool, hums) |
+| Trait | The personality in one line, shown by the resting expression |
+
+**Spread the roster evenly.** Before writing a card, check the roster distribution (section 8) and pick what the
+roster, the tier and the role have least of. Targets, for the whole roster **and within each tier and role**:
+
+| Dimension | Target |
+|---|---|
+| Gender | Roughly equal women and men; nonbinary heroes present. No tier or role more than 60% one gender |
+| Skin tone | Six bands: very light, light, light-medium or olive, medium or tan, medium-deep or brown, deep. Each band at least 10% of the roster; none above 25% |
+| Heritage | Heroes from every world region; no region dominates a tier or role |
+| Age | Every age band at least 15% of the roster, for women and men alike |
+| Build | No build above 30%; heavy and stocky builds across all genders |
+| Hair | No hair type above 30%; vary colour too (black, brown, auburn, red, blond, grey, white, dyed) |
+| Visible differences | Glasses, prosthetics, mobility aids, hearing aids, vitiligo, scars: present across the roster, drawn as part of a capable fighter |
+
+**Respectful depiction.** Draw features as real, varied people, never as caricature. Heritage shows in the face, skin
+and hair; cultural or religious dress only when it belongs to the character and is drawn accurately. No stereotyped
+job-heritage pairings.
+
+**Hold the design against drift.** Image generators pull towards one default look (light-medium skin, brown wavy
+hair, young adult). State skin tone, hair type, age and build explicitly in every prompt, attach the hero's approved
+bust once it exists, and compare the result with the identity card before accepting it: the roster audit (section 8)
+found several heroes drawn lighter, younger and with browner, wavier hair than their cards.
 
 **Vary these on purpose, and record the choices in the hero's colour-story row (section 6):**
 
@@ -194,9 +256,39 @@ Write this list for every new hero and keep it with the hero's prompt. Ari (Astr
 
 If a row has no art yet, the game falls back to code-drawn shapes. Ship the art with the hero so nothing looks placeholder.
 
+### 1.9 Rarity: more captivating at every tier
+
+Skill design itself (signature rules, the per-tier skill floors, balance targets) is in
+[docs/SKILL_DESIGN.md](../docs/SKILL_DESIGN.md); this section covers how the tiers look.
+
+**The rule:** each step up the ladder (B → A → S → SR → SSR → UR) makes a hero **more visually captivating**: a more
+complex costume, more involved skills, richer skill effects and a bigger special cutscene. Every tier keeps the same
+drawing style (1.1), proportions, and body frame set ([SPRITE_STANDARD.md](SPRITE_STANDARD.md) section 3): movement is
+equally smooth for every hero. Rarity never changes stats (`src/ui/tiers.ts`).
+
+**Baseline per tier.** Each tier must meet its row and add something visibly beyond the tier below.
+
+| | B | A | S | SR | SSR | UR |
+|---|---|---|---|---|---|---|
+| **Costume** | Everyday workwear: 2 garment layers, 1 job accessory | 3 layers, one standout accessory (goggles, sash, bandolier) | A signature costume piece that changes the silhouette (cape, long coat, armour piece) | Ornate: 4+ layers, embroidery or engraving, gems or glowing details | Elaborate with moving parts: cape or cloth that swings, mechanical or floating elements, an ambient idle effect | Unique, legendary outfit; a second look (morph) with its own full body set |
+| **Materials** | Matte fabric, 1 metal | Fabric + leather + 1 metal | Patterned fabric, 2 metals | Fine trims, gem inlays, light-catching finishes | Emissive details (lit gauges, glowing runes) | Materials that animate (flowing light, shifting patterns) |
+| **Skills** | Simple: one clear effect each | One secondary effect (burn, push, slow) | A mechanic with its own object (trap, zone, summon) | Multi-part kit with unique interactions and kit art | Phased skills (start, travel, impact, recover) with cancel states | A signature mechanic no other hero has, plus a form or transformation |
+| **Effects** | 1 hero colour + gold, single layer, 3 frames | 2 colours, core + glow layers, 3–4 frames | 2–3 colours, 2 layers + particles, 4–5 frames, own shape motif | 3 colours, back + body + front layers, ground decal, 6+ frames | Layered with light rays or distortion, a unique impact per skill, 8+ frames | Arena-wide effects (lighting change, screen-space overlays), 10+ frames |
+| **Skill strips** (SPRITE_STANDARD 3.4) | — | — | — | 1 (the special) | 1 per skill (3) | 1 per skill state, plus the morph transitions |
+| **Special cutscene** | Shared bust card | Shared card with the hero's colour backdrop and effect overlay | Card with custom backdrop art and a signature effect | Custom pose art and painted background, 2 beats (ready, release) | Multi-beat animated sequence (3–5 beats) with its own layers | Fully storyboarded cinematic: unique camera framing, arena takeover, 5+ beats |
+| **Presence** | `victory` and `intro` from the body set | Same, with a personal flourish | Victory or intro with a prop or effect | Animated intro with an effect | Animated intro and victory with effects | Bespoke intro and victory sequences |
+
+Cutscene lengths stay within the Full / Short / Off settings; a repeated special plays the short version. Lengths are
+a gameplay setting (`src/ui/cutscene.ts`), so a longer cutscene for higher tiers is an engine change agreed
+separately, not an art decision.
+
 ---
 
 ## 2. What a new character needs (the complete set)
+
+**For the hero redo, the package is defined in [SPRITE_STANDARD.md](SPRITE_STANDARD.md)** (28 body frames for every
+hero, plus identity, effects, kit, morph and tier art). The SR2 package below is the format the build reads **today**;
+keep using it until the engine work in SPRITE_STANDARD section 9 lands.
 
 Sections 2.1–2.3 describe the **SR2 package** for fighters through SR. The art build (`tools/art/sr2.ts`, run by
 `npm run art`) detects `sr2-main.png` and cuts by **grid position**, so the order is mandatory when using that format.
@@ -275,7 +367,7 @@ Art is only half of a new hero. Also update:
 ### 2.5 SSR and higher tiers
 
 Start with a neutral combat pose and bust as the identity reference. Record the face, build, signature trait,
-costume palette and tool together. Attach the SR source sheets listed above and the relevant shipped sprites
+costume palette and tool together. Attach the reference files listed at the top and the relevant shipped sprites
 from `public/art/<job-id>/` when generating. Use Ari's launch and landing
 for phased movement, Malik's cross and uppercut for follow-through, Renata's bulldog for animal motion, Tomas's
 cleaver for blade shapes, Sana's scan for target overlays and Lucian's bust for face and material treatment.
@@ -313,12 +405,12 @@ and storyboard.
 ```
 Match the attached Job Wars SR reference sheets exactly in style: painterly semi-realistic anime rendering on a solid chibi body about 2.5–3 heads tall, thin warm dark-brown outlines (#2a1d14, never black), textured fabric and scuffed metal, warm rim light, key light from the upper left, saturated warm palette. Not flat cartoon, not 3D, not pixel art.
 
-Character: <Name>, the <Job>. <One-line personality>. Face and body (unique to this hero, not a default face): <face shape>, <eyes and brows>, <nose and mouth>, <skin tone and marks>, <age>, <hair silhouette and colour>, <build>, signature trait: <one trait no other hero has>, resting expression: <expression>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>.
+Character: <Name>, the <Job>. <One-line personality>. Identity (draw exactly, do not default): <gender>, <heritage>, <skin tone and undertone>, <age band>, <build>, <hair type and colour>. Face and body (unique to this hero, not a default face): <face shape>, <eyes and brows>, <nose and mouth>, <skin tone and marks>, <age>, <hair silhouette and colour>, <build>, signature trait: <one trait no other hero has>, resting expression: <expression>. Costume: <dominant colour> <garment>, <accent colour> details, <metal> trim, <distinctive features: hair, face, accessories>.
 Weapons: <"no weapon: fights with <fists / magic from open hands / a companion>" | "<weapon> in the right hand" | "<weapon> in the right hand and <item> in the left hand, both visible in every pose" | "carries <weapon>; alternates are drawn separately">.
 Basic attack: <"MELEE: swings/thrusts <weapon> at close range" | "RANGED: <fires/throws/casts/kicks> <projectile> from a distance">. The strike pose (cell 5) and the attack effects (cells 15–17) must show this.
 Skills — passive "<passive name>": <what it does visually>. Active "<active name>": <visual>. Special "<special name>": <visual>.
 
-Make ONE sprite sheet on a fully TRANSPARENT background in a strict grid of 5 columns × 4 rows (20 equal cells with clear gutters). Every subject sits alone inside its own cell, never touching a neighbour. No text, numbers, frames, grid lines or ground shadows. Full-body poses face screen-right in three-quarter view, all at the same body scale, feet on the same baseline. Same face and outfit in every cell.
+Make ONE sprite sheet on a fully TRANSPARENT background in a strict grid of 5 columns × 4 rows (20 equal cells with clear gutters). Every subject sits alone inside its own cell, never touching a neighbour. No text, numbers, frames, grid lines or ground shadows. Full-body poses face screen-right in three-quarter view, all at the same body scale, feet on the same baseline. In cells 1–8 the figure from feet to top of head fills about 80% of the cell height; only a raised tool may go higher. Same face and outfit in every cell.
 
 Row 1: 1 idle ready stance · 2 run step A · 3 run step B · 4 windup (tool drawn back, body coiled) · 5 strike (full extension, tool at end of arc)
 Row 2: 6 charge (low stance, <colour> glow gathering) · 7 active skill pose with a small <active effect> · 8 special skill pose, most dramatic, with <special effect> · 9 knockout lying on the ground, tool dropped · 10 chest-up headbust, intense expression
@@ -353,6 +445,7 @@ Cells in order: <name 1: description>, <name 2: description>, …  (exactly the 
    - **Pose cells:** no clipped tool tips, no fragments from neighbouring cells.
    - **Background:** the background is fully gone.
    - **Icons:** all three icons share a rim.
+   - **Size:** `npm run art:sizes -- --check` lists every hero's standing height and flags any sheet drawn far off scale.
 4. In the game (`npm run dev`), check:
    - idle → windup → strike → recover in **both facing directions**;
    - the knockout;
@@ -469,5 +562,153 @@ repaint in the attached SR style"):
 3. **Full-body motion sheets** as an `sr2-main.png` for each hero, starting with the B and A heroes players see first (the Story starters: Chef, Firefighter, Nurse).
 4. **Gacha card icons:** regenerate the outliers flagged by a contact-sheet audit. Never restyle all at once.
 
+### 7.1 Why the style keeps drifting, and how to stop it
+
+Every image is generated from scratch, so anything the prompt and references don't pin down (palette, outline weight,
+head size, how large the figure sits in the cell) drifts from one hero to the next. Text alone doesn't hold a style;
+the attached images do. For every sheet:
+
+1. **Attach the five reference heroes every time** (the table at the top: Royal Guard, Astronaut, Deep-Sea Diver,
+   Pastry Sculptor, Meteorologist) plus, for a migration, the hero's own current art and identity card. Never
+   generate from text alone, and never use another migrated hero as the style reference: copies of copies drift.
+2. **Paste the 3.1 template unchanged**, including the scale sentence. Change only the `<…>` parts.
+3. **Compare before accepting:** put the new idle pose next to the five reference idles at arena size. Reject
+   it if it is brighter and flatter (cartoon cel shading), has black or thick outlines, a bigger head than 1 : 2.5,
+   or a cooler palette. Fix with "redo cells 1–8 in the exact rendering of the attached reference, keep the face".
+4. **Run the build checks** (section 4), including `npm run art:sizes -- --check`. Size is corrected automatically;
+   rendering style is not, so step 3 is the gate for it.
+
 Moving a hero to `sr2-main.png` switches it to the SR2 build automatically. Keep the old files until the new sheet passes
 the section 4 checks, then delete them in the same commit.
+
+---
+
+## 8. Roster distribution (audit, 2026-12-02)
+
+> **Superseded for the redo:** every hero now has a new identity card that closes these gaps, listed with its
+> distribution in [IDENTITY_CARDS.md](IDENTITY_CARDS.md) (source: `tools/art/identityCards.ts`). This section records the
+> roster as it was before the redo.
+
+A read-only audit of the 65 heroes against the targets in 1.1a. **No hero has been changed**; the findings feed the
+hero redo. Update this section whenever a hero is added or redrawn.
+
+**Sources.** Gender from the fighter data where recorded (SR and SSR) and otherwise from the hero's name, pronouns in
+the design notes and the art. Skin tone, age and build from the design cards in `ROSTER_SPRITE_MIGRATION.md` for the
+50 older heroes, and from the art and colour-story notes for SR and SSR. Heritage is not recorded on any card yet, so
+it can't be audited: add it to every card during the redo.
+
+### 8.1 Totals
+
+| Dimension | Count (of 65) | Against the target |
+|---|---|---|
+| Gender | Men 35 (54%), women 28 (43%), nonbinary 1, not recorded 1 (Skye) | Balanced overall; skewed within tiers and roles (8.2) |
+| Skin tone (as designed) | Very light 6 (9%), light 14 (22%), light-medium 12 (18%), medium 13 (20%), medium-deep 11 (17%), deep 9 (14%) | Close to even; very light just under 10%. **As drawn** it is not (8.3) |
+| Age | Young adult 18 (28%), adult 27 (42%), middle-aged 14 (22%), elder 6 (9%) | Elders under 15% |
+| Build | Slim 26 (40%), average 13 (20%), athletic 11 (17%), stocky 10 (15%), heavy 5 (8%) | Slim over 30% |
+| Hair type | Straight 22 (34%), wavy 21 (32%), curly 10 (15%), coily 7 (11%), locs or braids 3 (5%), shaved 1, bald 1 | Straight and wavy each over 30%; shaved and bald nearly absent |
+
+### 8.2 Gaps to fix in the redo
+
+1. **No older women.** The oldest woman is Nour (late 40s); there are no women elders, and only 2 middle-aged women
+   (Nour, Maris). All 6 elders are men.
+2. **Heavy builds are all men.** All 5 heavy heroes are men; only 3 of 15 stocky or heavy heroes are women (Lila,
+   Imani, Maris).
+3. **Gender skew by tier and role.** B is 11 men to 4 women and A is 10 to 4, while S is 10 women to 5 men. Fighter
+   (7 men, 2 women), Mage (7 to 4) and Marksman (5 to 2) lean male; Controller leans female (8 women, 3 men).
+4. **SSR skin tones.** Four of the five SSR heroes are very light or light; only Maris is darker.
+5. **Hair colour.** No blond heroes; most heroes are drawn with brown hair, and red is the only other common colour.
+6. **Hair type for women.** Only one woman has short or shaved hair (Aya); no bald women.
+7. **Visible differences.** Glasses and monocles are the only ones on the roster: no prosthetics, mobility aids,
+   hearing aids or vitiligo.
+8. **Same-face cluster.** The young men with brown hair (Luca, Kai, Joe, Mateo, Theo, Dax) read as one face in the
+   bust lineup; the face test in 1.1a fails for this group.
+9. **Missing records.** Skye's gender, every hero's heritage, and the signature traits of Renata, Idris and Mira
+   (marked "record from art" in section 6).
+
+### 8.3 Drift between the cards and the art
+
+The generator pulled several heroes towards light-medium skin, brown wavy hair and a younger face. Redraw these to
+their cards (and recheck the rest the same way):
+
+| Hero | Card | Drawn as |
+|---|---|---|
+| Yara (Artist) | Deep russet skin | Light-medium |
+| Esmé (Jeweler) | Dark golden-brown skin | Light |
+| Zuri (Musician) | Deep cool-brown skin, long twists | Medium skin |
+| Vera (Lawyer) | Rich dark skin, black sculpted coils | Medium skin, brown curls |
+| Sia (Choreographer) | Cool dark mahogany skin | Medium |
+| Jade (Athlete) | Deep bronze skin | Medium |
+| Kai (Courier) | Warm ochre skin, dark curls | Light skin, brown hair |
+| Theo (Programmer) | Choppy black layered bob | Messy brown hair |
+
+### 8.4 Per-hero record
+
+Skin is the designed tone (the card), not the drawn one; see 8.3.
+
+| Hero | Tier | Role | Gender | Skin | Age | Build | Hair |
+|---|---|---|---|---|---|---|---|
+| Luca (Chef) | B | Fighter | Man | Light | Young adult | Average | Wavy |
+| Rafa (Firefighter) | B | Tank | Man | Medium-deep | Adult | Stocky | Straight |
+| Jiro (Electrician) | B | Mage | Man | Light-medium | Adult | Slim | Straight |
+| Mina (Nurse) | B | Support | Woman | Light | Young adult | Slim | Wavy |
+| Kai (Courier) | B | Assassin | Man | Medium | Young adult | Slim | Curly |
+| Finn (Fisher) | B | Marksman | Man | Very light | Middle-aged | Average | Wavy |
+| Hugo (Welder) | B | Fighter | Man | Medium-deep | Adult | Stocky | Straight |
+| Omar (Merchant) | B | Support | Man | Medium | Middle-aged | Heavy | Wavy |
+| Mateo (Waiter) | B | Assassin | Man | Light-medium | Young adult | Slim | Straight |
+| Tess (Cleaner) | B | Support | Woman | Medium-deep | Adult | Athletic | Curly |
+| Dax (Barber) | B | Assassin | Man | Medium | Adult | Average | Wavy |
+| Ken (Doctor) | B | Support | Man | Light-medium | Middle-aged | Average | Straight |
+| Lena (Police) | B | Tank | Woman | Light | Adult | Athletic | Straight |
+| Soren (Soldier) | B | Fighter | Man | Medium | Adult | Athletic | Wavy |
+| Jade (Athlete) | B | Fighter | Woman | Medium-deep | Young adult | Athletic | Straight |
+| Rowan (Farmer) | A | Fighter | Man | Medium | Adult | Athletic | Wavy |
+| Mack (Builder) | A | Tank | Man | Medium | Adult | Stocky | Straight |
+| Bram (Miner) | A | Fighter | Man | Light-medium | Middle-aged | Stocky | Straight |
+| Nico (Plumber) | A | Tank | Man | Light-medium | Adult | Heavy | Straight |
+| Joe (Mechanic) | A | Support | Man | Light | Young adult | Slim | Straight |
+| Ravi (Engineer) | A | Mage | Man | Medium-deep | Middle-aged | Slim | Straight |
+| Skye (Pilot) | A | Marksman | Not recorded | Light | Adult | Slim | Wavy |
+| Milo (Tailor) | A | Assassin | Man | Light | Middle-aged | Slim | Straight |
+| Felix (Scientist) | A | Mage | Man | Very light | Elder | Slim | Straight |
+| Elias (Teacher) | A | Controller | Man | Deep | Middle-aged | Average | Coily |
+| Theo (Programmer) | A | Mage | Man | Light | Young adult | Slim | Straight |
+| Elise (Accountant) | A | Marksman | Woman | Light-medium | Adult | Slim | Straight |
+| Vera (Lawyer) | A | Controller | Woman | Deep | Adult | Athletic | Coily |
+| Yara (Artist) | A | Mage | Woman | Medium-deep | Adult | Average | Wavy |
+| Zuri (Musician) | A | Support | Woman | Deep | Young adult | Slim | Locs/braids |
+| Reina (Train Conductor) | S | Controller | Woman | Medium | Adult | Athletic | Curly |
+| Aya (Locksmith) | S | Assassin | Woman | Light | Young adult | Athletic | Shaved |
+| Nika (Architect) | S | Controller | Woman | Very light | Adult | Slim | Wavy |
+| Dante (Lighthouse Keeper) | S | Marksman | Man | Light-medium | Elder | Slim | Straight |
+| Lila (Florist) | S | Support | Woman | Medium | Adult | Stocky | Wavy |
+| Imani (Customs Inspector) | S | Tank | Woman | Deep | Adult | Stocky | Locs/braids |
+| Celeste (Photographer) | S | Mage | Woman | Light | Adult | Average | Straight |
+| Leif (Glassblower) | S | Mage | Man | Medium | Middle-aged | Stocky | Wavy |
+| Sia (Choreographer) | S | Assassin | Woman | Deep | Young adult | Slim | Coily |
+| Aurel (Clockmaker) | S | Controller | Man | Very light | Elder | Slim | Wavy |
+| Nour (Perfumer) | S | Support | Woman | Light-medium | Middle-aged | Average | Curly |
+| Inez (Cartographer) | S | Controller | Woman | Medium | Adult | Average | Straight |
+| Nori (Sound Engineer) | S | Mage | Man | Deep | Young adult | Athletic | Coily |
+| Esmé (Jeweler) | S | Assassin | Woman | Medium-deep | Adult | Slim | Curly |
+| Bastien (Pastry Sculptor) | S | Tank | Man | Light-medium | Middle-aged | Heavy | Curly |
+| Tomas (Blacksmith) | SR | Fighter | Man | Medium | Middle-aged | Stocky | Wavy |
+| Zahara (Stage Magician) | SR | Mage | Woman | Deep | Adult | Slim | Coily |
+| Tiago (Drone Operator) | SR | Marksman | Man | Medium-deep | Young adult | Slim | Coily |
+| Marek (Puppeteer) | SR | Controller | Man | Very light | Adult | Slim | Wavy |
+| Vesper (Observatory Keeper) | SR | Marksman | Man | Light-medium | Elder | Slim | Wavy |
+| Samira (Paleontologist) | SR | Mage | Woman | Medium-deep | Adult | Average | Curly |
+| Mira (Meteorologist) | SR | Controller | Woman | Light | Young adult | Slim | Wavy |
+| Aveline (Royal Guard) | SR | Tank | Woman | Light | Adult | Athletic | Locs/braids |
+| Ari (Astronaut) | SR | Fighter | Nonbinary | Medium-deep | Young adult | Average | Curly |
+| Malik (Boxer) | SR | Fighter | Man | Deep | Adult | Heavy | Coily |
+| Renata (Animal Trainer) | SR | Fighter | Woman | Medium | Young adult | Athletic | Wavy |
+| Sana (X-Ray Technician) | SR | Marksman | Woman | Light-medium | Young adult | Slim | Wavy |
+| Lucian (Priest) | SR | Support | Man | Deep | Elder | Stocky | Bald |
+| Hana (Pharmacist) | SR | Controller | Woman | Medium | Young adult | Average | Curly |
+| Idris (Author) | SR | Mage | Man | Light-medium | Middle-aged | Slim | Wavy |
+| Maris (Deep-Sea Diver) | SSR | Tank | Woman | Medium-deep | Middle-aged | Stocky | Wavy |
+| Elspeth (Beekeeper) | SSR | Controller | Woman | Light | Young adult | Average | Curly |
+| Ewan (Butcher) | SSR | Marksman | Man | Light | Middle-aged | Heavy | Straight |
+| Calder (Zookeeper) | SSR | Support | Man | Light | Elder | Slim | Straight |
+| Lenore (Mentalist) | SSR | Controller | Woman | Very light | Adult | Slim | Straight |

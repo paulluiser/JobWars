@@ -29,3 +29,22 @@ District: Farm and harbour dock. A broad dry golden timber loading deck with sub
 ## `theatre.png`
 
 District: Theatre stage and grand hall. Broad medium-warm honey-brown wood floor with faint circular parquet inlay, continuous low carved stage/box rails and a tall back proscenium with burgundy curtains. Brass trims, gilded plaster, stacked scenery and lamps behind the boundaries. Soft amber footlights and rich wine accents, even soft light on the entire playable floor.
+
+## Interactive arenas
+
+Use the same square composition and opaque painted background. Keep the playable floor clear. The simulation
+draws the warnings, damage, moving cover and terrain changes over the painting. Use the construction arena as
+a second reference for warm contours and readable floor texture. Calibrate each painting in `art/rig.json`.
+
+| Source | District |
+|---|---|
+| `kilnworks.png` | Warm sandy firebrick ceramics yard, flush cast-iron vent seams, pottery and kiln mouths behind the walls. |
+| `tidal-docks.png` | Damp sandy brick dock with mud seams, tidal pools beyond the seawalls and weathered boathouses. |
+| `quarry.png` | Limestone flags and a terraced stone quarry with timber loading structures outside the floor. |
+| `glassworks.png` | Artisan glasshouse with intact matte teal glass tiles set in a bronze lattice. |
+| `sky-garden.png` | Rooftop ivory garden court with distant terracotta roofs, pastel clouds and peripheral wind ornaments. |
+| `rail-yard.png` | Pale concrete rail repair yard with a flush horizontal rail strip and an old crimson locomotive beyond the floor. |
+| `meteor-basin.png` | Mauve paved basin with amber sky, fractured basalt outside the walls and no painted meteors. |
+| `frost-vault.png` | Pale blue ice slab floor, navy retaining walls, frosted lanterns and outer snowbanks. |
+| `clockwork-court.png` | Brass and ochre clock-tower court with flush engraved rings and peripheral copper machinery. |
+| `fungal-grotto.png` | Moss-gray cavern arena with amber and purple mushrooms outside its retaining walls. |
