@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROSTER, byId } from '../src/data/roster';
+import { MATCH_ARENA_SIZE, randomArena } from '../src/data/arenas';
 import { Sim } from '../src/sim/sim';
 import { champion, createTournament, decide, nextMatch, report, roundName, simulate } from '../src/modes/tournament';
 
@@ -63,7 +64,9 @@ describe('tournament', () => {
     const t = createTournament(ids, 'duel', 11);
     const m = t.rounds[0][1];
     const skipped = simulate(m, def);
-    const watched = run(new Sim([m.a!.map(def), m.b!.map(def)], m.seed));
+    const watched = run(new Sim([m.a!.map(def), m.b!.map(def)], m.seed, {
+      arena: randomArena(m.seed), arenaSize: MATCH_ARENA_SIZE,
+    }));
     expect(watched.winner).toBe(skipped.winner);
     expect(watched.t).toBe(skipped.t);
   });

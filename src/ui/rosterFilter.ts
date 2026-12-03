@@ -46,6 +46,10 @@ export function filterBarHtml(fighters: readonly FighterDef[], filter: RosterFil
   </div>`;
 }
 
+export function rosterScrollCueHtml() {
+  return '<div class="roster-scroll-footer"><button type="button" class="roster-scroll-cue" hidden>More fighters <span aria-hidden="true">↓</span></button></div>';
+}
+
 /**
  * Wire one header to its grid. `onChange` runs after the tiles are filtered (to scroll or save state).
  * Returns `apply`, for callers that re-render tiles and need the current filter re-applied.
@@ -54,6 +58,23 @@ export function bindFilterBar(bar: HTMLElement, grid: HTMLElement, fighters: rea
   const pill = bar.querySelector<HTMLButtonElement>('.rf-pill')!;
   const pop = bar.querySelector<HTMLElement>('.rf-pop')!;
   const byId = new Map(fighters.map((fighter) => [fighter.id, fighter]));
+  const cue = grid.nextElementSibling?.querySelector<HTMLButtonElement>('.roster-scroll-cue');
+  const syncCue = () => {
+    if (cue) cue.hidden = grid.scrollHeight - grid.scrollTop - grid.clientHeight <= 2;
+  };
+  if (cue) {
+    grid.addEventListener('scroll', syncCue, { passive: true });
+    cue.onclick = () => {
+      grid.scrollBy({ top: Math.max(1, grid.clientHeight * .8), behavior: 'instant' });
+      syncCue();
+      if (cue.hidden && document.activeElement === cue) grid.focus({ preventScroll: true });
+    };
+    const observer = new ResizeObserver(() => {
+      if (grid.isConnected) syncCue();
+      else observer.disconnect();
+    });
+    observer.observe(grid);
+  }
 
   const apply = () => {
     let shown = 0;
@@ -77,6 +98,7 @@ export function bindFilterBar(bar: HTMLElement, grid: HTMLElement, fighters: rea
       empty.innerHTML = 'No fighters match these filters. <button type="button" data-freset>Reset filters</button>';
       grid.append(empty);
     } else if (shown && empty) empty.remove();
+    syncCue();
   };
 
   const close = (focusPill = false) => {
@@ -143,6 +165,7 @@ export function bindFilterBar(bar: HTMLElement, grid: HTMLElement, fighters: rea
     else if (button.dataset.freset !== undefined) return reset();
     apply();
     grid.scrollTop = 0;
+    syncCue();
     onChange?.();
   };
   grid.addEventListener('click', (event) => {

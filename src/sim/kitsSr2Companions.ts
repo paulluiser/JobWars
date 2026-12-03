@@ -3,6 +3,7 @@ import { hasSig } from './signatures';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 import type { Kit } from './kits';
 import type { Sim } from './sim';
+import { cancelCue, targetLost } from './srShared';
 import type { Fighter, Hazard } from './types';
 
 type Point = { x: number; y: number };
@@ -32,9 +33,9 @@ function targetOf(s: Sim, f: Fighter, preferred?: Fighter) {
 }
 
 const FOSSILS = [
-  { name: 'JAW', prop: 'sr-fossil-jaw', reach: 114, knock: 155, power: 1.35, near: 65, stampede: 80 },
-  { name: 'TAIL', prop: 'sr-fossil-tail', reach: 93, knock: 285, power: 1.15, near: 50, stampede: 68 },
-  { name: 'CLAW', prop: 'sr-fossil-claw', reach: 158, knock: 195, power: 1.25, near: 95, stampede: 111 },
+  { name: 'JAW', prop: 'sr-fossil-jaw', reach: 114, knock: 155, power: 1.55, near: 65, stampede: 80 },
+  { name: 'TAIL', prop: 'sr-fossil-tail', reach: 93, knock: 285, power: 1.32, near: 50, stampede: 68 },
+  { name: 'CLAW', prop: 'sr-fossil-claw', reach: 158, knock: 195, power: 1.44, near: 95, stampede: 111 },
 ];
 const FOSSIL_RADIUS = 27;
 const CLAW_WIDTH = 28;
@@ -68,6 +69,15 @@ function unearth(s: Sim, owner: Fighter, target: Fighter, shape: number, at: Poi
   s.after(delay, () => {
     if (fossil.dead) return;
     if (!s.alive(owner) || s.hazardBattlefield(fossil) !== s.battlefield(owner)) { retire(s, fossil); return; }
+    // cancel state: the Stampede's target is lost, so the fossil crumbles into the dig site and counts for the skeleton
+    if (stampede && targetLost(s, owner, target) && !s.enemiesOf(owner).some(rival => !s.untargetable(rival) && fossilReaches(fossil, rival))) {
+      owner.kit.srBones |= 1 << shape;
+      if (!owner.kit.srCrumbleAt || owner.kit.srCrumbleAt < s.t - 1) cancelCue(s, owner, 'BACK TO THE DIG');
+      owner.kit.srCrumbleAt = s.t;
+      s.fx('premium-active', owner.idx, owner.idx, point.x, point.y, heading, .3, owner.def.accent, 'sr-fossil-crumble');
+      retire(s, fossil);
+      return;
+    }
     if (shape === 2) s.emit({ ...lane, duration: .25, impact: true });
     s.fx(stampede ? 'premium' : 'premium-active', owner.idx, target.idx, point.x, point.y, heading, .34, owner.def.accent, prop);
     s.emit({ type: 'hazard', action: 'trigger', id: fossil.id, kind: fossil.kind, x: fossil.x, y: fossil.y });
@@ -76,17 +86,65 @@ function unearth(s: Sim, owner: Fighter, target: Fighter, shape: number, at: Poi
       const dir = offset({ x: 0, y: 0 }, angle(fossil, rival), 1);
       if (s.skillHit(owner, rival, stampede ? 2.85 * (hasSig(owner, 'field-season') ? 1.15 : 1) : power, { dodgeable: !stampede, knock, dir })) {
         stampede?.add(rival.idx);
+        if (!(owner.kit.srBones & (1 << shape))) {
+          owner.kit.srBones |= 1 << shape;
+          if (owner.kit.srBones === ALL_BONES) s.note(owner, 'SKELETON COMPLETE', owner.def.accent);
+        }
       }
     }
     retire(s, fossil);
   });
 }
 
+const ALL_BONES = 7;
+const SKELETON_REACH = 320;
+const SKELETON_WIDTH = 42;
+const SKELETON_DELAY = .5;
+const SKELETON_SPEED = 900;
+
+/** Complete Skeleton: after a jaw, tail and claw have each struck, Unearth raises a full skeleton that charges. */
+function raiseSkeleton(s: Sim, f: Fighter, target: Fighter) {
+  f.kit.srBones = 0;
+  const heading = angle(f, target);
+  const from = clampPoint(s, offset(f, heading, f.def.radius + 10), FOSSIL_RADIUS);
+  const to = clampPoint(s, offset(from, heading, SKELETON_REACH), FOSSIL_RADIUS);
+  const length = distance(from, to);
+  s.emit({ type: 'skillLane', a: f.idx, from, to, width: SKELETON_WIDTH, duration: SKELETON_DELAY, impact: false });
+  s.note(f, 'FULL SKELETON', f.def.accent);
+  const skeleton = s.spawnHazard({
+    kind: 'sr-skeleton', owner: f.idx, ...from, vx: 0, vy: 0, r: 34, life: SKELETON_DELAY + length / SKELETON_SPEED + .3,
+    data: { heading, chargeAt: SKELETON_DELAY, x2: to.x, y2: to.y, hit: 0 },
+  });
+  s.fx('premium-active', f.idx, target.idx, from.x, from.y, heading, SKELETON_DELAY, f.def.accent, 'sr-skeleton-rise');
+  return skeleton;
+}
+
+function skeletonTick(s: Sim, h: Hazard) {
+  const owner = s.fighters[h.owner];
+  if (!s.alive(owner)) { retire(s, h); return; }
+  if (h.age + 1e-9 < h.data.chargeAt) return;
+  const to = { x: h.data.x2, y: h.data.y2 };
+  const gap = distance(h, to);
+  if (gap <= 2) { h.vx = h.vy = 0; return; }
+  const v = offset({ x: 0, y: 0 }, angle(h, to), Math.min(SKELETON_SPEED, gap / DT));
+  h.vx = v.x;
+  h.vy = v.y;
+  for (const rival of s.enemiesOf(owner)) {
+    const bit = 1 << rival.idx;
+    if ((h.data.hit & bit) || distance(h, rival) > h.r + SKELETON_WIDTH * .5 + rival.def.radius) continue;
+    h.data.hit |= bit;
+    const dir = offset({ x: 0, y: 0 }, h.data.heading, 1);
+    s.skillHit(owner, rival, 1.9, { dodgeable: true, knock: 380, dir });
+  }
+}
+
 const paleontologist: Kit = {
   init(_s, f) {
     f.kit.srFossilShape = 0;
     f.kit.srFieldNotes = 0;
+    f.kit.srBones = 0;
   },
+  hazardTick(s, h) { if (h.kind === 'sr-skeleton') skeletonTick(s, h); },
   onLanded(s, f, _rival, blocked) {
     if (blocked) return;
     f.kit.srFieldNotes = (f.kit.srFieldNotes + 1) % 3;
@@ -100,6 +158,7 @@ const paleontologist: Kit = {
     cast(s, f, foe) {
       const target = targetOf(s, f, foe);
       if (!target) return;
+      if (f.kit.srBones === ALL_BONES) { raiseSkeleton(s, f, target); return; }
       const shape = f.kit.srFossilShape;
       unearth(s, f, target, shape, offset(target, angle(target, f), FOSSILS[shape].near), .46);
       if (hasSig(f, 'field-season')) {
@@ -132,6 +191,21 @@ const DOG_BITE_WINDUP = .24;
 const DOG_BITE_RECOVERY = .3;
 const DOG_BITE_INTERVAL = 1.05;
 const DOG_SHARE = .5;
+const TRICK_BITES = 3;
+
+/** Trick: after three bites the bulldog does a spinning leap that knocks the rival down. */
+function trick(s: Sim, owner: Fighter, dog: Hazard, rival: Fighter) {
+  owner.kit.srBites = 0;
+  const dir = offset({ x: 0, y: 0 }, angle(dog, rival), 1);
+  s.fx('premium-active', owner.idx, rival.idx, rival.x, rival.y, dog.data.heading, .4, owner.def.accent, 'sr-bulldog-trick');
+  s.note(owner, 'TRICK!', owner.def.accent);
+  if (s.skillHit(owner, rival, .9, { dodgeable: true, canCrit: false, knock: 140, dir }) && s.alive(rival)) s.applyStun(rival, .6, owner.idx);
+}
+
+function countBite(s: Sim, owner: Fighter) {
+  owner.kit.srBites = Math.min(TRICK_BITES, (owner.kit.srBites ?? 0) + 1);
+  if (owner.kit.srBites === TRICK_BITES) s.note(owner, 'TRICK READY', owner.def.accent);
+}
 
 function dogRival(s: Sim, owner: Fighter, from: Point) {
   let rival: Fighter | undefined;
@@ -201,8 +275,10 @@ const animalTrainer: Kit = {
       h.data.nextBite = s.t + DOG_BITE_INTERVAL;
       if (rival && distance(h, rival) <= DOG_BITE_REACH + rival.def.radius) {
         const dir = offset({ x: 0, y: 0 }, angle(h, rival), 1);
-        if (s.skillHit(owner, rival, DOG_SHARE * owner.def.atk / (owner.def.skillAtk ?? owner.def.atk) * (hasSig(owner, 'good-boy') ? 1.2 : 1), { dodgeable: true, canCrit: false, knock: 88, dir })) {
+        if (owner.kit.srBites >= TRICK_BITES) trick(s, owner, h, rival);
+        else if (s.skillHit(owner, rival, DOG_SHARE * owner.def.atk / (owner.def.skillAtk ?? owner.def.atk) * (hasSig(owner, 'good-boy') ? 1.2 : 1), { dodgeable: true, canCrit: false, knock: 88, dir })) {
           s.fx('premium-active', owner.idx, rival.idx, rival.x, rival.y, h.data.heading, .18, owner.def.accent, 'sr-bulldog-bite');
+          countBite(s, owner);
         }
       }
     }
@@ -250,7 +326,7 @@ const animalTrainer: Kit = {
         dog ? 'sr-bulldog-lunge' : 'sr-trainer-solo');
       s.afterCast(f, delay, () => {
         if (dog?.dead || distance(origin, target) > DOG_ATTACK_REACH + target.def.radius) return;
-        s.skillHit(f, target, dog ? 1.25 * (hasSig(f, 'good-boy') ? 1.2 : 1) : 1.32, { dodgeable: true, knock: 170 });
+        if (s.skillHit(f, target, dog ? 1.25 * (hasSig(f, 'good-boy') ? 1.2 : 1) : 1.32, { dodgeable: true, knock: 170 }) && dog) countBite(s, f);
       });
     },
   },
@@ -267,6 +343,15 @@ const animalTrainer: Kit = {
       s.warnArea(f, strike.x, strike.y, radius, delay);
       s.afterCast(f, delay, () => {
         if (!s.alive(f)) return;
+        // cancel state: the target is lost, so the bulldog comes back to heel with its trick ready
+        if (targetLost(s, f, target)) {
+          if (dog && !dog.dead) {
+            dog.data.commandUntil = 0;
+            f.kit.srBites = TRICK_BITES;
+          } else s.applyStatus(f, { kind: 'haste', duration: 2 }, f.idx);
+          cancelCue(s, f, 'HEEL!');
+          return;
+        }
         s.fx('premium', f.idx, target.idx, strike.x, strike.y, angle(f, strike), .38, f.def.accent,
           dog && !dog.dead ? 'sr-trainer-duo' : 'sr-trainer-solo');
         if (distance(strike, target) > radius + target.def.radius) return;
@@ -282,6 +367,15 @@ const animalTrainer: Kit = {
 const SLIP_WINDOW = .9;
 const SLIP_REACH = 148;
 const OPENER_REACH = 112;
+const CROWD_CAP = 4;
+const COMBO_GAP = 1.5;
+
+/** Crowd: landed combos fill the crowd meter. */
+function cheer(s: Sim, f: Fighter, amount = 1) {
+  const before = f.kit.srCrowd ?? 0;
+  f.kit.srCrowd = Math.min(CROWD_CAP, before + amount);
+  if (before < CROWD_CAP && f.kit.srCrowd === CROWD_CAP) s.note(f, 'CROWD ON ITS FEET', f.def.accent);
+}
 
 const boxer: Kit = {
   saveLethal(s, f) {
@@ -302,13 +396,20 @@ const boxer: Kit = {
     s.note(f, 'CORNER MAN', f.def.accent);
   },
   evasionBonus(s, f) { return (f.kit.srSlipUntil ?? 0) > s.t ? .55 : 0; },
+  onLanded(s, f, _rival, blocked) {
+    // three clean basic hits, each within 1.5 s of the last, are a combo
+    if (blocked) { f.kit.srChain = 0; return; }
+    f.kit.srChain = s.t - (f.kit.srChainAt ?? -99) <= COMBO_GAP ? (f.kit.srChain ?? 0) + 1 : 1;
+    f.kit.srChainAt = s.t;
+    if (f.kit.srChain >= 3) { f.kit.srChain = 0; cheer(s, f); }
+  },
   onDodge(s, f, attacker) {
     if ((f.kit.srSlipUntil ?? 0) <= s.t || f.team === attacker.team || distance(f, attacker) > SLIP_REACH + attacker.def.radius) return;
     f.kit.srSlipUntil = 0;
     s.afterCast(f, .12, () => {
       if (!s.alive(f) || distance(f, attacker) > SLIP_REACH + attacker.def.radius) return;
       s.fx('premium-active', f.idx, attacker.idx, f.x, f.y, angle(f, attacker), .28, f.def.accent, 'sr-boxer-counter');
-      s.skillHit(f, attacker, 1.5, { dodgeable: true, knock: 215 });
+      if (s.skillHit(f, attacker, 1.5, { dodgeable: true, knock: 215 })) cheer(s, f);
     });
   },
   active: {
@@ -326,19 +427,37 @@ const boxer: Kit = {
       const target = targetOf(s, f, foe);
       if (!target) return;
       const inCombo = () => s.alive(f) && f.state === 'cast' && f.casting === 'special';
+      // a full crowd turns this Final Round's uppercut into a knockdown
+      const knockdown = (f.kit.srCrowd ?? 0) >= CROWD_CAP;
+      if (knockdown) f.kit.srCrowd = 0;
+      let played = false;
+      // cancel state: the rival slips away mid-combo, so Malik plays to the crowd
+      const lost = () => {
+        if (played || !s.alive(f) || !targetLost(s, f, target)) return;
+        played = true;
+        cheer(s, f, 2);
+        cancelCue(s, f, 'PLAYS TO THE CROWD');
+      };
       s.fx('premium', f.idx, target.idx, f.x, f.y, angle(f, target), .22, f.def.accent, 'sr-boxer-opener');
       s.afterCast(f, .22, () => {
-        if (!inCombo() || distance(f, target) > OPENER_REACH + target.def.radius) return;
+        if (!inCombo()) return;
+        if (targetLost(s, f, target)) { lost(); return; }
+        if (distance(f, target) > OPENER_REACH + target.def.radius) return;
         if (!s.skillHit(f, target, .72, { canCrit: false, knock: 8 })) return;
         s.afterCast(f, .15, () => {
-          if (!inCombo() || !s.alive(target) || s.untargetable(target)) return;
+          if (!inCombo()) return;
+          if (targetLost(s, f, target)) { lost(); return; }
           s.fx('premium', f.idx, target.idx, f.x, f.y, angle(f, target), .23, f.def.accent, 'sr-boxer-cross');
           s.skillHit(f, target, .87, { canCrit: false, knock: 15 });
         });
         s.afterCast(f, .32, () => {
-          if (!inCombo() || !s.alive(target) || s.untargetable(target)) return;
-          s.fx('premium', f.idx, target.idx, f.x, f.y, angle(f, target), .34, f.def.accent, 'sr-boxer-uppercut');
-          s.skillHit(f, target, 1.48, { canCrit: false, knock: 395 });
+          if (!inCombo()) return;
+          if (targetLost(s, f, target)) { lost(); return; }
+          s.fx('premium', f.idx, target.idx, f.x, f.y, angle(f, target), .34, f.def.accent, knockdown ? 'sr-boxer-knockdown' : 'sr-boxer-uppercut');
+          if (s.skillHit(f, target, 1.48, { canCrit: false, knock: 395 }) && knockdown && s.alive(target)) {
+            s.applyStun(target, 1, f.idx);
+            s.note(target, 'KNOCKDOWN', f.def.accent);
+          }
         });
       });
     },

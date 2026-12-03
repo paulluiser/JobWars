@@ -1,0 +1,67 @@
+#panel.wide:has(.arena-select) { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.arena-select {
+  width: min(100%, 1180px); height: 100%; min-height: 0; margin: auto;
+  display: grid; grid-template-rows: auto minmax(0,1.4fr) minmax(0,1fr) auto;
+  gap: clamp(7px,1.5cqw,16px); color: var(--paper);
+}
+.arena-select header, .arena-select footer { display: flex; align-items: center; gap: 12px; }
+.arena-select h2 { margin: 0; font-size: clamp(20px,4cqw,43px); }
+.arena-select header span { margin-inline-start: auto; text-align: end; color: #ffda93; }
+.arena-select footer { justify-content: end; }
+.arena-select footer:empty { display: none; }
+.arena-hero { position: relative; isolation: isolate; overflow: hidden; background: #261d17; border: 1px solid #b18c56; border-radius: 10px; }
+.arena-hero > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 50%; }
+.arena-hero strong:empty { display: none; }
+.arena-cover-transition {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden; pointer-events: none; background: #261d17;
+}
+.arena-cover-transition img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.arena-hero > div {
+  position: absolute; inset: 0; display: flex; align-items: end;
+  padding: clamp(10px, 2.5cqw, 32px);
+  background: linear-gradient(10deg,#161016ed,transparent 62%);
+}
+.arena-hero strong { font: 400 clamp(24px,5cqw,62px)/1 var(--display); text-shadow: 0 3px 10px #100b09; }
+.arena-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 6px; overflow: auto; padding: 4px; }
+.arena-options button {
+  display: grid; gap: 3px; justify-items: center; min-width: 0; padding: 4px;
+  color: var(--paper); background: #36251a; border: 1px solid #9c7952; border-radius: 5px;
+  font: 700 clamp(10px,1.3cqw,15px)/1.15 var(--ui); overflow-wrap: anywhere;
+}
+.arena-options button[aria-pressed=true] { border-color: #ffd451; outline: 2px solid #ffd451; }
+.arena-options button.arena-rolling-tile { border-color: #f2cd9a; box-shadow: inset 0 0 0 1px #f2cd9a; }
+.arena-options button:disabled { opacity: 1; }
+.arena-options :is(img,.arena-die) { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+.arena-die { display: grid; place-items: center; background: #55402d; color: #ffd451; font: 400 clamp(16px,3cqw,38px)/1 var(--display); }
+.arena-select.rolling .arena-hero img { animation: arena-roll .13s linear infinite alternate; }
+.arena-select.settled .arena-hero img { animation: arena-settle .62s cubic-bezier(.12,.65,.17,1) both; }
+.arena-select.settled .arena-hero { border-color: #ffd451; }
+@keyframes arena-roll { from { transform: scale(1.04); } to { transform: scale(1.10) translateX(1%); } }
+@keyframes arena-settle { from { transform: scale(1.18); filter: brightness(1.6); } to { transform: scale(1); filter: brightness(1); } }
+@media (max-width: 680px) {
+  .arena-select { grid-template-rows: auto minmax(0, .95fr) minmax(0, 1.15fr) auto; }
+  .arena-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .arena-select footer button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .arena-select .arena-hero img { animation: none !important; } }
+.arena-hero > div { flex-direction: column; justify-content: end; align-items: start; gap: 6px; }
+.arena-hero small { font: 700 clamp(11px,1.5cqw,16px)/1.25 var(--ui); max-width: 54ch; }
+.arena-select :is([data-back],[data-confirm]) { min-height: 44px; padding: 5px 14px; font-size: clamp(13px,1.4cqw,18px); }
+.arena-select header span { font-size: clamp(11px,1.4cqw,17px); }
+#panel.wide:has(.arena-select) { background: #1b1515; }
+@media (min-width: 681px) {
+  .arena-hero > div { background: linear-gradient(85deg,#161016db,transparent 69%); }
+}
+.arena-select.settled .arena-hero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(106deg,transparent 35%,#fff0b844 50%,transparent 65%);
+  animation: arena-sweep .62s ease-out both;
+}
+@keyframes arena-sweep { from { transform: translateX(-85%); } to { transform: translateX(85%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .arena-select.settled .arena-hero::after { animation: none; opacity: 0; } }
+.arena-cover-transition strong {
+  position: absolute; inset: auto 0 0; padding: clamp(16px, 5vw, 72px);
+  background: linear-gradient(transparent, #161016db);
+  color: var(--paper); font: 400 clamp(28px, 6vw, 84px)/1.05 var(--display);
+  text-shadow: 0 3px 10px #100b09;
+}

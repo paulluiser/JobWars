@@ -1,4 +1,8 @@
-import { ARENA_W, COMBAT, DT, OVERTIME_HP_DRAIN, RAGE, TICK_RATE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
+import { FOLLOW_UP_CHAIN_WINDOW, followUpFor, type FollowUpTrigger, type HeroFollowUp } from './heroMoves';
+import type { ArenaId } from '../data/arenas';
+import { ARENA_ROLE_BONUS, ARENA_TRAITS } from '../data/arenaTraits';
+import { applyArenaImpacts, arenaContains, arenaFeaturesAt, arenaSurface, solidArenaFeature, type ArenaFeature } from './arenaFeatures';
+import { ARENA_W, CLASSIC_OVERTIME, COMBAT, DT, OVERTIME_HP_DRAIN, RAGE, TICK_RATE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
 import { hasSig } from './signatures';
 import { augOf, CARD_BY_ID, type Aug, type GachaFormat } from '../data/cards';
 import { FAMILY_BY_ID } from '../data/cardFamilies';
@@ -45,6 +49,8 @@ export interface SkillHitOpts {
   /** knockback impulse along the direction (default: away from the caster) */
   knock?: number;
   dir?: { x: number; y: number };
+  /** a guaranteed crit (X-Ray Technician's fracture point) */
+  crit?: boolean;
   stun?: number;
   statuses?: StatusApply[];
   /** Bypass skill-specific mitigation. Hero skills already ignore evasion and guard. */
@@ -87,6 +93,7 @@ export interface SimOpts {
   manual?: readonly BattleSide[];
   manualSpeed?: number;
   arenaSize?: number;
+  arena?: ArenaId;
   /** cards each team starts with */
   cards?: readonly (readonly string[])[];
   /** max HP multiplier for everyone (Gacha fights run longer) */
@@ -109,6 +116,7 @@ export class Sim {
   readonly rng: Rng;
   readonly fighters: Fighter[] = [];
   hazards: Hazard[] = [];
+  arenaFeatures: readonly ArenaFeature[] = [];
   private manual = new Map<BattleSide, { x: number; y: number; until: number; commands: number[] }>();
 
   clearManualInputs() { this.manual.clear(); }
@@ -158,6 +166,8 @@ export class Sim {
   private timers: { at: number; seq: number; fn: () => void }[] = [];
   private seq = 0;
   private hazardId = 0;
+  private aiSpecialNext: Record<number, number> = {};
+  private specialReadyAt: Record<number, number> = {};
   readonly arenaSize: number;
   readonly timeLimit: number;
   readonly surgeEvery: number;
@@ -180,6 +190,9 @@ export class Sim {
   paused = false;
   surges = 0;
   overtime = false;
+  private readonly classicOvertime: number | undefined;
+  /** when overtime starts: the mode's own setting, else the Classic default on the default clock */
+  get overtimeAt() { return this.opts.overtimeAt ?? this.classicOvertime; }
   private overtimeStartedTick = 0;
 
   /** Hash only deterministic gameplay state. Timer callbacks are recreated from the input log. */
@@ -188,9 +201,11 @@ export class Sim {
       this.tick, this.t, this.paused, this.surges, this.nextSurge, this.overtime, this.overtimeStartedTick,
       ...(this.opts.draftRules ? [this.pendingDraft] : []),
       ...(this.combatDelay || this.cinematic ? [this.combatDelay, this.cinematic] : []),
+      ...(this.opts.arena && ARENA_TRAITS[this.opts.arena] ? [this.opts.arena] : []),
       this.over, this.winner, this.rng.checkpoint(), this.seq, this.hazardId,
       ...(this.opts.manual ? [[...this.manual].sort(([a], [b]) => a - b)] : []),
       this.timers.map(({ at, seq }) => [at, seq]), this.fighters, this.hazards,
+      this.aiSpecialNext, this.specialReadyAt,
     ];
     const data = JSON.stringify(state, (_key, value: unknown) => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
@@ -209,6 +224,8 @@ export class Sim {
     this.rng = new Rng(seed);
     this.arenaSize = opts.arenaSize ?? ARENA_W;
     this.timeLimit = opts.timeLimit ?? TIME_LIMIT;
+    // Classic fights on the default clock get overtime too, so sustain kits can't stall a duel
+    this.classicOvertime = opts.timeLimit === undefined && !opts.draftRules && !opts.surgeEvery ? CLASSIC_OVERTIME : undefined;
     this.surgeEvery = opts.surgeEvery ?? 0;
     this.surges = opts.draftRules ? 1 : 0;
     this.nextSurge = opts.draftRules?.schedule[2] ?? (this.surgeEvery || Infinity);
@@ -339,7 +356,7 @@ export class Sim {
   }
 
   /**
-   * The only gate on a special: rage fills from time passing (RAGE.passive per second), hits landed
+   * Rage fills from time passing (RAGE.passive per second), hits landed
    * (RAGE.dealt) and hits taken (RAGE.taken), and the special is ready the moment the bar is full.
    */
   gainRage(f: Fighter, amount: number) {
@@ -347,6 +364,7 @@ export class Sim {
     f.rage = Math.min(RAGE.max, f.rage + amount * f.aug.rageMul);
     if (f.rage >= RAGE.max) {
       f.special = 'ready';
+      this.specialReadyAt[f.idx] = this.t;
       this.emit({ type: 'specialReady', a: f.idx });
     }
   }
@@ -474,13 +492,19 @@ export class Sim {
     return f.statuses.find((s) => s.kind === kind);
   }
 
-  atkOf(f: Fighter, base = f.def.atk) {
+  atkOf(f: Fighter, base = f.def.atk, arenaPower = true) {
     const a = f.aug;
     let m = (this.has(f, 'spicy') ? 1.2 : 1) * (1 + a.atk + (a.lowHpAtk && f.hp < f.maxHp * 0.5 ? a.lowHpAtk : 0) + Math.min(0.4, (f.augS.grudge ?? 0) * a.grudge));
     const w = this.status(f, 'weaken');
     if (w) m *= 1 - w.value;
     const e = this.status(f, 'empower');
     if (e) m *= 1 + e.value;
+    const trait = arenaPower && this.opts.arena && ARENA_TRAITS[this.opts.arena];
+    if (trait) {
+      if (f.def.role === trait.favored) m *= 1 + ARENA_ROLE_BONUS;
+      if (f.def.role === trait.hindered) m *= 1 - ARENA_ROLE_BONUS;
+      if (this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'spores')) m *= .8;
+    }
     return base * m * (kitOf(f).atkMul?.(this, f) ?? 1);
   }
 
@@ -521,8 +545,13 @@ export class Sim {
   }
 
   /** untouchable right now (burrowed, invulnerable) */
+  hidden(f: Fighter) {
+    return !!kitOf(f).hidden?.(this, f) &&
+      !(this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'spotlight'));
+  }
+
   untargetable(f: Fighter) {
-    return this.has(f, 'invuln') || !!kitOf(f).hidden?.(this, f);
+    return this.has(f, 'invuln') || this.hidden(f);
   }
 
   /** CC-immune (Mech Suit, Last Stand) */
@@ -571,7 +600,7 @@ export class Sim {
     }
     this.t += DT;
     this.tick++;
-    if (!this.overtime && this.opts.overtimeAt !== undefined && this.t + 1e-9 >= this.opts.overtimeAt) {
+    if (!this.overtime && this.overtimeAt !== undefined && this.t + 1e-9 >= this.overtimeAt) {
       this.overtime = true;
       this.overtimeStartedTick = this.combatTick;
       this.emit({ type: 'overtime' });
@@ -588,6 +617,15 @@ export class Sim {
     for (const f of this.fighters) {
       f.px = f.x;
       f.py = f.y;
+    }
+    const previousFeatures = this.arenaFeatures;
+    this.arenaFeatures = arenaFeaturesAt(this.opts.arena, this.seed, this.combatTick, this.arenaSize);
+    if (this.arenaFeatures.length) {
+      applyArenaImpacts(this, previousFeatures);
+      if (this.livingSides().length < 2) {
+        this.checkEnd();
+        if (this.over) return this.events;
+      }
     }
     this.runTimers();
     if (this.cinematic) return this.events;
@@ -609,6 +647,7 @@ export class Sim {
     for (const f of this.fighters) if (this.alive(f)) this.move(f);
     this.collide();
     this.collideSolids();
+    if (this.arenaFeatures.length) this.collideArena();
     for (const f of this.fighters) if (this.alive(f)) kitOf(f).afterCollision?.(this, f);
     this.updateHazards();
     this.checkEnd();
@@ -700,6 +739,11 @@ export class Sim {
 
   setState(f: Fighter, s: FighterState, dur = 0) {
     if (f.state === 'cast' && s !== 'cast') f.casting = null;
+    const closingSwing = s === 'recover' && (f.state === 'windup' || f.state === 'charge');
+    if (f.kit.followUpPhase && !closingSwing) {
+      f.kit.followUpPhase = 0;
+      f.kit.followUpTarget = 0;
+    }
     f.state = s;
     f.stateT = 0;
     f.stateDur = dur;
@@ -715,7 +759,7 @@ export class Sim {
   }
 
   private enemySummon(f: Fighter, hazard: Hazard) {
-    return (hazard.kind === 'puppet' || hazard.kind === 'sr-fossil' || hazard.kind === 'sr-bulldog' ||
+    return (hazard.kind === 'puppet' || hazard.kind === 'sr-fossil' || hazard.kind === 'sr-bulldog' || (hazard.data.breakable && hazard.data.hp > 0) ||
       (hazard.kind === 'ssr-actor' && hazard.data.hp > 0)) && !hazard.dead &&
       this.fighters[hazard.owner].team !== f.team && this.hazardBattlefield(hazard) === this.battlefield(f);
   }
@@ -786,6 +830,28 @@ export class Sim {
       caster.kit.specialPinUntil > this.t && caster.def.id !== 'puppeteer' && this.battlefield(caster) === this.battlefield(target));
   }
 
+  private canAiSpecial(f: Fighter) {
+    return f.special === 'ready' && this.alive(f) && f.state !== 'stun' && f.state !== 'cast' &&
+      !this.opts.manual?.includes(f.team) && !this.skillPinned(f) && !this.has(f, 'silence') &&
+      (kitOf(f).special.canCast?.(this, f, this.foeOf(f)) ?? true);
+  }
+
+  tryAiSpecial(f: Fighter) {
+    if (f.special !== 'ready') return false;
+    const field = this.battlefield(f);
+    if (this.t + 1e-9 < (this.aiSpecialNext[field] ?? 0) || !this.canAiSpecial(f)) return false;
+    const readyAt = this.specialReadyAt[f.idx] ?? this.t;
+    const waiting = this.fighters.some(other => {
+      if (other === f || this.battlefield(other) !== field) return false;
+      const otherReadyAt = this.specialReadyAt[other.idx] ?? this.t;
+      return (otherReadyAt < readyAt || (otherReadyAt === readyAt && other.idx < f.idx)) && this.canAiSpecial(other);
+    });
+    if (waiting) return false;
+    this.aiSpecialNext[field] = this.t + 1.5;
+    this.castSpecial(f);
+    return true;
+  }
+
   castSpecial(f: Fighter) {
     const kit = kitOf(f);
     if (f.special !== 'ready' || f.state === 'stun' || !this.alive(f) || this.has(f, 'silence')) return;
@@ -842,7 +908,7 @@ export class Sim {
           s.tickTimer += 0.5;
           const pctPerSec = s.kind === 'poison' ? 0.015 * s.stacks : s.kind === 'bleed' ? 0.012 * s.stacks : 0.02;
           const dmg = Math.max(1, Math.round(f.maxHp * pctPerSec * 0.5 * f.aug.dotTakenMul));
-          this.emit({ type: 'dot', b: f.idx, kind: s.kind, dmg });
+          this.emit({ type: 'dot', b: f.idx, kind: s.kind, dmg, src: s.sourceIdx });
           this.damage(f, dmg, s.sourceIdx);
           if (!this.alive(f)) return;
         }
@@ -859,7 +925,7 @@ export class Sim {
         if (f.stateT >= f.stateDur) {
           const tempo = kitOf(f).attackTempoMul?.(this, f) ?? 1;
           this.strike(f, false);
-          if (f.state === 'windup') this.setState(f, 'recover', f.def.recover / this.rhythmOf(f) / tempo);
+          if (f.state === 'windup') this.setState(f, 'recover', this.swingRecovery(f, f.def.recover / this.rhythmOf(f) / tempo));
           f.attackCd = f.def.attackCooldown / tempo;
         }
         break;
@@ -869,7 +935,7 @@ export class Sim {
           this.emit({ type: 'chargeRelease', a: f.idx });
           const tempo = kitOf(f).attackTempoMul?.(this, f) ?? 1;
           this.strike(f, true);
-          if (f.state === 'charge') this.setState(f, 'recover', C.heavyRecover / tempo);
+          if (f.state === 'charge') this.setState(f, 'recover', this.swingRecovery(f, C.heavyRecover / tempo));
           f.attackCd = f.def.attackCooldown / tempo;
         }
         break;
@@ -878,11 +944,48 @@ export class Sim {
         if (f.state === 'cast' && f.stateT >= f.stateDur) this.setState(f, 'move');
         break;
       case 'recover':
+        if (f.stateT >= f.stateDur) this.finishSwingRecovery(f);
+        break;
       case 'stagger':
       case 'stun':
         if (f.stateT >= f.stateDur) this.setState(f, 'move');
         break;
     }
+  }
+
+  private swingRecovery(f: Fighter, regular: number) {
+    return f.kit.followUpPhase === 1 ? followUpFor(f.def.id)!.delay : regular;
+  }
+
+  private trackFollowUp(a: Fighter, b: Fighter, trigger: FollowUpTrigger) {
+    if (a.state !== 'windup' && a.state !== 'charge') return;
+    const move = followUpFor(a.def.id);
+    if (!move || move.trigger !== trigger || !this.alive(b)) return;
+    const target = b.idx + 1;
+    if (a.kit.followUpChainTarget !== target || this.t > (a.kit.followUpChainUntil ?? 0)) a.kit.followUpCount = 0;
+    a.kit.followUpChainTarget = target;
+    a.kit.followUpChainUntil = this.t + FOLLOW_UP_CHAIN_WINDOW;
+    a.kit.followUpCount = (a.kit.followUpCount ?? 0) + 1;
+    if (a.kit.followUpCount < move.hits) return;
+    a.kit.followUpCount = 0;
+    a.kit.followUpTarget = target;
+    a.kit.followUpPhase = 1;
+  }
+
+  private finishSwingRecovery(f: Fighter) {
+    const move = f.kit.followUpPhase === 1 ? followUpFor(f.def.id) : undefined;
+    const target = move ? this.fighters[f.kit.followUpTarget - 1] : undefined;
+    if (!move || !target || !this.alive(target) || this.untargetable(target) ||
+        this.battlefield(f) !== this.battlefield(target) || this.has(f, 'disarm') ||
+        this.has(f, 'charm') || kitOf(f).noSwing?.(this, f)) {
+      this.setState(f, 'move');
+      return;
+    }
+    this.setState(f, 'recover', move.recovery);
+    f.kit.followUpPhase = 2;
+    f.kit.followUpTarget = 0;
+    this.note(f, move.name, f.def.accent);
+    this.strike(f, false, { target, followUp: move });
   }
 
   /** Timed card effects: regeneration, Aegis shields, Lightning Rod strikes. */
@@ -918,6 +1021,7 @@ export class Sim {
   /** Cruise speed for the current state: fighters never stop, they only slow down. */
   private cruise(f: Fighter) {
     let mul = 1;
+    if (this.arenaFeatures.length && this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'sticky')) mul *= .7;
     const slow = f.statuses.find((x) => x.kind === 'slow');
     if (slow) mul *= 1 - slow.value;
     if (this.has(f, 'wet') && !kitOf(f).ignoresWetSlow) mul *= 0.85;
@@ -931,6 +1035,11 @@ export class Sim {
     return f.def.speed * (stateMul[f.state] ?? 1) * mul * (kitOf(f).speedMul?.(this, f) ?? 1);
   }
 
+  private traction(f: Fighter) {
+    const wet = (f.kit.srRainUntil ?? 0) > this.t ? .55 : 1;
+    return this.arenaFeatures.length && this.battlefield(f) === 0 && (arenaSurface(this.arenaFeatures, f, 'ice') || arenaSurface(this.arenaFeatures, f, 'spray')) ? wet * .32 : wet;
+  }
+
   private relaxVelocity(f: Fighter) {
     let sp = dhypot(f.vx, f.vy);
     if (sp < 1) {
@@ -939,7 +1048,7 @@ export class Sim {
       f.vy = dsin(a);
       sp = 1;
     }
-    const traction = (f.kit.srRainUntil ?? 0) > this.t ? .55 : 1;
+    const traction = this.traction(f);
     const k = 1 - dexp(-C.speedRelax * traction * DT);
     const ns = sp + (this.cruise(f) - sp) * k;
     f.vx = (f.vx / sp) * ns;
@@ -952,7 +1061,7 @@ export class Sim {
       const state = this.manual.get(f.team);
       const steering = state && state.until >= this.tick && !['stun', 'stagger'].includes(f.state);
       const speed = this.cruise(f) * (this.opts.manualSpeed ?? 1);
-      const traction = (f.kit.srRainUntil ?? 0) > this.t ? .55 : 1;
+      const traction = this.traction(f);
       const blend = Math.min(1, (steering ? 11 : 8) * traction * DT);
       f.vx += ((steering ? state.x * speed : 0) - f.vx) * blend;
       f.vy += ((steering ? state.y * speed : 0) - f.vy) * blend;
@@ -982,6 +1091,13 @@ export class Sim {
       f.face += Math.max(-turn, Math.min(turn, d));
     }
 
+    if (this.arenaFeatures.length && this.battlefield(f) === 0) {
+      for (const feature of this.arenaFeatures) {
+        if (feature.kind === 'gust' && feature.phase === 'active' && arenaContains(feature, f)) {
+          f.vx += Math.sign(feature.x2! - feature.x) * 240 * DT / f.def.weight;
+        }
+      }
+    }
     kitOf(f).beforeMove?.(this, f);
     f.x += f.vx * DT;
     f.y += f.vy * DT;
@@ -1024,7 +1140,7 @@ export class Sim {
     for (const h of this.hazards) {
       if (!h.solid || h.dead) continue;
       for (const f of this.fighters) {
-        if (!this.alive(f) || this.skillPinned(f) || kitOf(f).hidden?.(this, f) || this.battlefield(f) !== this.hazardBattlefield(h)) continue;
+        if (!this.alive(f) || this.skillPinned(f) || this.hidden(f) || this.battlefield(f) !== this.hazardBattlefield(h)) continue;
         const dx = f.x - h.x, dy = f.y - h.y;
         const d = dhypot(dx, dy) || 0.001;
         const min = h.r + f.def.radius;
@@ -1042,9 +1158,32 @@ export class Sim {
     }
   }
 
+  private collideArena() {
+    for (const feature of this.arenaFeatures) {
+      if (!solidArenaFeature(feature)) continue;
+      for (const f of this.fighters) {
+        if (!this.alive(f) || this.skillPinned(f) || this.hidden(f) || this.battlefield(f) !== 0) continue;
+        const min = feature.radius + f.def.radius;
+        const dx = f.x - feature.x, dy = f.y - feature.y;
+        const distance = dhypot(dx, dy);
+        if (distance >= min) continue;
+        const ux = distance > 0 ? dx / distance : Math.sign(f.px - feature.x) || (f.idx % 2 ? 1 : -1);
+        const uy = distance > 0 ? dy / distance : 0;
+        const r = f.def.radius;
+        f.x = Math.max(r, Math.min(this.arenaSize - r, feature.x + ux * min));
+        f.y = Math.max(r, Math.min(this.arenaSize - r, feature.y + uy * min));
+        const incoming = f.vx * ux + f.vy * uy;
+        if (incoming < 0) {
+          f.vx -= incoming * ux * 2;
+          f.vy -= incoming * uy * 2;
+        }
+      }
+    }
+  }
+
   /** Ball-to-ball collisions: separate, then elastic bounce weighted by fighter weight. */
   private collide() {
-    const fs = this.fighters.filter((f) => this.alive(f) && !kitOf(f).hidden?.(this, f));
+    const fs = this.fighters.filter((f) => this.alive(f) && !this.hidden(f));
     for (let i = 0; i < fs.length; i++) {
       for (let j = i + 1; j < fs.length; j++) {
         const a = fs[i], b = fs[j];
@@ -1089,11 +1228,11 @@ export class Sim {
   }
 
   /** Aimed attacks hit the first reachable enemy or solid cover along their path. */
-  private attackRay(a: Fighter, aim: { x: number; y: number } | undefined, rivals = this.enemiesOf(a), forced = false) {
+  private attackRay(a: Fighter, aim: { x: number; y: number } | undefined, rivals = this.enemiesOf(a), forced = false, reach = this.reachOf(a)) {
     const heading = aim ? datan2(aim.y - a.y, aim.x - a.x) : a.face;
     a.face = heading;
     const ux = dcos(heading), uy = dsin(heading);
-    let length = this.reachOf(a);
+    let length = reach;
     let puppet: Hazard | undefined;
     let target: Fighter | undefined;
     let cover = false;
@@ -1112,6 +1251,14 @@ export class Sim {
       length = d;
       cover = true;
       puppet = this.enemySummon(a, hazard) ? hazard : undefined;
+    }
+    if (this.arenaFeatures.length && this.battlefield(a) === 0) for (const feature of this.arenaFeatures) {
+      if (feature.kind !== 'cover' || !solidArenaFeature(feature)) continue;
+      const d = contact(feature.x, feature.y, feature.radius);
+      if (d > length) continue;
+      length = d;
+      cover = true;
+      puppet = undefined;
     }
     for (const rival of rivals) {
       if (this.untargetable(rival)) continue;
@@ -1132,13 +1279,15 @@ export class Sim {
   }
 
   /** A basic attack or charge resolves through the existing combat table. */
-  private strike(a: Fighter, heavy: boolean, forced?: { target?: Fighter }) {
+  private strike(a: Fighter, heavy: boolean, forced?: { target?: Fighter; followUp?: HeroFollowUp }) {
+    const followUp = forced?.followUp;
     a.stats.swings++;
     a.kit.weaponRelease = heavy ? 2 : 1;
     const kit = kitOf(a);
-    kit.onAttackRelease?.(this, a);
+    if (!followUp) kit.onAttackRelease?.(this, a);
     const aim = forced ? forced.target : this.foeOf(a);
-    const inMelee = !!aim && !this.untargetable(aim) && this.dist(a, aim) <= this.reachOf(a) + aim.def.radius;
+    const reach = this.reachOf(a) * (followUp?.reach ?? 1);
+    const inMelee = !!aim && !this.untargetable(aim) && this.dist(a, aim) <= reach + aim.def.radius;
     const summon = forced ? undefined : this.summonInReach(a);
     const dogInFront = inMelee && summon?.kind === 'sr-bulldog' &&
       dhypot(summon.x - a.x, summon.y - a.y) - summon.r < this.dist(a, aim) - aim.def.radius &&
@@ -1146,14 +1295,15 @@ export class Sim {
     const nearbyPuppet = !inMelee || dogInFront ? summon : undefined;
     if (nearbyPuppet) a.face = datan2(nearbyPuppet.y - a.y, nearbyPuppet.x - a.x);
     const ray = rangedAttack(attackStyle(a.def.id).style)
-      ? this.attackRay(a, nearbyPuppet ?? aim, forced ? aim ? [aim] : [] : undefined, !!forced)
+      ? this.attackRay(a, nearbyPuppet ?? aim, forced ? aim ? [aim] : [] : undefined, !!forced, reach)
       : undefined;
     const b = ray ? ray.target : inMelee ? aim : undefined;
     const puppet = ray ? ray.puppet : nearbyPuppet;
     const inReach = !!b || !!puppet;
     this.emit(ray ? { type: 'swing', a: a.idx, heavy, inReach, path: ray.path } : { type: 'swing', a: a.idx, heavy, inReach });
     if (puppet) {
-      puppet.data.hp = Math.max(0, puppet.data.hp - this.atkOf(a) * (heavy ? a.def.chargeMult : 1));
+      // breakable kit objects (signal post, speakers) count hits instead of damage
+      puppet.data.hp = Math.max(0, puppet.data.hp - (puppet.data.breakable ? 1 : this.atkOf(a) * (heavy ? a.def.chargeMult : 1)));
       if (puppet.kind === 'sr-bulldog') puppet.data.flinchUntil = this.t + .12;
       if (puppet.data.hp <= 0) {
         puppet.dead = true;
@@ -1161,7 +1311,8 @@ export class Sim {
         const collapse = puppet.kind === 'puppet'
           ? puppet.data.slot ? 'sr-puppet-blue-collapse' : 'sr-puppet-red-collapse'
           : `${puppet.kind}-collapse`;
-        this.fx('premium-active', owner.idx, owner.idx, puppet.x, puppet.y, 0, .3, owner.def.accent, collapse);
+        if (puppet.data.breakable) this.fx('burst', owner.idx, owner.idx, puppet.x, puppet.y, 0, .3, owner.def.accent);
+        else this.fx('premium-active', owner.idx, owner.idx, puppet.x, puppet.y, 0, .3, owner.def.accent, collapse);
         this.emit({ type: 'hazard', action: 'expire', id: puppet.id, kind: puppet.kind, x: puppet.x, y: puppet.y });
       }
       return;
@@ -1180,8 +1331,15 @@ export class Sim {
       return;
     }
 
+    // 0b. a kit object of the defender takes the swing instead (Drone Operator's Recall, Vesper's Constellation)
+    if (kitOf(b).interceptSwing?.(this, b, a, !!ray)) {
+      this.emit({ type: 'miss', a: a.idx, b: b.idx, x: hx, y: hy });
+      return;
+    }
+
     // 1. dodge: the foe hops aside (can't while helpless or planted in a charge); Light Feet sidesteps every Nth swing
-    if (!helpless && b.state !== 'charge' && b.aug.dodgeEvery) {
+    const sure = !followUp && !!kit.swingUndodgeable?.(this, a, b);
+    if (!helpless && !sure && b.state !== 'charge' && b.aug.dodgeEvery) {
       b.augS.sidestep = (b.augS.sidestep ?? 0) + 1;
       if (b.augS.sidestep >= b.aug.dodgeEvery) {
         b.augS.sidestep = 0;
@@ -1190,13 +1348,13 @@ export class Sim {
         return;
       }
     }
-    if (!helpless && b.state !== 'charge' && rng.chance(this.evasionOf(b))) {
+    if (!helpless && !sure && b.state !== 'charge' && rng.chance(this.evasionOf(b))) {
       this.dodge(a, b, ux, uy);
       return;
     }
 
     // 2. miss: accuracy falls off toward the edge of reach
-    const edge = Math.min(1, Math.max(0, (d - b.def.radius) / this.reachOf(a)));
+    const edge = Math.min(1, Math.max(0, (d - b.def.radius) / reach));
     const hitChance = (helpless ? 1 : this.accuracyOf(a)) * (1 - C.edgeMissPenalty * edge * edge);
     if (!rng.chance(hitChance)) {
       a.stats.misses++;
@@ -1204,11 +1362,11 @@ export class Sim {
       return;
     }
 
-    const bonus = kit.strikeBonus?.(this, a, b, heavy) ?? 1;
+    const bonus = followUp?.power ?? kit.strikeBonus?.(this, a, b, heavy) ?? 1;
     let dmg = this.atkOf(a) * (heavy ? a.def.chargeMult : 1) * bonus * (100 / (100 + this.defOf(b))) * rng.range(0.92, 1.08);
     // Sharp Eye: every Nth basic attack that connects is a weak-spot crit
     let weakSpot = false;
-    if (a.aug.critEvery) {
+    if (!followUp && a.aug.critEvery) {
       a.augS.weakSpot = (a.augS.weakSpot ?? 0) + 1;
       if (a.augS.weakSpot >= a.aug.critEvery) {
         a.augS.weakSpot = 0;
@@ -1216,10 +1374,10 @@ export class Sim {
         this.cardProc(a, 'critEvery', 'sharp-eye', b.idx);
       }
     }
-    const crit = weakSpot || !!kit.forceCrit?.(this, a) || rng.chance(this.critOf(a));
+    const crit = !followUp && (weakSpot || !!kit.forceCrit?.(this, a) || rng.chance(this.critOf(a)));
     if (crit) dmg *= C.critMult + a.aug.critDmg + (weakSpot ? 1 : 0);
     // Running Shoes: the hit after a dash lands harder
-    if (a.augS.dashHit) {
+    if (!followUp && a.augS.dashHit) {
       a.augS.dashHit = 0;
       dmg *= 1.5;
     }
@@ -1227,13 +1385,14 @@ export class Sim {
     dmg = braceDeviceHit(this, b, dmg * deviceStrikeMul(this, a));
 
     // 3. block: charge beats block (guard break); otherwise parry or guard
-    const canBlock = !helpless && b.state !== 'charge';
+    const canBlock = !helpless && b.state !== 'charge' && (followUp || !kit.swingUnblockable?.(this, a, b));
     if (canBlock && rng.chance(b.def.blockChance + b.aug.block + (kitOf(b).blockBonus ?? 0))) {
       b.guardRegenDelay = C.guardRegenDelay;
       if (b.aug.counter) b.augS.counter = 1;
       if (heavy) {
         this.guardBreak(a, b, dmg * 0.5, crit, hx, hy, ux, uy);
         kit.onLanded?.(this, a, b, false);
+        if (!forced) this.trackFollowUp(a, b, 'charged');
         return;
       }
       if (rng.chance(b.def.parryShare * (kitOf(b).parryMul ?? 1))) {
@@ -1246,10 +1405,11 @@ export class Sim {
         this.emit({ type: 'parry', a: a.idx, b: b.idx, x: hx, y: hy });
         return;
       }
-      b.guard -= C.guardPerBlock + (kit.guardDamageBonus?.(this, a) ?? 0);
+      b.guard -= followUp ? 12 : C.guardPerBlock + (kit.guardDamageBonus?.(this, a) ?? 0);
       if (b.guard <= 0) {
         this.guardBreak(a, b, dmg * C.blockChip, crit, hx, hy, ux, uy);
-        kit.onLanded?.(this, a, b, false);
+        if (!followUp) kit.onLanded?.(this, a, b, false);
+        if (!forced) this.trackFollowUp(a, b, 'blocked');
         return;
       }
       b.stats.blocks++;
@@ -1260,7 +1420,24 @@ export class Sim {
       this.attackDamage(a, b, chip);
       b.vx += (ux * 140 * deviceKnockMul(this, b)) / b.def.weight;
       b.vy += (uy * 140 * deviceKnockMul(this, b)) / b.def.weight;
-      kit.onLanded?.(this, a, b, true);
+      if (!followUp) kit.onLanded?.(this, a, b, true);
+      if (!forced) this.trackFollowUp(a, b, 'blocked');
+      return;
+    }
+
+    if (followUp) {
+      const knock = followUp.finish === 'push' ? 255 : followUp.finish === 'pull' ? -135 : 80;
+      this.dealHit(a, b, Math.round(dmg), false, false, false, hx, hy, ux, uy, knock);
+      if (followUp.finish === 'heal') this.heal(a, a.maxHp * .015);
+      if (!this.alive(b)) return;
+      switch (followUp.finish) {
+        case 'guard': b.guard = Math.max(0, b.guard - 12); b.guardRegenDelay = C.guardRegenDelay; break;
+        case 'slow': this.applyStatus(b, { kind: 'slow', duration: .65, value: .15 }, a.idx); break;
+        case 'weaken': this.applyStatus(b, { kind: 'weaken', duration: .75, value: .12 }, a.idx); break;
+        case 'wet': case 'bleed': case 'blind': case 'mark':
+          this.applyStatus(b, { kind: followUp.finish, duration: followUp.finish === 'blind' ? .55 : 1.15 }, a.idx);
+          break;
+      }
       return;
     }
 
@@ -1278,6 +1455,8 @@ export class Sim {
         this.cardProc(a, 'comboEvery', 'combo-breaker', b.idx);
       }
     }
+    a.kit.lastSwingDmg = Math.round(dmg);
+    a.kit.lastSwingAt = this.t;
     this.dealHit(a, b, Math.round(dmg), crit, heavy || combo, false, hx, hy, ux, uy, heavy || combo ? C.knockHeavy : C.knockBasic);
     if (!this.alive(b)) return;
     if (a.aug.poisonChance && rng.chance(a.aug.poisonChance)) this.applyStatus(b, { kind: 'poison', duration: 4, stacks: 1 }, a.idx);
@@ -1302,6 +1481,7 @@ export class Sim {
     const apply = heavy ? a.def.onCharge : a.def.onHit;
     if (apply && rng.chance(apply.chance ?? 1)) this.applyStatus(b, apply, a.idx);
     kit.onLanded?.(this, a, b, false);
+    if (!forced) this.trackFollowUp(a, b, heavy ? 'charged' : 'clean');
   }
 
   private dodge(a: Fighter, b: Fighter, ux: number, uy: number) {
@@ -1332,12 +1512,12 @@ export class Sim {
     if (device && opts.dodgeable && this.skillDodged(a, b)) return false;
     if (!device && special) a.kit.specialLanded = 1;
     const def = this.defOf(b) * (1 - (opts.pierce ?? 0));
-    let dmg = this.atkOf(a, device ? a.def.atk : a.def.skillAtk) * pct * (100 / (100 + def)) * this.rng.range(0.95, 1.05);
+    let dmg = this.atkOf(a, device ? a.def.atk : a.def.skillAtk, !device) * pct * (100 / (100 + def)) * this.rng.range(0.95, 1.05);
     if (!device) {
       dmg *= kitOf(b).skillTakenMul?.(this, b, a) ?? 1;
       if (!opts.sure && kitOf(b).mitigateSkill?.(this, b, a)) dmg *= .55;
     }
-    const crit = opts.canCrit !== false && this.rng.chance(this.critOf(a));
+    const crit = !!opts.crit || (opts.canCrit !== false && this.rng.chance(this.critOf(a)));
     if (crit) dmg *= C.critMult + a.aug.critDmg;
     const scale = device && this.opts.gachaFormat === 'tag' ? TAG_TOOL : 1;
     dmg *= device ? (a.aug.deviceDmg ?? 1) * scale : 1 + a.aug.skillDmg;
@@ -1372,7 +1552,7 @@ export class Sim {
 
   /** Overtime ramp: +25% damage for every 10 s past the overtime mark. */
   private otMul() {
-    return this.overtime ? 1 + ((this.t - this.opts.overtimeAt!) / 10) * 0.25 : 1;
+    return this.overtime ? 1 + ((this.t - this.overtimeAt!) / 10) * 0.25 : 1;
   }
 
   private dealHit(a: Fighter, b: Fighter, dmg: number, crit: boolean, heavy: boolean, skill: boolean, x: number, y: number, ux: number, uy: number, knock: number, device = false) {

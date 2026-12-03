@@ -1,5 +1,7 @@
+import { FrameBlend, playbackRate, type OfflineSpeed } from './render/playback';
+import { pilotCastPose } from './sim/pilotMoves';
+import { redoCueName, redoKitKey } from './render/redoKit';
 import { srStrikeWarning } from './sim/kitsSrForms';
-import { SSR_KITS } from './sim/kitsSsr';
 import { srVariant } from './render/srArt';
 import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
@@ -7,7 +9,8 @@ import { PvpChat } from './ui/pvpChat';
 import { ManualControls } from './ui/manualControls';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
-import { DEFAULT_ARENA, isArenaId, resolveArena, storyArena, type ArenaChoice } from './data/arenas';
+import { ARENA_NAMES, DEFAULT_ARENA, MATCH_ARENA_SIZE, MANUAL_ARENA_SIZE, isArenaId, randomArena, resolveMatchArena, storyArena, type ArenaId, type ArenaChoice } from './data/arenas';
+import { ARENA_TRAITS } from './data/arenaTraits';
 import { COMBAT_PACE, DT } from './sim/constants';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
@@ -18,23 +21,24 @@ import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from './modes/gacha
 import { gachaOpts as legacyOpts, cpuPick as legacyCpu, offersFor as legacyOffers } from './modes/gachaLegacy';
 import { DraftOverlay, LiveDraftTray, buffPanelHtml } from './ui/cards';
 import { feelOn, impactKind } from './render/feel';
-import { queueTime, renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
+import { queueTime, renderHeroLibrary, renderLevel, renderMenu, renderPvp, renderPvpPick, renderRoyaleLobby, renderStoryMap, SHOW_MANUAL_MODE_CHOICES, storyResultHtml, type HeroPreview, type PvpView } from './ui/menu';
 import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
-import { roomCheckpoint, roomSimulation, stepRoom, targetTick } from './net/roomSim';
+import { roomCheckpoint, roomFrameAlpha, roomSimulation, stepRoom, targetTick } from './net/roomSim';
 import { normalizeDisplayName, type RoomView } from './net/roomWire';
 import { loadProfile, recordResult, tierOf, type RatingChange } from './modes/mmr';
 import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
 import { attackStyle } from './data/attackStyles';
 import { castEffectFor, skillArtKey } from './render/skillSheet';
-import { charArt, combatArtKey, loadArt, posterUrl, propTex } from './render/art';
+import { charArt, combatArtKey, loadArt, posterUrl, propTex, redoFxKey } from './render/art';
 import { DEPTH } from './render/depth';
 import { Juice } from './render/juice';
 import { Scene, type Layout } from './render/scene';
-import { Cutscene, CUTSCENE_DUR, type CutsceneMode } from './ui/cutscene';
+import { Cutscene, CUTSCENE_DUR, specialPresentation, type CutsceneMode } from './ui/cutscene';
 import { Hud } from './ui/hud';
 import { randomJobs, renderResults, renderSelect, setMode, type Mode, type SelectResult, type SelectState } from './ui/screens';
+import { showArenaSelect } from './ui/arenaSelect';
 import { renderBracket } from './ui/bracket';
 import { CardLedger, type CardCallout } from './ui/cardLedger';
 import { Intro, INTRO_DUR } from './ui/intro';
@@ -112,7 +116,9 @@ export class Game {
   cutMode: CutsceneMode = 'full';
   sim!: Sim;
   seed = 1;
-  speed = 1;
+  speed: OfflineSpeed = 1;
+  private readonly frameBlend = new FrameBlend();
+  get canSetOfflineSpeed() { return !this.roomLink && this.spec.kind !== 'pvp'; }
   paused = false;
   started = false;
   /** 1v1: [blue, red]; Tag Team: [blue, blue, red, red] */
@@ -193,10 +199,9 @@ export class Game {
     } catch {}
     let cpuGacha = false;
     try { cpuGacha = localStorage.getItem('cpuGacha') === '1'; } catch {}
-    this.select = { mode: 'duel', picks: this.picks, slot: 0, focus: this.picks[0], detailed, entrants: [], tSize: 8, tFormat: 'duel', gacha: cpuGacha, arena: 'auto' };
+    this.select = { mode: 'duel', picks: [], slot: 0, detailed, entrants: [], tSize: 8, tFormat: 'duel', gacha: cpuGacha, arena: 'auto' };
     setMode(this.select, mode);
     this.mode = mode;
-    this.picks = this.select.picks;
     const s = q.get('seed');
     this.urlSeed = s ? Number(s) : null;
     // ?g=0.0.hard-hat,1.0.phoenix,…  = a Gacha match's whole draft (team.pick.card)
@@ -211,7 +216,7 @@ export class Game {
     this.newFight(this.urlSeed ?? this.randomSeed());
     // a shared link (?seed=…&blue=…&red=…) opens straight into that exact fight
     if (this.urlSeed !== null && blue.length && red.length && mode !== 'tourney') {
-      this.start(this.urlSeed);
+      this.start(this.urlSeed, true);
       this.urlSeed = null;
     } else this.showTitle();
     this.scene.app.ticker.add((t) => this.frame(Math.min(0.1, t.deltaMS / 1000)));
@@ -223,12 +228,14 @@ export class Game {
 
   newFight(seed: number, simulation?: Sim) {
     this.seed = seed;
+    this.frameBlend.reset();
+    this.specialFrames.clear();
     this.legacyRating = undefined;
     this.legacyWinner = undefined;
     if (this.spec.kind === 'pvp') this.startChat();
     // team 0 = blue (left / top-left), team 1 = red; the picks are split down the middle
     const h = this.blueCount;
-    this.sim = simulation ?? new Sim([this.picks.slice(0, h), this.picks.slice(h)], seed, this.simOpts());
+    this.sim = simulation ?? new Sim([this.picks.slice(0, h), this.picks.slice(h)], seed, this.simOpts(seed));
     const royale = !!this.sim.opts.royale;
     this.ended = false;
     document.body.classList.toggle('tag', !royale && this.picks.length > 2);
@@ -237,12 +244,14 @@ export class Game {
     this.manualControls?.show(false);
     this.lastManualInput = { x: 0, y: 0, buttons: 0 };
     this.lastManualSent = -Infinity;
-    if (this.manualBattle) this.speed = 1;
+    document.body.classList.toggle('offline-speed', this.canSetOfflineSpeed);
     document.body.classList.toggle('gacha', this.spec.gacha);
     this.hideBuffs();
-    this.scene.setArena(resolveArena(this.spec.arena, this.sim.fighters.map((f) => f.def.id), seed));
+    const arena = this.sim.opts.arena ?? DEFAULT_ARENA;
+    this.scene.setArena(arena);
     this.scene.setFighters(this.sim);
-    this.hud.setup(this.sim, TEAM_HEX, this.spec.localSide, this.spec.kind === 'pvp' ? this.spec.names : undefined);
+    this.hud.setup(this.sim, TEAM_HEX, this.spec.localSide ?? (this.spec.kind === 'story' || this.spec.gacha && this.spec.control[0] === 'human' ? 0 : undefined),
+      this.spec.kind === 'pvp' || this.manualBattle ? this.spec.names : undefined);
     this.acc = 0;
     this.endT = -1;
     this.cutT = 0;
@@ -266,11 +275,12 @@ export class Game {
     this.specialCasts = {};
     if (this.started) {
       const h = this.blueCount;
-      const label = this.spec.names ? `${this.spec.names[0]} vs ${this.spec.names[1]}`.toUpperCase()
+      const matchLabel = this.spec.names ? `${this.spec.names[0]} vs ${this.spec.names[1]}`.toUpperCase()
         : this.match && this.tourney ? roundName(this.tourney, this.match.r).toUpperCase()
         : `${this.spec.gacha ? 'GACHA · ' : ''}${this.picks.length > 2 ? 'TAG TEAM' : `SEED ${seed}`}`;
+      const label = ARENA_TRAITS[arena] ? `${ARENA_NAMES[arena]} · ${ARENA_TRAITS[arena].name}` : matchLabel;
       if (royale) this.hud.callout('BATTLE ROYALE');
-      else this.intro.play(this.picks.slice(0, h), this.picks.slice(h), label);
+      else this.intro.play(this.picks.slice(0, h), this.picks.slice(h), label, arena);
       this.introT = INTRO_DUR;
       this.sfx.mood('off');
       this.sfx.jingle('intro');
@@ -338,7 +348,7 @@ export class Game {
     const k = this.ko!;
     this.replayed = true; // once per fight, even if it's skipped
     const h = this.blueCount;
-    const r = new Sim([this.picks.slice(0, h), this.picks.slice(h)], this.seed, this.simOpts());
+    const r = new Sim([this.picks.slice(0, h), this.picks.slice(h)], this.seed, this.simOpts(this.seed));
     const from = Math.max(0, k.tick - 170);
     while (r.tick < from && !r.over) {
       r.step();
@@ -430,7 +440,7 @@ export class Game {
     if (r.mode === 'tourney') {
       const ids = r.entrants.map((d) => d.id);
       const entries: Entry[] = r.format === 'tag' ? ids.flatMap((_, i) => (i % 2 ? [] : [[ids[i], ids[i + 1]]])) : ids.map((id) => [id]);
-      this.startTourney(entries, r.format);
+      this.startTourney(entries, r.format, r.arena);
       return;
     }
     this.tourney = null;
@@ -475,7 +485,10 @@ export class Game {
     document.body.classList.add('selecting');
     this.sfx.mood('menu');
     renderMenu(this.panel, loadProfile(), loadProgress(), (where) => {
-      if (where === 'cpu') this.showSelect();
+      if (where === 'cpu') {
+        setMode(this.select, this.select.mode);
+        this.showSelect();
+      }
       else if (where === 'manual') this.showSelect(true);
       else if (where === 'pvp') this.showPvp();
       else if (where === 'heroes') renderHeroLibrary(this.panel, this.select.detailed, () => {
@@ -518,7 +531,13 @@ export class Game {
     const P = this.pvp;
     try { const m = localStorage.getItem('pvpMode') as PvpMode | null; if (m && m in PVP_MODES && !P.view.busy) P.view.mode = m; } catch {}
     try { P.view.playerName = localStorage.getItem(DISPLAY_NAME_KEY) ?? ''; } catch {}
-    if (!roomService && (PVP_MODES[P.view.mode].royale || PVP_MODES[P.view.mode].manual)) P.view.mode = 'classic1';
+    const mode = PVP_MODES[P.view.mode];
+    if (mode.manual && !SHOW_MANUAL_MODE_CHOICES) {
+      P.view.mode = mode.royale
+        ? mode.gacha ? 'royaleGacha' : 'royaleClassic'
+        : mode.gacha ? 'gacha1' : 'classic1';
+    }
+    if (!roomService && PVP_MODES[P.view.mode].manual) P.view.mode = 'classic1';
     P.view.profile = loadProfile();
     if (error) P.view.error = error;
     const draw = () => renderPvp(this.panel, P.view, (a, v) => void this.pvpAct(a, v, draw), !!roomService);
@@ -556,7 +575,7 @@ export class Game {
       case 'host':
       case 'join':
       case 'resume': {
-        if (V.busy || (a === 'quick' && PVP_MODES[V.mode].royale)) return;
+        if (V.busy || (PVP_MODES[V.mode].royale && (a === 'quick' || !roomService))) return;
         const displayName = normalizeDisplayName(V.playerName);
         if (a !== 'resume' && !displayName) {
           V.error = 'Enter a valid display name (1–24 characters).';
@@ -736,8 +755,8 @@ export class Game {
       this.roomRound = view.match;
       this.roomRun = null;
       this.leaveMatch();
-      P.picks = [];
-      P.preview = { skill: 'passive', detailed: this.cardDetails };
+      P.picks = (view.pickingSlates?.[view.team] ?? []).map(id => byId(id)!);
+      P.preview = { fighter: P.picks[0], skill: 'passive', detailed: this.cardDetails };
       P.ready = false;
     }
     if (view.phase === 'picks') {
@@ -752,6 +771,7 @@ export class Game {
       document.body.classList.remove('pvp', 'drafting');
       const render = () => renderPvpPick(this.panel, {
         mode: view.mode, need, picks: P.picks, ready: locked, oppReady: view.ready[rival],
+        oppPicks: (view.pickingSlates?.[rival] ?? []).map(id => byId(id)!),
         myName: view.playerNames[view.team], oppName: view.playerNames[rival], preview: P.preview,
       }, (action, id) => {
         if (action === 'leave') return this.pvpLeave();
@@ -761,12 +781,29 @@ export class Game {
           const job = byId(id)!;
           P.preview.fighter = job;
           P.picks = P.picks.includes(job) ? P.picks.filter((pick) => pick !== job) : [...P.picks, job].slice(-need);
+          room.send({ t: 'preview', match: view.match, ids: P.picks.map(job => job.id) });
           render();
         } else if (action === 'ready' && P.picks.length === need) {
           room.send({ t: 'lock', match: view.match, ids: P.picks.map((job) => job.id) });
         }
       });
       render();
+      return;
+    }
+
+    if (view.phase === 'arena') {
+      const key = `arena-${view.match}-${view.arenaChoice ?? 'waiting'}`;
+      if (this.panel.firstElementChild?.id === key) return;
+      this.panel.classList.add('wide');
+      document.body.classList.add('selecting');
+      showArenaSelect(this.panel, {
+        choose: view.team === 0 && !view.arenaChoice ? choice => room.send({ t: 'arena', match: view.match, choice }) : undefined,
+        back: () => this.pvpLeave(),
+        settled: view.arenaChoice ? view.arena : undefined,
+        random: view.arenaChoice === 'auto',
+        sound: kind => this.sfx.ui(kind),
+      });
+      if (this.panel.firstElementChild) this.panel.firstElementChild.id = key;
       return;
     }
 
@@ -837,8 +874,9 @@ export class Game {
     P.view.code = room.code;
     document.body.classList.add('selecting');
     document.body.classList.remove('pvp', 'drafting', 'royale');
-    if (view.mine[0]) {
-      P.picks = [byId(view.mine[0])!];
+    const currentPick = view.mine[0] ?? (!P.picks.length ? view.pickingSlates?.[view.team]?.[0] : undefined);
+    if (currentPick) {
+      P.picks = [byId(currentPick)!];
       P.preview.fighter ??= P.picks[0];
     }
     const draw = () => renderRoyaleLobby(this.panel, view, room.code, P.picks[0], P.view.status, P.preview, (action, id) => {
@@ -847,7 +885,11 @@ export class Game {
         void navigator.clipboard.writeText(room.code).catch(() => {});
       } else if (action === 'pick' && id && !view.ready[view.team]) {
         const fighter = byId(id);
-        if (fighter) { P.picks = [fighter]; P.preview.fighter = fighter; draw(); }
+        if (fighter) {
+          P.picks = [fighter]; P.preview.fighter = fighter;
+          room.send({ t: 'preview', match: view.match, ids: [fighter.id] });
+          draw();
+        }
       } else if (action === 'ready' && P.picks[0]) {
         room.send({ t: 'lock', match: view.match, ids: [P.picks[0].id] });
       } else if (action === 'unlock') {
@@ -991,6 +1033,8 @@ export class Game {
     return layers.filter(e => (e.sequence ? sim.tick * DT : sim.t) - e.at < e.duration);
   }
 
+  private roomAlpha = 1;
+
   private tickRoom(room: RoomClient, run: RoomRun) {
     const view = room.view;
     if (!run.fightBuilt || run.shownResult || run.blocked || !this.started) return 0;
@@ -1033,7 +1077,8 @@ export class Game {
       }
       run.manualInputsSeen = inputs.length;
     }
-    const target = view.phase === 'draft' ? view.tick : targetTick(view, current - (manual ? room.manualDelay : 0));
+    const playbackNow = current - (manual ? room.manualDelay : 0);
+    const target = view.phase === 'draft' ? view.tick : targetTick(view, playbackNow);
     const before = this.sim.tick;
     const catchUp = target - before > 12;
     stepRoom(this.sim, view.log, Math.min(target, before + 480), (events) => {
@@ -1043,6 +1088,9 @@ export class Game {
         if (event.type === 'ko' && this.sim.opts.royale && target - this.sim.tick <= 3 / DT) this.showElimination(event);
       }
     }, view.inputs);
+    if (view.phase === 'fight' && !catchUp && !this.sim.paused && !this.sim.over) {
+      this.roomAlpha = roomFrameAlpha(view, playbackNow, this.sim.tick);
+    }
     const pending = this.sim.pendingDraft;
     if (pending?.live && this.sim.tick >= pending.applyAt && target >= pending.applyAt) {
       run.waitingSince ??= current;
@@ -1095,6 +1143,7 @@ export class Game {
     const need = PVP_MODES[sess.mode].tag ? 2 : 1;
     const draw = () => renderPvpPick(this.panel, {
       need, picks: P.picks, oppReady: P.oppReady, ready: P.ready, mode: sess.mode,
+      oppPicks: (P.oppPicks ?? []).map(id => byId(id)!),
       myName: sess.playerName, oppName: sess.oppName, preview: P.preview,
     }, (action, id) => {
       if (action === 'leave') return this.pvpLeave();
@@ -1102,6 +1151,7 @@ export class Game {
         const fighter = byId(id)!;
         P.preview.fighter = fighter;
         P.picks = P.picks.includes(fighter) ? P.picks.filter((pick) => pick !== fighter) : [...P.picks, fighter].slice(-need);
+        sess.send({ t: 'preview', ids: P.picks.map(d => d.id) });
       } else if (action === 'ready' && !P.ready && P.picks.length === need) {
         P.ready = true;
         sess.send({ t: 'picks', ids: P.picks.map((d) => d.id) });
@@ -1112,29 +1162,35 @@ export class Game {
       draw();
       maybeStart();
     });
-    const start = (seed: number, lineups: [string[], string[]]) => {
+    const start = (seed: number, lineups: [string[], string[]], choice: ArenaChoice) => {
       const me = sess.host ? 0 : 1;
       P.picks = lineups[me].map((id) => byId(id)!);
       P.oppPicks = lineups[1 - me];
       P.inMatch = true;
       listener.abort();
-      this.pvpBegin(seed);
+      this.revealArena(seed, choice, arena => this.pvpBegin(seed, arena));
     };
     const maybeStart = () => {
-      if (!sess.host || !P.ready || !P.oppPicks || P.inMatch) return;
+      if (!sess.host || !P.ready || !P.oppReady || !P.oppPicks || P.inMatch) return;
       const seed = this.randomSeed();
       const lineups: [string[], string[]] = [P.picks.map((d) => d.id), P.oppPicks];
-      sess.send({ t: 'start', seed, lineups });
-      start(seed, lineups);
+      showArenaSelect(this.panel, {
+        choose: choice => {
+          sess.send({ t: 'start', seed, lineups, arena: choice });
+          start(seed, lineups, choice);
+        },
+        back: () => this.pvpLeave(),
+        sound: kind => this.sfx.ui(kind),
+      });
     };
     const listen = async () => {
       while (P.session === sess && !listener.signal.aborted) {
-        const message = await sess.wait((m): m is Extract<Msg, { t: 'picks' | 'unlock' | 'start' }> =>
-          m.t === 'picks' || m.t === 'unlock' || (!sess.host && m.t === 'start'), 0, listener.signal);
+        const message = await sess.wait((m): m is Extract<Msg, { t: 'preview' | 'picks' | 'unlock' | 'start' }> =>
+          m.t === 'preview' || m.t === 'picks' || m.t === 'unlock' || (!sess.host && m.t === 'start'), 0, listener.signal);
         if (P.session !== sess || listener.signal.aborted) return;
-        if (message.t === 'start') return start(message.seed, message.lineups);
-        P.oppPicks = message.t === 'picks' ? message.ids : null;
-        P.oppReady = !!P.oppPicks;
+        if (message.t === 'start') return start(message.seed, message.lineups, message.arena ?? 'auto');
+        if (message.t !== 'unlock') P.oppPicks = message.ids;
+        P.oppReady = message.t === 'picks';
         draw();
         maybeStart();
       }
@@ -1145,7 +1201,7 @@ export class Game {
     draw();
   }
 
-  private pvpBegin(seed: number) {
+  private pvpBegin(seed: number, arena: ArenaId) {
     const P = this.pvp, sess = P.session!;
     const mine = P.picks, theirs = P.oppPicks!.map((id) => byId(id)!);
     const me: Team = sess.host ? 0 : 1;
@@ -1154,7 +1210,7 @@ export class Game {
     const closed = new Promise<void>((res) => { const old = sess.onClose; sess.onClose = () => { old?.(); res(); }; });
     this.spec = {
       kind: 'pvp',
-      arena: 'auto',
+      arena,
       gacha: PVP_MODES[sess.mode].gacha,
       control: me === 0 ? ['human', 'remote'] : ['remote', 'human'],
       names: sess.playerNames,
@@ -1175,7 +1231,7 @@ export class Game {
       resultActions: '<button class="primary" data-act="pvprematch">Rematch</button><button data-act="share">Share this fight</button><button data-act="pvpchat">Chat</button><button data-act="pvpleave">Leave</button>',
     };
     document.body.classList.add('pvp');
-    this.start(seed);
+    this.start(seed, true);
   }
 
   /** compare results with the rival (desync check), then update MMR */
@@ -1288,8 +1344,8 @@ export class Game {
     const p = loadProgress();
     this.level = l;
     const need = l.yours;
-    this.storyPicks = this.storyPicks.filter((d) => p.unlocked.includes(d.id)).slice(0, need);
-    const preview: HeroPreview = { fighter: this.storyPicks[0] ?? byId(p.unlocked[0]), skill: 'passive', detailed: this.select.detailed };
+    this.storyPicks = [];
+    const preview: HeroPreview = { skill: 'passive', detailed: this.select.detailed };
     const draw = () => renderLevel(this.panel, l, p, this.storyPicks, preview, (a, v) => {
       if (a === 'map') return this.showStory(l.chapter);
       if (a === 'pick' && v) {
@@ -1358,14 +1414,14 @@ export class Game {
   }
 
   // ---------------- tournament ----------------
-  startTourney(entries: Entry[], format: Format) {
+  startTourney(entries: Entry[], format: Format, arena?: ArenaChoice) {
     const shuffled = entries.slice();
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     this.tEntries = entries;
-    this.tourney = createTournament(shuffled, format, this.randomSeed());
+    this.tourney = createTournament(shuffled, format, this.randomSeed(), arena);
     this.showBracket();
   }
 
@@ -1373,7 +1429,7 @@ export class Game {
     const t = this.tourney;
     if (!t) return this.showSelect();
     this.leaveMatch();
-    this.spec = { kind: 'tourney', gacha: false, control: ['cpu', 'cpu'] };
+    this.spec = { kind: 'tourney', gacha: false, control: ['cpu', 'cpu'], arena: t.arena };
     this.started = false;
     this.match = null;
     this.paused = false;
@@ -1388,7 +1444,7 @@ export class Game {
     const def = (id: string) => byId(id)!;
     const skipWhile = (keep: (r: number) => boolean) => {
       for (let n = nextMatch(t); n && keep(n.r); n = nextMatch(t)) {
-        const sim = simulate(n.m, def);
+        const sim = simulate(n.m, def, t.arena);
         report(t, n.r, n.i, decide(sim), describe(sim));
       }
       this.showBracket();
@@ -1408,7 +1464,7 @@ export class Game {
       skip: () => {
         const n = nextMatch(t);
         if (n) {
-          const sim = simulate(n.m, def);
+          const sim = simulate(n.m, def, t.arena);
           report(t, n.r, n.i, decide(sim), describe(sim));
         }
         this.showBracket();
@@ -1422,7 +1478,7 @@ export class Game {
         this.tourney = null;
         this.showSelect();
       },
-      again: () => this.startTourney(this.tEntries, t.format),
+      again: () => this.startTourney(this.tEntries, t.format, t.arena),
     });
   }
 
@@ -1437,9 +1493,34 @@ export class Game {
     return this.panel.classList.contains('wide');
   }
 
-  start(seed = this.seed) {
+  start(seed = this.seed, arenaSettled = false) {
     this.sfx.init();
-    void this.begin(seed);
+    if (arenaSettled) {
+      void this.begin(seed);
+      return;
+    }
+    this.started = false;
+    document.body.classList.add('selecting');
+    showArenaSelect(this.panel, {
+      choose: choice => this.revealArena(seed, choice, arena => {
+        this.spec = { ...this.spec, arena };
+        void this.begin(seed);
+      }),
+      back: () => {
+        if (this.spec.kind === 'story') this.showStory();
+        else if (this.tourney) this.showBracket();
+        else this.showSelect(!!this.spec.extra?.manual);
+      },
+      sound: kind => this.sfx.ui(kind),
+    });
+  }
+
+  private revealArena(seed: number, choice: ArenaChoice, done: (arena: ArenaId) => void) {
+    const arena = choice === 'auto' ? randomArena(seed) : choice;
+    showArenaSelect(this.panel, {
+      settled: arena, random: choice === 'auto', sound: kind => this.sfx.ui(kind),
+      done: () => done(arena),
+    });
   }
 
   /** Classic: straight into the fight. Gacha: the pre-fight pick first. */
@@ -1463,7 +1544,7 @@ export class Game {
   }
 
   /** Sim options for the current match (Gacha settings, Story twists, starting cards). */
-  private simOpts(): SimOpts {
+  private simOpts(seed: number): SimOpts {
     const shared = this.spec.sharedDraft;
     const families = this.spec.gacha && (!shared || shared.families);
     const pre = (t: Team) => [...(this.spec.startCards?.[t] ?? []), ...this.draftLog.filter(p => p.team === t && p.pick < (families ? 2 : 1)).map(p => p.id)];
@@ -1471,7 +1552,8 @@ export class Game {
     const start = [pre(0), pre(1)];
     const base: SimOpts = families ? gachaOpts(start, format) : this.spec.gacha ? legacyOpts(start, format) : { cards: start };
     if (shared?.legacy) Object.assign(base, { hpMul: 4.2, timeLimit: 180, surgeEvery: 20, overtimeAt: 100 });
-    return { ...base, ...this.spec.extra };
+    const arena = resolveMatchArena(this.spec.arena, this.picks.map(fighter => fighter.id), seed);
+    return { ...base, arenaSize: this.spec.extra?.manual ? MANUAL_ARENA_SIZE : MATCH_ARENA_SIZE, ...this.spec.extra, arena };
   }
 
   /** how many picks are on Blue (the rest are Red) */
@@ -1627,13 +1709,16 @@ export class Game {
   }
 
   // ---------------- loop ----------------
-  private frame(dt: number) {
+  private frame(wallDt: number) {
+    const dt = wallDt;
     this.juice.update(dt);
     this.sfx.update(dt);
     let simDt = 0;
     const before = this.sim?.t ?? 0;
 
     const room = this.roomLink;
+    const speed = playbackRate(this.speed, !this.canSetOfflineSpeed, this.replaying);
+    this.roomAlpha = 1;
     if (room && this.roomRun) {
       this.juice.hitstop = Math.max(0, this.juice.hitstop - dt);
       simDt = this.tickRoom(room, this.roomRun);
@@ -1655,7 +1740,7 @@ export class Game {
         if (this.juice.hitstop > 0) {
           this.juice.hitstop -= dt;
         } else if (!this.sim.over) {
-          this.acc += dt * COMBAT_PACE * (this.replaying ? 0.4 : this.speed) * this.juice.timeScale * this.draftWindDown();
+          this.acc += wallDt * COMBAT_PACE * speed * this.juice.timeScale * this.draftWindDown();
           while (this.acc >= DT && !this.sim.over) {
             const pending = this.sim.pendingDraft;
             if (pending?.live && !this.sim.cinematic) {
@@ -1700,7 +1785,7 @@ export class Game {
       this.scene.focus = { x: v.x, y: v.y - 60, zoomMul: 1.3 + Math.min(0.35, (this.sim.tick - (this.ko.tick - 170)) / 400) };
     }
     const frozen = this.juice.hitstop > 0 || this.cutT > 0 || this.introT > 0;
-    const alpha = room || frozen ? 1 : Math.min(1, this.acc / DT);
+    const alpha = room ? this.roomAlpha : this.frameBlend.local(this.sim.tick, Math.min(1, this.acc / DT), frozen);
     const roomReady = !room || (
       this.roomRun?.fightBuilt && !this.roomRun.blocked && !this.roomRun.shownResult &&
       room.view.phase === 'fight' && room.clock() >= room.view.at
@@ -1726,7 +1811,8 @@ export class Game {
     const ssrZoom = !sequence || this.cutMode === 'off' || this.replaying ? 1
       : this.cutMode === 'full' && this.specialCasts[sequence.a] === 1 ? 1.33 : 1.15;
     this.cutscene.sequence(sequence ? this.sim.fighters[sequence.a].def : undefined, ssrZoom > 1, sequence ? sequence.frame / sequence.length : 0);
-    this.scene.render(this.sim, alpha, dt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide, ssrZoom, Math.max(0, this.sim.t - before));
+    this.scene.hudInsets = this.started && !this.replaying ? this.hud.arenaInsets : undefined;
+    this.scene.render(this.sim, alpha, wallDt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide, ssrZoom, Math.max(0, this.sim.t - before), speed);
     this.hud.trackFighters(!!battle && this.introT <= 0 && !this.replaying, this.scene.app.screen,
       idx => this.scene.views[idx]?.root.visible ? this.scene.views[idx].overheadAnchor() : undefined);
     const audible = battle && !this.paused && this.introT <= 0;
@@ -1921,6 +2007,9 @@ export class Game {
               start.y + Math.sin(heading) * a.def.range * .65, a.def.accent, .1);
             break;
           }
+          const drawnTrail = (e.heavy ? ['charged-1', 'charged-2', 'charged-3'] : ['trail-1', 'trail-2', 'trail-3'])
+            .some(name => propTex(redoFxKey(a.def.id, name)));
+          if (drawnTrail) break;
           const trail = propTex(srBasic) ? srBasic : combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
           if (on && (localAction(e.a) || (e.inReach && (e.heavy || (!royale && propTex(trail)))))) {
             const tip = view(e.a).point('tip');
@@ -1951,60 +2040,59 @@ export class Game {
           view(e.a).squash(5, -4);
           view(e.b).squash(5, -4);
           this.sfx.bump(e.force);
-          j.addTrauma(Math.min(0.12, e.force / 6000));
-          if (on && !royale) fx.dust(e.x, e.y, 3, 0, 0);
+          if (e.force > 420) j.addTrauma(Math.min(.055, e.force / 12000));
           break;
         }
         case 'hit': {
           const b = F[e.b];
           const y = e.y - HEIGHT * sc(e.b);
           const heavy = e.heavy;
+          const attacker = F[e.a];
+          const specialLanded = e.skill && attacker.state === 'cast' && attacker.casting === 'special' &&
+            this.specialFrames.get(e.a) !== attacker.stats.specials;
+          if (specialLanded) this.specialFrames.set(e.a, attacker.stats.specials);
+          if (e.skill) view(e.a).skillContact();
+          const important = heavy || e.crit || specialLanded;
           this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill);
+          const drawnImpact = on && !e.skill && view(e.a).impactStrip(e.x, y, heavy);
           if (localAction(e.a)) this.manualControls.outcome(e.crit ? 'Critical hit' : e.heavy ? 'Heavy hit' : 'Hit', 'hit', e.dmg);
           if (!this.firstBlood && !this.replaying) {
             this.firstBlood = true;
             this.sfx.firstBlood();
             if (!royale) fx.text(e.x, y - 130, 'FIRST BLOOD!', { color: 0xff5a46, size: on ? 44 : 28, toss: false, dur: 1.3 });
           }
-          const attacker = F[e.a];
           const feel = feelOn(attacker.def.id);
           if (feel) {
             // new feel (render/feel.ts): the victim sells the hit, the attacker rocks back, the camera kicks
             view(e.b).hurt(e.dx, e.dy, heavy, e.crit);
             if (!e.skill) view(e.a).recoil(e.dx, heavy);
-            j.addHitstop(heavy ? 0.11 : e.crit ? 0.12 : e.skill ? 0.06 : 0.065);
-            j.kick(e.dx, e.dy, royale ? 2 : heavy ? 12 : e.crit ? 9 : e.skill ? 5 : 3);
+            if (important) j.kick(e.dx, e.dy, royale ? 2 : heavy ? 7 : 4);
           } else {
             view(e.b).hitFlash();
             view(e.b).squash(heavy ? 10 : 6, heavy ? -9 : -6);
-            j.addHitstop(heavy ? 0.09 : e.crit ? 0.11 : 0.05);
+
           }
-          j.addTrauma(heavy ? 0.23 : e.crit ? 0.25 : e.skill ? 0.10 : 0.04);
-          if (!royale && (e.crit || heavy)) j.addPunch(heavy ? 0.04 : 0.03);
-          const specialLanded = feel && e.skill && attacker.state === 'cast' && attacker.casting === 'special' &&
-            this.specialFrames.get(e.a) !== attacker.stats.specials;
-          if (specialLanded) {
-            this.specialFrames.set(e.a, attacker.stats.specials);
-            j.addHitstop(0.15);
-            j.addPunch(0.05);
+          if (important) {
+            j.addHitstop(specialLanded ? .065 : heavy ? .05 : .035);
+            j.addTrauma(royale ? .06 : specialLanded ? .17 : .12);
+            if (!royale && specialLanded) j.addPunch(.025);
           }
           if (on && feel) {
-            if (!e.skill && (!royale || heavy)) fx.propPop(combatArtKey(attacker.def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 });
-            fx.impact(impactKind(attacker, e.skill), e.x, y, e.dx, e.dy, heavy, e.crit);
-            if (specialLanded && !royale) fx.impactFrame(e.x, y, attacker.def.accent);
-            if (heavy) fx.dust(b.x, b.y, 8, e.dx, e.dy);
+            if (!drawnImpact && !e.skill && (!royale || heavy)) fx.propPop(combatArtKey(attacker.def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 });
+            if (important && (!drawnImpact || specialLanded)) fx.impact(impactKind(attacker, e.skill), e.x, y, e.dx, e.dy, heavy, e.crit);
+            if (heavy && !royale) fx.dust(b.x, b.y, 4, e.dx, e.dy);
           } else if (on) {
             const mech = F[e.a];
             const mechSpark = mech.def.id === 'mechanic' && (mech.kit.mechUntil ?? 0) > this.sim.t &&
               fx.propPop(skillArtKey(mech.def.id, 'mech-impact'), e.x, y, 73, .18);
-            const painted = mechSpark || (!e.skill && (!royale || heavy) &&
+            const painted = drawnImpact || mechSpark || (!e.skill && (!royale || heavy) &&
               fx.propPop(combatArtKey(F[e.a].def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 }));
             if (!painted) fx.sparks(e.x, y, e.dx, e.dy, heavy ? 12 : e.crit ? 9 : e.skill ? 4 : 2, e.crit ? 0xffe066 : 0xfff1c8);
             if (heavy || e.crit) fx.ring(e.x, y, e.crit ? 0xffe066 : 0xffffff, heavy ? 140 : 90, 0.3, heavy ? 10 : 6);
             if (heavy) fx.dust(b.x, b.y, 8, e.dx, e.dy);
           }
           showDamage(e.b, e.dmg, e.crit);
-          if (heavy && on && !royale) this.hud.flash(0.18, 90);
+
           break;
         }
         case 'blocked': {
@@ -2013,9 +2101,7 @@ export class Game {
           this.sfx.block();
           if (localAction(e.a)) this.manualControls.outcome('Blocked', 'guard', e.dmg);
           view(e.b).squash(4, -2);
-          j.addHitstop(0.04);
-          j.addTrauma(0.08);
-          if (on) fx.sparks(e.x, y, F[e.a].x - F[e.b].x, 0, 7, 0x8fd3ff, 500);
+          if (on) fx.sparks(e.x, y, F[e.a].x - F[e.b].x, 0, 3, 0x8fd3ff, 350);
           showDamage(e.b, e.dmg);
           break;
         }
@@ -2025,8 +2111,8 @@ export class Game {
           this.sfx.parry();
           if (localAction(e.a)) this.manualControls.outcome('Parried', 'guard');
           view(e.a).hitFlash();
-          j.addHitstop(0.12);
-          j.addTrauma(0.2);
+          j.addHitstop(.075);
+          j.addTrauma(.13);
           j.addPunch(0.025);
           if (on) {
             fx.ring(e.x, y, 0x6ff0ff, 120, 0.35, 8, 1);
@@ -2088,8 +2174,8 @@ export class Game {
         case 'wallSlam': {
           this.sfx.wallSlam();
           view(e.b).hitFlash();
-          j.addHitstop(0.08);
-          j.addTrauma(0.4);
+          j.addHitstop(.04);
+          j.addTrauma(.18);
           if (on) {
             fx.dust(e.x, e.y, 14, e.nx, e.ny);
             fx.shards(e.x, e.y - 40, 0x8a7560, 8);
@@ -2124,6 +2210,9 @@ export class Game {
         case 'note': {
           const b = F[e.b];
           if (!royale) fx.text(b.x - 40, b.y - 185 * sc(e.b), e.text, { color: e.color, size: on ? 30 : 22, toss: false, dur: 0.8 });
+          if (on && e.text.replace(/[!.]+$/, '').toLowerCase() === b.def.passive.name.toLowerCase()) {
+            fx.propPop(combatArtKey(b.def.id, 'passive-prop'), b.x, b.y - 140 * sc(e.b), 64, .6, { rise: 25 });
+          }
           break;
         }
         case 'shieldHit': {
@@ -2142,16 +2231,20 @@ export class Game {
           if (special && !(resumedSpecial && k === 0)) {
             // Local battles hold the arena cues and impact until the cutscene clears.
             const casts = (this.specialCasts[e.a] = (this.specialCasts[e.a] ?? 0) + 1);
-            const mode = this.replaying ? 'off' : this.cutMode === 'full' && casts > 1 ? 'short' : this.cutMode;
+            const live = !this.canSetOfflineSpeed || royale || this.manualBattle || this.replaying;
+            const mode = specialPresentation(this.cutMode, casts, live);
             this.sfx.special(a.def.id);
-            if (mode !== 'off' && !SSR_KITS[a.def.id] && !royale && !this.manualBattle) {
+            if (mode !== 'off' && !live) {
               this.cutscene.play(a.def, a.team, mode);
-              if (!this.roomLink) {
-                this.cutT = CUTSCENE_DUR[mode];
-                this.pending = events.slice(k);
-                j.addTrauma(0.3);
-                return;
-              }
+              this.cutT = CUTSCENE_DUR[mode];
+              this.pending = events.slice(k);
+              return;
+            }
+            if (mode !== 'off' && live) this.cutscene.enqueueLive(a.def, a.team, mode);
+            if (mode !== 'off' && live && !royale) {
+              const chest = view(e.a).point('chest');
+              fx.text(chest.x, chest.y - 46 * sc(e.a), e.name,
+                { color: TEAM_COLORS[a.team], size: 25, toss: false, dur: .8 });
             }
           }
           if (!special) this.sfx.skill(a.def.id);
@@ -2318,7 +2411,7 @@ export class Game {
     if (!v) return;
     const a = F[i];
     const tint = special ? 0xffd23f : col;
-    if (!this.juice.enabled || charArt(a.def.id)?.sr) return;
+    if (!this.juice.enabled || charArt(a.def.id)?.redo || charArt(a.def.id)?.sr || (!special && pilotCastPose(a.def.id, 0))) return;
     const c = v.point('chest');
     const key = combatArtKey(a.def.id, special ? 'special' : 'active');
     // The painted cast cue starts at the caster. The kit still controls travel,
@@ -2354,7 +2447,8 @@ export class Game {
     const at = (i: number, part: 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') => this.scene.views[i].point(part);
     const effect = castEffectFor(a.def.id, e);
     const artKey = effect && skillArtKey(a.def.id, effect);
-    const art = e.prop && propTex(e.prop) ? e.prop : artKey && propTex(artKey) ? artKey : undefined;
+    const kit = e.prop && redoKitKey(a.def.id, redoCueName(e.prop));
+    const art = kit && propTex(kit) ? kit : e.prop && propTex(e.prop) ? e.prop : artKey && propTex(artKey) ? artKey : undefined;
     const flip = Math.cos(e.angle) < 0 ? -1 : 1;
     const paint = (x: number, y: number, size: number, duration: number, layer: 'under' | 'over' = 'over') =>
       fx.propPop(art, x, y, size, duration, { layer, alpha: .92, flip });
@@ -2440,7 +2534,10 @@ export class Game {
       case 'cone': {
         this.sfx.fire();
         const t = at(e.a, 'tip');
-        if (!paint(t.x + Math.cos(e.angle) * 55, t.y + Math.sin(e.angle) * 55, 128, .32)) fx.cone(t.x, t.y, e.angle);
+        const x = t.x + Math.cos(e.angle) * 55, y = t.y + Math.sin(e.angle) * 55;
+        const flames = a.def.id === 'chef' ? ['active-1', 'active-2', 'active-3', 'active-4', 'active-5', 'active-6']
+          .map(name => redoFxKey(a.def.id, name)) : [];
+        if (!fx.propStrip(flames, x, y, 128, .24, flip, 'over', true) && !paint(x, y, 128, .32)) fx.cone(t.x, t.y, e.angle);
         j.addTrauma(0.15);
         break;
       }
@@ -2526,6 +2623,7 @@ export class Game {
         break;
       }
       case 'burst': {
+        if (e.prop?.startsWith('ssr2-') && art === kit && paint(e.x, e.y - 24, 112, e.dur)) break;
         if (e.prop?.startsWith('sr-drone-hit')) {
           const point = at(e.b, 'chest');
           if (this.juice.enabled) fx.propPop(art, point.x, point.y, 48, e.dur, { alpha: .72, delay: .09 });
@@ -2611,6 +2709,11 @@ export class Game {
         break;
       case 'feast': {
         const hd = at(e.a, 'head');
+        if (a.def.id === 'chef') {
+          if (!e.dur && fx.propPop(combatArtKey(a.def.id, 'passive-prop'), hd.x, hd.y, 75, .65, { rise: 25 })) break;
+          const name = redoKitKey(a.def.id, e.a === e.b ? 'platter-reveal' : 'covered-platter');
+          if (e.dur && fx.propPop(name, e.x, e.y - 45, 105, e.dur)) break;
+        }
         if (!paint(hd.x, at(e.a, 'feet').y, 165, .7, 'under')) fx.feast(hd.x, hd.y, e.dur > 0);
         break;
       }

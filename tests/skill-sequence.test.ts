@@ -40,8 +40,8 @@ test('High-Pressure Hose flags an out-of-range pulse as falling short', () => {
   Object.assign(rival, { x: 760, y: 400, state: 'move', vx: 0, vy: 0 });
   sim.castActive(rafa);
   const pulses = Array.from({ length: 25 }, () => sim.step()).flat().filter(e => e.type === 'fx' && e.fx === 'stream');
-  expect(pulses).toHaveLength(1);
-  expect(pulses[0]).toMatchObject({ prop: 'short' });
+  expect(pulses).toHaveLength(2);
+  for (const pulse of pulses) expect(pulse).toMatchObject({ prop: 'short' });
   expect(rival.hp).toBe(rival.maxHp);
 });
 

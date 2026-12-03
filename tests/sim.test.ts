@@ -11,6 +11,8 @@ function run(seed: number, a: FighterDef = byId('electrician')!, b: FighterDef =
   return { sim, log };
 }
 
+// The 75-hero roster has 5,550 ordered matchups per seed.
+const MATCHUP_TIMEOUT = 360_000;
 const pairs = () => ROSTER.flatMap((a, i) => ROSTER.map((b, j) => [i, j, a, b] as const)).filter(([i, j]) => i !== j);
 
 describe('sim', () => {
@@ -69,7 +71,7 @@ describe('sim', () => {
     expect(JSON.stringify(run(1).log)).not.toBe(JSON.stringify(run(2).log));
   });
 
-  it('every matchup ends within the time limit', { timeout: 60000 }, () => {
+  it('every matchup ends within the time limit', { timeout: MATCHUP_TIMEOUT }, () => {
     for (const [i, j, a, b] of pairs()) {
       const { sim } = run(100 + i * 7 + j, a, b);
       expect(sim.over).toBe(true);
@@ -77,7 +79,7 @@ describe('sim', () => {
     }
   });
 
-  it('shows the whole combat vocabulary across a batch of fights', { timeout: 60000 }, () => {
+  it('shows the whole combat vocabulary across a batch of fights', { timeout: MATCHUP_TIMEOUT }, () => {
     const seen = new Set<string>();
     for (const [i, j, a, b] of pairs()) for (const e of run(900 + i * 7 + j, a, b).log) seen.add(e.type);
     for (const t of ['hit', 'miss', 'dodge', 'blocked', 'parry', 'chargeRelease', 'interrupt', 'bounce', 'bump', 'dot', 'heal', 'skill', 'specialReady', 'hazard', 'ko']) {
@@ -96,7 +98,7 @@ describe('sim', () => {
       expect(actives, d.name).toContain(d.active.name);
       expect(specials, d.name).toContain(d.special.name);
     }
-  }, 60000);
+  }, MATCHUP_TIMEOUT);
 
   it('trades a longer cooldown for a stronger control cast', () => {
     const cast = (id: string) => {
@@ -118,19 +120,20 @@ describe('sim', () => {
     expect(cuffs.control).toContainEqual(expect.objectContaining({ kind: 'disarm', remaining: 2 }));
   });
 
-  it('casts a special the moment its rage bar is full, with no cooldown in between', () => {
+  it('spaces simultaneous AI special readiness while keeping the waiting fighter charged', () => {
     const chef = byId('chef')!;
     const sim = new Sim([[chef], [chef]], 42);
     const [a, b] = sim.fighters;
     a.attackCd = b.attackCd = a.activeCd = b.activeCd = 99;
-    a.rage = RAGE.max - .01;
-    expect(sim.step()).toContainEqual({ type: 'skill', a: 0, kind: 'special', name: chef.special.name });
+    a.rage = b.rage = RAGE.max - .01;
+    const opens = sim.step().filter(e => e.type === 'skill' && e.kind === 'special');
+    expect(opens).toEqual([{ type: 'skill', a: 0, kind: 'special', name: chef.special.name }]);
+    const firstAt = sim.t;
     expect(a.rage).toBe(0);
-    while (a.state === 'cast') sim.step();
-    a.attackCd = a.activeCd = 99;
-    a.rage = RAGE.max - .01;
-    // straight away again: only rage gates a special
-    expect(sim.step()).toContainEqual({ type: 'skill', a: 0, kind: 'special', name: chef.special.name });
+    expect(b.rage).toBe(RAGE.max);
+    for (let step = 0; step < TICK_RATE * 4 && !b.stats.specials; step++) sim.step();
+    expect(b.stats.specials).toBe(1);
+    expect(sim.t - firstAt).toBeGreaterThanOrEqual(1.5 - 1e-9);
   });
 
   it('fills rage from time passing, hits landed and hits taken', () => {
@@ -173,7 +176,7 @@ describe('sim', () => {
     }
   });
 
-  it('specials fire only from a full rage bar, which then empties', { timeout: 60000 }, () => {
+  it('specials fire only from a full rage bar, which then empties', { timeout: MATCHUP_TIMEOUT }, () => {
     let repeats = 0;
     for (const [i, j, a, b] of pairs()) {
       const sim = new Sim([[a], [b]], 50 + i * 7 + j);

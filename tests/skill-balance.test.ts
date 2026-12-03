@@ -1,3 +1,5 @@
+import { PILOT_MOVES } from '../src/sim/pilotMoves';
+import { TICK_RATE } from '../src/sim/constants';
 import { expect, test } from 'vitest';
 import { byId, ROSTER } from '../src/data/roster';
 import { triggerPassive } from '../src/sim/passive';
@@ -46,11 +48,13 @@ test('Wrecking Ball holds its target through the warning and lands at full evasi
 
 test('shared skill pacing shortens cooldowns and direct active hits bypass evasion', () => {
   const { sim, fighter, rival } = duel('chef');
-  expect(fighter.def.active.cooldown).toBe(5.6);
+  expect(fighter.def.active.cooldown).toBe(6.8);
   expect(fighter.def.passive.cooldown).toBe(3.15);
   rival.def = { ...rival.def, evasion: 1, blockChance: 1 };
   const hp = rival.hp;
   sim.castActive(fighter);
+  expect(rival.hp).toBe(hp);
+  for (let tick = 0; tick < Math.ceil(PILOT_MOVES.chef.contact * TICK_RATE) + 1; tick++) sim.step();
   expect(rival.hp).toBeLessThan(hp);
 });
 
@@ -74,5 +78,6 @@ test('a long special waits for its authored impact before considering a fallback
   expect(rival.hp).toBe(hp);
   const impacts = Array.from({ length: 30 }, () => sim.step()).flat()
     .filter(e => e.type === 'hit' && e.a === fighter.idx);
-  expect(impacts).toHaveLength(1);
+  // Grand Design's three authored charges (two side charges, then the main one), and no fallback hit
+  expect(impacts).toHaveLength(3);
 });

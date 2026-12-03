@@ -1,5 +1,5 @@
 import { ACTIVE, ATTACK, CHARGE, MANUAL_INPUT_INTERVAL_MS, SPECIAL, type ManualEvent } from '../sim/manual';
-import { DEFAULT_ARENA, resolveArena, type ArenaId } from '../data/arenas';
+import { ARENA_RANDOM_REVEAL_MS, ARENA_REVEAL_MS, DEFAULT_ARENA, isArenaId, randomArena, type ArenaChoice, type ArenaId } from '../data/arenas';
 import { byId } from '../data/roster';
 import { SSR_FIGHTERS } from '../data/ssr';
 import { draftTick, gachaFormat, goldenDraft, liveApplyTick, type Pick } from '../modes/gacha';
@@ -22,8 +22,10 @@ export class Room {
   phase: Phase = 'waiting';
   match = 1;
   locked: (string[] | null)[];
+  private previews: string[][];
   lineups: string[][] | null = null;
   arena: ArenaId = DEFAULT_ARENA;
+  arenaChoice?: ArenaChoice;
   seed = 0;
   at = 0;
   tick = 0;
@@ -53,6 +55,7 @@ export class Room {
     this.inputRate = this.seats.map(() => ({ at: 0, credit: 3 }));
     this.manualReportAt = Array(count).fill(-Infinity);
     this.locked = Array(count).fill(null);
+    this.previews = this.seats.map(() => []);
     this.rerolls = Array(count).fill(0);
     this.selections = Array(count).fill(null);
     this.reports = Array(count).fill(null);
@@ -83,6 +86,7 @@ export class Room {
         // Check cinematic rooms as soon as their playback cap may need to move.
         return this.wallAt(Math.min(pickAt, this.boundary)) + (pickAt < this.boundary || this.hasCinematics ? 0 : 1000);
       }
+      case 'arena': return this.arenaChoice ? this.at : this.expires;
       case 'draft': return this.at;
       default: return this.expires;
     }
@@ -102,8 +106,9 @@ export class Room {
   view(team: BattleSide, present: boolean[] = this.seats.map(Boolean)): RoomView {
     const { match, mode, phase, at, tick, pick, seed, arena, lineups, log, rematch, result, repair, boundary } = this;
     return {
-      match, mode, team, phase, at, tick, boundary, pick, seed, arena, lineups, log,
+      match, mode, team, phase, at, tick, boundary, pick, seed, arena, arenaChoice: this.arenaChoice, lineups, log,
       mine: this.locked[team] ?? [], ready: this.locked.map(Boolean),
+      ...((phase === 'picks' || phase === 'waiting') ? { pickingSlates: this.seats.map((seat, i) => seat ? this.locked[i] ?? this.previews[i] : []) } : {}),
       playerNames: this.seats.map((seat, i) => seat?.displayName ?? `Player ${i + 1}`),
       present, rematch, rivalMmr: this.rules.royale ? 1000 : this.seats[other(team as Team)]?.mmr ?? 1000,
       ...(this.rules.manual ? { inputs: this.inputs } : {}),
@@ -133,6 +138,7 @@ export class Room {
     }
     if (now < this.phaseAlarmAt) return changed;
     if (this.live) this.closeLiveDraft(now);
+    else if (this.phase === 'arena' && this.arenaChoice) this.start(now);
     else if (this.phase === 'draft') this.finishDraft(now);
     else if (this.phase === 'fight') {
       const next = this.pick + 1;
@@ -184,15 +190,25 @@ export class Room {
       case 'start':
         if (!this.rules.royale || this.phase !== 'waiting' || team !== 0 || !this.hasEnoughSeats() ||
           !this.seats.every((seat, i) => !seat || (this.locked[i] && present[i]))) return false;
-        this.start(now);
+        this.prepareArena(now);
         return true;
+      case 'arena':
+        if (team !== 0 || this.phase !== 'arena' || this.arenaChoice || typeof action.choice !== 'string' ||
+          (action.choice !== 'auto' && !isArenaId(action.choice))) return false;
+        this.arenaChoice = action.choice;
+        this.arena = action.choice === 'auto' ? randomArena(this.seed) : action.choice;
+        this.at = now + (action.choice === 'auto' ? ARENA_RANDOM_REVEAL_MS : ARENA_REVEAL_MS);
+        return true;
+      case 'preview':
       case 'lock': {
         if (this.phase !== (this.rules.royale ? 'waiting' : 'picks') || this.locked[team]) return false;
         const need = this.rules.tag ? 2 : 1;
-        if (!Array.isArray(action.ids) || action.ids.length !== need || new Set(action.ids).size !== need || !action.ids.every((id) => typeof id === 'string' && !!byId(id))) return false;
-        this.locked[team] = action.ids;
+        if (!Array.isArray(action.ids) || action.ids.length > need || (action.t === 'lock' && action.ids.length !== need) || new Set(action.ids).size !== action.ids.length || !action.ids.every((id) => typeof id === 'string' && !!byId(id))) return false;
+        this.previews[team] = [...action.ids];
+        if (action.t === 'preview') return true;
+        this.locked[team] = [...action.ids];
         if (this.rules.royale) this.expires = now + ROOM_IDLE_MS;
-        else if (this.locked.every(Boolean)) this.start(now);
+        else if (this.locked.every(Boolean)) this.prepareArena(now);
         return true;
       }
       case 'unlock':
@@ -223,13 +239,16 @@ export class Room {
         return true;
       case 'leave':
         if (!this.rules.royale) this.phase = 'closed';
-        else if (this.phase === 'waiting' || this.phase === 'result') {
+        else if (this.phase === 'arena' && team === 0) this.phase = 'closed';
+        else if (this.phase === 'waiting' || this.phase === 'result' || (this.phase === 'arena' && !this.arenaChoice)) {
           if (team === 0) this.phase = 'closed';
           else {
             this.seats[team] = null;
             this.locked[team] = null;
+            this.previews[team] = [];
             this.rematch[team] = false;
             this.expires = now + ROOM_IDLE_MS;
+            if (this.phase === 'arena') this.phase = 'waiting';
             if (this.phase === 'result') this.nextMatch(now);
           }
         }
@@ -250,10 +269,14 @@ export class Room {
     Object.assign(this, new Room(mode, now), { seats, match: match + 1, phase });
   }
 
+  private prepareArena(now: number) {
+    this.phase = 'arena';
+    this.expires = now + ROOM_IDLE_MS;
+    this.seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  }
+
   private start(now: number) {
     this.lineups = this.locked.map((lineup) => lineup ?? []);
-    this.seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
-    this.arena = resolveArena('auto', this.lineups.flat(), this.seed);
     this.eligible = this.lineups.flatMap((lineup, i) => lineup.length ? [i as BattleSide] : []);
     this.phase = this.rules.gacha ? 'draft' : 'fight';
     this.at = now + (this.phase === 'draft' ? 25_000 : 2700);

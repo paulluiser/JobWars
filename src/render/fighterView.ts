@@ -1,12 +1,17 @@
-import { srVariant } from './srArt';
-import { motionPose, ssrCombatPose } from './motionPose';
+import { groundDepth } from './depthOrder';
+import { pilotCastPose } from '../sim/pilotMoves';
+import { followUpFor } from '../sim/heroMoves';
+import { ARCHITECT_KIT_POSES, REDO_SPECIAL_POSES, redoKitKey } from './redoKit';
+import { redoVariant, srVariant } from './srArt';
+import { availableRedoPose, followUpFallback, motionPose, redoPose, ssrCombatPose } from './motionPose';
 import { attackStyle } from '../data/attackStyles';
 import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
 import { ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { charArt, loadSkillArt, hasSprites, propTex, type CharArt } from './art';
+import { charArt, loadSkillArt, hasSprites, propTex, redoFxKey, type CharArt } from './art';
 import { DEPTH } from './depth';
 import type { Fighter } from '../sim/types';
+import { kitMeter } from '../sim/meters';
 import type { Fx } from './fx';
 import type { Juice } from './juice';
 import { feelOn, IMPACT_COLORS, impactKind } from './feel';
@@ -278,6 +283,7 @@ export class FighterView {
   private sx = 1; private sy = 1; private vsx = 0; private vsy = 0;
   private armAngle: number = WEAPON_POSES.swing.rest;
   private walkT = 0;
+  private lastFeet?: { x: number; y: number };
   private flashT = 0;
   private jitterT = 0;
   private fxT = 0;
@@ -285,6 +291,22 @@ export class FighterView {
   private shieldT = 0;
   private shieldParry = false;
   private dodgeT = 0;
+  // redo art: a thrown fighter shows its knockdown frame, then gets up; a lost tool lies on the floor while disarmed
+  private thrown = false;
+  private getUpT = 0;
+  private heavyHurt = false;
+  private stripT = 0;
+  private contactCast = '';
+
+  skillContact() {
+    const f = this.f;
+    if (f.state !== 'cast') return;
+    const cast = f.casting === 'special' ? `s${f.stats.specials}` : `a${f.stats.actives}`;
+    this.contactCast = cast;
+  }
+  private form?: string;
+  private transform?: { form: string; entering: boolean; elapsed: number };
+  private toolSprite?: Sprite;
   private koT = 0;
   private time = 0;
   private dir = 1;
@@ -297,8 +319,11 @@ export class FighterView {
   private smear?: Sprite;
   private smearT = 0;
   private lastState = '';
+  private lastFollowUpPhase = 0;
 
   readonly visualSize: number;
+  /** visualSize × the hero's art size (manifest `size`), so every hero stands the same height */
+  private bodyS: number;
 
   constructor(readonly f: Fighter, private fx: Fx, private juice: Juice, scale = 1) {
     const d = f.def;
@@ -311,6 +336,7 @@ export class FighterView {
 
     this.sprites = hasSprites(d.id);
     this.knockoutArt = charArt(d.id);
+    this.bodyS = s * (this.knockoutArt?.size ?? 1);
     const frames = this.knockoutArt?.motion;
     if (frames) this.buildMotionRig(frames, this.knockoutArt?.ssr?.scale);
     else if (this.sprites) this.buildSpriteRig();
@@ -322,7 +348,7 @@ export class FighterView {
       this.root.addChildAt(this.knockoutSprite, this.root.getChildIndex(this.puppet) + 1);
     }
     this.skillFrames = this.knockoutArt?.skillPoses;
-    if (this.skillFrames || this.knockoutSprite || this.knockoutArt?.sr) void loadSkillArt(d.id);
+    if (this.knockoutArt) void loadSkillArt(d.id);
     this.skillTips = charArt(d.id)?.skillTips;
     if (this.skillFrames) {
       this.skillSprite = new Sprite();
@@ -335,7 +361,7 @@ export class FighterView {
     this.tipGlow.blendMode = 'add';
     this.tipGlow.position.set(0, -this.tipLen);
     this.arm.addChild(this.tipGlow);
-    this.puppet.scale.set(s);
+    this.puppet.scale.set(this.bodyS);
     this.ring.ellipse(0, 0, 44 * s, 15 * s).stroke({ width: 4, color: TEAM_COLORS[f.team], alpha: 0.9 });
     this.dir = Math.cos(f.face) >= 0 ? 1 : -1;
   }
@@ -476,7 +502,7 @@ export class FighterView {
   }
 
   overheadAnchor() {
-    return this.root.toGlobal({ x: 0, y: -(this.bodyH + (this.f.kit.srMounted ? 60 : 10)) * this.visualSize });
+    return this.root.toGlobal({ x: 0, y: -(this.bodyH + (this.f.kit.srMounted ? 60 : 10)) * this.bodyS });
   }
 
   /** Silhouette used for dodge afterimages. */
@@ -511,6 +537,7 @@ export class FighterView {
     if (Math.abs(dx) >= Math.abs(dy)) this.squash(-k, k * 0.75);
     else this.squash(k * 0.75, -k);
     this.hurtT = heavy ? 0.34 : 0.24;
+    this.heavyHurt = heavy;
     this.hurtLean = Math.sign(dx || 1) * (heavy ? 0.42 : crit ? 0.32 : 0.2);
   }
 
@@ -546,9 +573,22 @@ export class FighterView {
 
   dodged() {
     this.dodgeT = 0.22;
+    this.strip(['dash-trail'], this.root.x - 30 * this.dir * this.visualSize, this.root.y - 60 * this.visualSize, .2, 150);
   }
 
   /** A ghost of the wind-up pose left behind the strike for ~0.1 s: reads as a smear frame. */
+  /** Play this hero's redo effect frames in order at a world point (one prop pop per frame). */
+  private strip(names: string[], x: number, y: number, frame: number, size: number, layer: 'over' | 'under' = 'over') {
+    return this.fx.propStrip(names.map(name => redoFxKey(this.f.def.id, name)), x, y,
+      size * this.visualSize, frame * names.length, this.dir, layer, true);
+  }
+
+  /** The attacker's own impact frames where its hit landed. */
+  impactStrip(x: number, y: number, heavy: boolean) {
+    return !!this.knockoutArt?.redo && this.strip(heavy ? ['charged-1', 'charged-2', 'charged-3'] : ['impact-1', 'impact-2', 'impact-3'],
+      x, y, .05, heavy ? 170 : 130);
+  }
+
   private smearStrike(x: number, y: number) {
     const color = IMPACT_COLORS[impactKind(this.f, false)][1];
     if (this.motion) {
@@ -587,17 +627,21 @@ export class FighterView {
       this.recoilX *= Math.max(0, 1 - dt * 14);
       if (Math.abs(this.recoilX) < .2) this.recoilX = 0;
     }
+    const travel = this.lastFeet ? Math.hypot(x - this.lastFeet.x, y - this.lastFeet.y) : 0;
+    this.lastFeet = { x, y };
     this.root.position.set(x + ox, y);
     this.root.scale.set(1, 1 / DEPTH.k); // stand upright on the foreshortened floor
-    this.root.zIndex = y;
+    this.root.zIndex = groundDepth(y, f.idx);
 
     const st = f.state;
+    const followUpPhase = f.kit.followUpPhase ?? 0;
+    const followUpRelease = followUpPhase === 2 && this.lastFollowUpPhase !== 2;
     const ssr = this.knockoutArt?.ssr;
     const ssrLift = f.kit.ssrLift ?? 0;
     const p = f.stateDur > 0 ? f.stateT / f.stateDur : 0;
     const facing = Math.cos(f.face);
     const committed = st === 'windup' || st === 'charge' || st === 'cast' || (st === 'recover' && f.stateT < 0.07);
-    if (!committed && st !== 'stun' && st !== 'stagger' && st !== 'ko' && Math.abs(facing) > 0.18) {
+    if ((!committed || followUpRelease) && st !== 'stun' && st !== 'stagger' && st !== 'ko' && Math.abs(facing) > 0.18) {
       this.dir = Math.sign(facing);
     }
 
@@ -643,13 +687,50 @@ export class FighterView {
       } else if (st === 'cast' && f.stateT < 0.08) {
         tsx = 1.18; tsy = 0.88;
       }
-      if (st === 'recover' && this.lastState !== 'recover' && this.lastState !== '') this.smearStrike(x, y);
+      if (st === 'recover' && this.lastState !== 'recover' && this.lastState !== '' && !this.knockoutArt?.redo) this.smearStrike(x, y);
+    }
+    const variant = srVariant(f);
+    const nextForm = redoVariant(f, now);
+    const forms = this.knockoutArt?.redoForms;
+    const form = nextForm && forms?.[nextForm] ? nextForm : undefined;
+    if (form !== this.form) {
+      const changing = form ?? this.form;
+      if (changing && st !== 'ko') {
+        this.transform = { form: changing, entering: !!form, elapsed: 0 };
+        this.strip([`${changing}-fx`], x, y - 68 * this.visualSize, .22, 168);
+      }
+      this.form = form;
+    }
+    const transform = this.transform;
+    const transitionFrame = transform && forms?.[transform.form]?.[
+      `${transform.form}-${transform.entering ? 'in' : 'out'}-${1 + Math.floor(transform.elapsed / .1)}`
+    ];
+    if (transform && (transform.elapsed += simDt) >= (transform.entering ? .3 : .2)) this.transform = undefined;
+    const redo = this.knockoutArt?.redo;
+    const formFrames = form ? forms?.[form] : undefined;
+    const heavyRelease = f.kit.weaponRelease === 2 || (followUpPhase === 2 && followUpFor(f.def.id)?.trigger === 'charged');
+    if (redo && (st !== this.lastState || followUpRelease)) {
+      const s = this.visualSize, ax = x + 46 * this.dir * s, ay = y - 70 * s;
+      if (st === 'recover') this.strip(heavyRelease ? ['charged-1', 'charged-2', 'charged-3'] : ['trail-1', 'trail-2', 'trail-3'], ax, ay, .05, 170);
+      if (st === 'cast' && f.casting === 'active' && !pilotCastPose(f.def.id, 0))
+        this.strip(['active-1', 'active-2', 'active-3', 'active-4', 'active-5', 'active-6'], ax, ay, Math.max(.06, f.stateDur / 6), 190);
+      if (st === 'cast' && f.casting === 'special') {
+        const step = Math.max(.07, f.stateDur / 5);
+        this.strip(['special-ground'], x, y, f.stateDur, 230, 'under');
+        this.strip(['special-back'], x, y - 70 * s, f.stateDur, 230, 'under');
+        this.strip(['special-1', 'special-2', 'special-3', 'special-end'], ax, ay, step, 220);
+      }
+    }
+    if (redo && st === 'charge' && (this.stripT -= dt) <= 0) {
+      this.stripT = .12;
+      this.strip([Math.floor(this.time / .12) % 2 ? 'charge-glow-2' : 'charge-glow-1'], x, y - 60 * this.visualSize, .12, 150);
     }
     this.lastState = st;
+    this.lastFollowUpPhase = followUpPhase;
     // bouncy hop gait: fighters are always travelling
     if (st !== 'stun' && st !== 'charge') {
       const spd = Math.hypot(f.vx, f.vy);
-      this.walkT += dt * (6 + spd * 0.025);
+      this.walkT += Math.min(travel, spd * dt * 1.5) * .075;
       const h = Math.abs(Math.sin(this.walkT));
       lift = h * 9;
       if (st === 'move') {
@@ -689,28 +770,61 @@ export class FighterView {
       else this.puppet.setChildIndex(this.arm, this.puppet.children.length - 1);
     }
 
+    let drawnFrame: Texture | undefined;
     if (this.motion) {
       const speed = Math.hypot(f.vx, f.vy);
       const pose = motionPose(st, f.stateT, this.walkT, speed, f.casting);
-      const variant = srVariant(f);
       const ssrPose = ssr && ssrCombatPose(st, f.stateT, this.walkT, speed, f.casting,
         this.shieldT > 0, this.hurtT > .12, ssr.poses, f.kit.ssrPose ?? 0);
-      const frame = (ssrPose ? ssr?.frames[ssrPose] : undefined) ??
+      const speedNow = Math.hypot(f.vx, f.vy);
+      const thrownNow = !!redo && speedNow > 560 && (st === 'stagger' || st === 'stun');
+      if (this.thrown && !thrownNow) this.getUpT = .22;
+      this.thrown = thrownNow;
+      if (this.getUpT > 0) this.getUpT -= dt;
+      const redoName = redoPose({
+        state: st, elapsed: f.stateT, duration: f.stateDur, casting: f.casting, speed, dashSpeed: f.def.speed * 1.6,
+        stride: this.walkT, time: this.time, heavyRelease, heavyHit: this.heavyHurt, followUpPhase,
+        dodging: this.dodgeT > 0, blocking: this.shieldT > 0, knocked: thrownNow, gettingUp: this.getUpT > 0 && st === 'move',
+        celebrating: this.celebrateT > 0, intro: now < .9 && st === 'move',
+      });
+      const cinematic = f.kit.ssrPose && ssrPose ? ssr?.frames[ssrPose] : undefined;
+      const castConnected = st === 'cast' &&
+        this.contactCast === (f.casting === 'special' ? `s${f.stats.specials}` : `a${f.stats.actives}`);
+      const timedSpecialFrame = Math.min(5, Math.floor(f.stateT / Math.max(.01, f.stateDur) * 6));
+      const specialFrame = castConnected ? Math.max(4, timedSpecialFrame) : timedSpecialFrame;
+      const architectPose = f.def.id === 'architect' && st === 'cast'
+        ? ARCHITECT_KIT_POSES[f.casting === 'active' ? 0 : specialFrame < 4 ? 1 : 2] : undefined;
+      const kitPose = architectPose ?? (st === 'cast' && f.casting === 'special'
+        ? REDO_SPECIAL_POSES[specialFrame] : skillPose(f, now, this.walkT, speed));
+      const authoredPose = st === 'cast' && f.casting === 'active' ? pilotCastPose(f.def.id, f.stateT) : undefined;
+      const kitFrame = followUpPhase ? undefined : authoredPose ? propTex(redoKitKey(f.def.id, authoredPose))
+        : kitPose ? propTex(redoKitKey(f.def.id, kitPose)) : undefined;
+      const bodyPose = authoredPose === 'active-ready' || authoredPose === 'active-cast' ? authoredPose
+        : castConnected ? f.casting === 'special' ? 'special-cast' : 'active-cast' : redoName;
+      const redoFrame = !cinematic ? transitionFrame ?? kitFrame ?? availableRedoPose(formFrames, bodyPose) ??
+        availableRedoPose(redo, bodyPose) ??
+        followUpFallback(formFrames, bodyPose) ?? followUpFallback(redo, bodyPose)
+        : undefined;
+      drawnFrame = redoFrame ?? cinematic;
+      const frame = drawnFrame ?? (ssrPose ? ssr?.frames[ssrPose] : undefined) ??
         (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
       if (this.motion.sprite.texture !== frame) {
         this.motion.sprite.texture = frame;
-        const mounted = variant === 'mounted' && !!this.knockoutArt?.sr?.frames.mounted;
-        this.motion.sprite.scale.set(ssr?.scale ?? (mounted ? 204 : 162) / frame.height);
-        if (ssr && frame.defaultAnchor) this.motion.sprite.anchor.copyFrom(frame.defaultAnchor);
+        const mounted = variant === 'mounted' && (!!formFrames || !!this.knockoutArt?.sr?.frames.mounted);
+        this.motion.sprite.scale.set((!redoFrame && ssr?.scale) || (mounted ? 204 : 162) / frame.height);
+        if (!redoFrame && ssr && frame.defaultAnchor) this.motion.sprite.anchor.copyFrom(frame.defaultAnchor);
+        else this.motion.sprite.anchor.set(.5, 1);
       }
       if (st === 'move' && speed < 25) lift = 0;
       lift *= ssr && f.kit.ssrPose ? 0 : 0.45;
       lean *= 0.45;
+      // drawn frames carry the motion: no squash, tilt or hop on top of them
+      if (drawnFrame) { tsx = tsy = 1; lean = 0; lift = 0; }
     }
 
     if (this.skillSprite && this.skillFrames) {
       const name = this.knockoutArt?.sr ? undefined : skillPose(f, now, this.walkT, Math.hypot(f.vx, f.vy), (pose) => !!this.skillFrames?.[pose]);
-      const frame = name ? this.skillFrames[name] : undefined;
+      const frame = !drawnFrame && name ? this.skillFrames[name] : undefined;
       this.skillSprite.visible = !!frame;
       this.skillTip = frame && name ? this.skillTips?.[name] : undefined;
       if (frame) {
@@ -730,7 +844,8 @@ export class FighterView {
       : this.sequenceKey;
     const poseKey = this.sequenceElapsed < this.sequenceDuration ? sequence
       : f.def.id === 'astronaut' && f.kit.srOrbit && st === 'move' && Math.hypot(f.vx, f.vy) < 25 ? 'sr-astronaut-float' : undefined;
-    const poseTexture = st !== 'ko' && poseKey ? propTex(poseKey) : undefined;
+    const poseTexture = st !== 'ko' && poseKey && !transitionFrame
+      ? propTex(redo ? redoKitKey(f.def.id, poseKey) : poseKey) : undefined;
     if (poseTexture) {
       if (!this.sequencePose) {
         this.sequencePose = new Sprite(poseTexture);
@@ -773,6 +888,22 @@ export class FighterView {
     const s = this.visualSize;
 
     // ---- KO ----
+    if (st === 'ko' && redo?.['ko-down'] && this.motion) {
+      this.koT = Math.min(1, this.koT + dt * 3.5);
+      const down = this.koT >= .42 ? redo['ko-down'] : redo['ko-fall'] ?? redo['ko-down'];
+      if (this.motion.sprite.texture !== down) this.motion.sprite.texture = down;
+      this.motion.sprite.visible = true;
+      this.puppet.visible = true;
+      this.puppet.rotation = 0;
+      this.puppet.position.y = -ssrLift;
+      this.puppet.scale.set(this.bodyS * this.dir, this.bodyS);
+      this.ring.alpha = this.guardArc.alpha = 0.25;
+      this.stars.clear();
+      this.glow.clear();
+      this.castRing.clear();
+      this.puppet.alpha = 0.92;
+      return;
+    }
     if (st === 'ko') {
       this.koT = Math.min(1, this.koT + dt * 3.5);
       const pose = this.knockoutArt?.knockout;
@@ -782,7 +913,7 @@ export class FighterView {
       if (pose && sprite && onFloor) {
         if (sprite.texture !== pose) sprite.texture = pose;
         if (ssr && pose.defaultAnchor) sprite.anchor.copyFrom(pose.defaultAnchor);
-        const size = s * (ssr?.scale ?? Math.min(148 / pose.width, 80 / pose.height));
+        const size = this.bodyS * (ssr?.scale ?? Math.min(148 / pose.width, 80 / pose.height));
         sprite.scale.set(size * this.dir, size);
         sprite.position.set(0, (ssr ? 0 : 6 - (1 - this.koT) * 5) - ssrLift);
         sprite.tint = 0xe6ddcf;
@@ -791,7 +922,7 @@ export class FighterView {
         if (sprite) sprite.visible = false;
         this.puppet.rotation = -1.45 * this.dir * ease(this.koT);
         this.puppet.position.y = -8 * Math.sin(this.koT * Math.PI) - ssrLift;
-        this.puppet.scale.set(s * this.dir, s);
+        this.puppet.scale.set(this.bodyS * this.dir, this.bodyS);
       }
       this.ring.alpha = this.guardArc.alpha = 0.25;
       this.stars.clear();
@@ -808,7 +939,8 @@ export class FighterView {
     this.koT = 0;
     this.puppet.visible = true;
     if (this.knockoutSprite) this.knockoutSprite.visible = false;
-    this.puppet.scale.set(s * this.sx * this.dir, s * this.sy);
+    const useDrawnPose = !!(drawnFrame || poseTexture);
+    this.puppet.scale.set(this.bodyS * (useDrawnPose ? 1 : this.sx) * this.dir, this.bodyS * (useDrawnPose ? 1 : this.sy));
     const knockLean = Math.max(-0.3, Math.min(0.3, f.vx * 0.0003));
     if (feel) {
       this.leanS += (lean - this.leanS) * Math.min(1, dt * (st === 'recover' && f.stateT < 0.06 ? 40 : 14));
@@ -819,7 +951,7 @@ export class FighterView {
       this.hurtT -= dt;
       hurtLean = this.hurtLean * Math.max(0, this.hurtT / 0.3);
     }
-    this.puppet.rotation = lean * this.dir + knockLean + hurtLean;
+    this.puppet.rotation = drawnFrame || poseTexture ? 0 : lean * this.dir + knockLean + hurtLean;
     if (this.smear && this.smearT > 0) {
       this.smearT -= dt;
       this.smear.alpha = Math.max(0, this.smearT / 0.12) * 0.5;
@@ -828,6 +960,7 @@ export class FighterView {
     this.puppet.position.y = -lift - ssrLift;
 
     // ---- flash ----
+    if (this.flashT > 0 && (drawnFrame || poseTexture)) this.flashT = 0; // the hit frames show the hit
     if (this.flashT > 0) {
       this.flashT -= dt;
       this.applyTint(this.flashT > 0.08 ? 0xffffff : 0xff6a5a, true);
@@ -915,6 +1048,31 @@ export class FighterView {
       for (let i = 0; i < 3; i++) {
         const a = this.time * 5 + (i * Math.PI * 2) / 3;
         this.stars.star(Math.cos(a) * 30 * s, -130 * s + Math.sin(a) * 9 * s, 5, 9, 4).fill(0xffe066).stroke({ width: 2, color: INK });
+      }
+    }
+
+    // ---- the dropped tool lies beside a disarmed fighter (redo art) ----
+    const disarmed = !!redo?.tool && f.statuses.some((x) => x.kind === 'disarm');
+    if (disarmed && !this.toolSprite) {
+      this.toolSprite = new Sprite(redo!.tool);
+      this.toolSprite.anchor.set(.5);
+      this.root.addChildAt(this.toolSprite, this.root.getChildIndex(this.puppet));
+    }
+    if (this.toolSprite) {
+      this.toolSprite.visible = disarmed;
+      this.toolSprite.scale.set(this.bodyS * .45 * this.dir, this.bodyS * .45 * DEPTH.k);
+      this.toolSprite.position.set(-38 * this.dir * s, -6);
+    }
+
+    // ---- kit counter pips (sim/meters.ts): the passive's build-up, visible over the hero ----
+    const meter = kitMeter(f, now);
+    if (meter) {
+      const gapX = (meter.max > 6 ? 7 : 9) * s, r = (meter.max > 6 ? 2.6 : 3.2) * s;
+      const y0 = -(this.bodyH + 24) * this.bodyS;
+      for (let i = 0; i < meter.max; i++) {
+        const px = (i - (meter.max - 1) / 2) * gapX;
+        const full = i < meter.value;
+        this.stars.circle(px, y0, r).fill({ color: full ? meter.color : 0x1d1712, alpha: full ? 1 : .55 }).stroke({ width: 1.4, color: INK });
       }
     }
 

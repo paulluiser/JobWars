@@ -66,7 +66,7 @@ export class ManualControls {
     });
     stage.addEventListener('pointerdown', (event) => {
       if (!this.enabled || this.pointer !== null || event.button !== 0 ||
-        !(event.target instanceof Element) || event.target.closest('button, #panel, #controls, #pvp-chat')) return;
+        !(event.target instanceof Element) || event.target.closest('button, #panel, #controls, #pvp-chat, #hud-inspector, .hud-rival-body')) return;
       const bounds = stage.getBoundingClientRect();
       const touch = event.pointerType === 'touch';
       if (touch ? event.clientX >= bounds.left + bounds.width / 2 : !this.stick.contains(event.target)) return;

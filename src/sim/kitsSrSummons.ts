@@ -3,6 +3,7 @@ import { hasSig } from './signatures';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 import type { Kit } from './kits';
 import { triggerPassive } from './passive';
+import { cancelCue, targetLost } from './srShared';
 import type { Sim } from './sim';
 import type { Fighter, Hazard } from './types';
 
@@ -13,10 +14,13 @@ const SUMMON_CAP = 2;
 const DRONE_RADIUS = 20;
 const DRONE_LIFE = 8.5;
 const DRONE_RANGE = 145;
+const RECALL_RANGE = 220;
 const PUPPET_RADIUS = 28;
 const PUPPET_REACH = 150;
 const FINALE_RADIUS = 125;
 const FINALE_DELAY = .55;
+const MIMIC_SHARE = .5;
+const ENCORE_LIFE = 3;
 
 const distance = (a: Point, b: Point) => dhypot(b.x - a.x, b.y - a.y);
 const direction = (a: Point, b: Point) => datan2(b.y - a.y, b.x - a.x);
@@ -49,16 +53,29 @@ function flightTargets(s: Sim, f: Fighter) {
 }
 
 function launchDrone(s: Sim, f: Fighter, target: Fighter, flank: number, twin: boolean) {
+  const lock: Record<string, number> = twin ? { lock: target.idx } : {};
   const heading = direction(f, target) + (flank ? -.9 : .9);
   const at = clampPoint(s, { x: f.x + dcos(heading) * 36, y: f.y + dsin(heading) * 36 }, DRONE_RADIUS);
   s.spawnHazard({
     kind: 'pursuit-drone', owner: f.idx, ...at, vx: 0, vy: 0, r: DRONE_RADIUS, life: DRONE_LIFE,
-    data: { flank, twin: Number(twin), nextShot: s.t + .35 + flank * .25 },
+    data: { flank, twin: Number(twin), nextShot: s.t + .35 + flank * .25, ...lock },
   });
   s.fx(twin ? 'premium' : 'premium-active', f.idx, target.idx, at.x, at.y, heading, .35, f.def.accent, 'sr-drone-launch');
 }
 
 const droneOperator: Kit = {
+  // Recall: a drone near Tiago flies into an incoming shot and is spent
+  interceptSwing(s, f, attacker, ranged) {
+    if (!ranged) return false;
+    const guard = summons(s, f, 'pursuit-drone')
+      .filter(h => distance(h, f) <= RECALL_RANGE)
+      .sort((a, b) => distance(a, f) - distance(b, f) || a.id - b.id)[0];
+    if (!guard) return false;
+    s.fx('burst', f.idx, attacker.idx, guard.x, guard.y, direction(guard, attacker), .3, f.def.accent, 'sr-drone-intercept');
+    s.note(f, 'RECALL', f.def.accent);
+    retire(s, guard);
+    return true;
+  },
   onLanded(s, f, rival, blocked) {
     if (blocked) return;
     const previous = f.kit.lastFlightTarget;
@@ -98,9 +115,23 @@ const droneOperator: Kit = {
     if (h.kind !== 'pursuit-drone') return;
     const owner = s.fighters[h.owner];
     if (!s.alive(owner)) { retire(s, h); return; }
+    // cancel state: an Overwatch twin whose target is lost returns to guard Tiago (ready to Recall)
+    if (h.data.lock !== undefined && !h.data.guard && targetLost(s, owner, s.fighters[h.data.lock])) {
+      h.data.guard = 1;
+      cancelCue(s, owner, 'RETURN TO BASE');
+    }
     const rivals = flightTargets(s, owner);
-    const target = rivals[h.data.flank] ?? rivals[0];
-    if (!target) { h.vx = h.vy = 0; return; }
+    const target = h.data.guard ? undefined : rivals[h.data.flank] ?? rivals[0];
+    if (!target) {
+      // hover beside Tiago
+      const home = clampPoint(s, { x: owner.x + (h.data.flank ? 46 : -46), y: owner.y - 30 }, h.r);
+      const gap = distance(h, home);
+      const speed = Math.min(310, gap / DT);
+      const heading = direction(h, home);
+      h.vx = gap > 1 ? dcos(heading) * speed : 0;
+      h.vy = gap > 1 ? dsin(heading) * speed : 0;
+      return;
+    }
 
     const gap = distance(h, target);
     const heading = direction(h, target);
@@ -179,8 +210,18 @@ const puppeteer: Kit = {
       s.afterCast(f, FINALE_DELAY, () => {
         if (!s.alive(f)) return;
         const caught = new Set<number>();
-        for (const h of live) {
-          if (h.dead) continue;
+        const standing = live.filter(h => !h.dead);
+        // cancel state: no rival left in reach when the strings snap, so the puppets take a bow and stay on stage
+        if (standing.length && !standing.some(h => puppetTargets(s, f, h, radius).length)) {
+          for (const h of standing) {
+            h.data.finalAct = 0;
+            h.data.nextPulse = s.t + .45;
+            h.life = h.age + ENCORE_LIFE;
+          }
+          cancelCue(s, f, 'CURTAIN CALL');
+          return;
+        }
+        for (const h of standing) {
           for (const rival of puppetTargets(s, f, h, radius)) {
             if (caught.has(rival.idx)) continue;
             caught.add(rival.idx);
@@ -201,6 +242,16 @@ const puppeteer: Kit = {
     const [target] = puppetTargets(s, owner, h, PUPPET_REACH);
     if (!target) return;
     h.data.nextPulse = s.t + 1.25;
+    // Mimic: a puppet repeats the last basic attack its marked rival made, at half strength
+    const threaded = s.has(target, 'mark') && (owner.kit[`threadUntil${target.idx}`] ?? 0) > s.t;
+    const swingAt = target.kit.lastSwingAt ?? -1;
+    if (threaded && swingAt > (h.data.mimicAt ?? -1) && s.t - swingAt <= 3 && (target.kit.lastSwingDmg ?? 0) > 0) {
+      h.data.mimicAt = swingAt;
+      s.fx('premium-active', owner.idx, target.idx, h.x, h.y, direction(h, target), .3, owner.def.accent, 'sr-puppet-mimic');
+      s.note(target, 'MIMIC', owner.def.accent);
+      s.trueDamage(owner, target, target.kit.lastSwingDmg * MIMIC_SHARE);
+      return;
+    }
     puppetPull(s, owner, h, target, .55, 150);
   },
 };

@@ -3,9 +3,10 @@ import type { FighterDef } from '../sim/types';
 import { portraitSvg } from './portrait';
 
 /** Portrait markup: the real PNG when the art pipeline has one, otherwise the SVG placeholder. */
-export function face(d: FighterDef, mode: 'bust' | 'icon' = 'icon', shout = false): string {
+export function face(d: FighterDef, mode: 'bust' | 'icon' | 'ko' | 'select' = 'icon', shout = false): string {
   const art = charArt(d.id);
-  const url = mode === 'bust' ? art?.bustUrl : art?.iconUrl;
-  if (url) return `<img src="${url}" alt="" draggable="false" class="art-${mode}">`;
-  return portraitSvg(d, mode, shout);
+  const kind = mode === 'bust' ? 'bust' : 'icon';
+  const url = mode === 'bust' || mode === 'select' ? art?.bustUrl : mode === 'ko' ? art?.koPortraitUrl ?? art?.iconUrl : art?.iconUrl;
+  if (url) return `<img src="${url}" alt="" draggable="false" class="art-${kind}">`;
+  return portraitSvg(d, kind, shout);
 }

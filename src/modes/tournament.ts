@@ -1,5 +1,6 @@
 import { Sim } from '../sim/sim';
 import type { FighterDef } from '../sim/types';
+import { MATCH_ARENA_SIZE, randomArena, resolveMatchArena, type ArenaChoice } from '../data/arenas';
 
 /**
  * Knockout bracket. Every match has its own seed, fixed when the bracket is drawn, so
@@ -24,13 +25,14 @@ export interface Tournament {
   format: Format;
   seed: number;
   rounds: Match[][];
+  arena?: ArenaChoice;
 }
 
 export const SIZES = [4, 8, 16] as const;
 
 const mix = (s: number, i: number) => ((Math.imul(s ^ (i * 0x9e3779b1), 0x85ebca6b) >>> 0) % 99999) + 1;
 
-export function createTournament(entries: Entry[], format: Format, seed: number): Tournament {
+export function createTournament(entries: Entry[], format: Format, seed: number, arena?: ArenaChoice): Tournament {
   const n = entries.length;
   if (![4, 8, 16].includes(n)) throw new Error(`a bracket needs 4, 8 or 16 entries, got ${n}`);
   const rounds: Match[][] = [];
@@ -44,7 +46,7 @@ export function createTournament(entries: Entry[], format: Format, seed: number)
     m.a = entries[i * 2];
     m.b = entries[i * 2 + 1];
   });
-  return { format, seed, rounds };
+  return { format, seed, rounds, arena };
 }
 
 export const roundName = (t: Tournament, r: number) => {
@@ -95,8 +97,9 @@ export function describe(sim: Sim) {
 }
 
 /** Simulate a match instantly (same seed, same result as watching it). */
-export function simulate(m: Match, byId: (id: string) => FighterDef): Sim {
-  const sim = new Sim([m.a!.map(byId), m.b!.map(byId)], m.seed);
+export function simulate(m: Match, byId: (id: string) => FighterDef, choice?: ArenaChoice): Sim {
+  const arena = choice === 'auto' || choice === undefined ? randomArena(m.seed) : resolveMatchArena(choice, [...m.a!, ...m.b!], m.seed);
+  const sim = new Sim([m.a!.map(byId), m.b!.map(byId)], m.seed, { arena, arenaSize: MATCH_ARENA_SIZE });
   while (!sim.over) sim.step();
   return sim;
 }

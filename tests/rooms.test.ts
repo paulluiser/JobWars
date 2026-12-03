@@ -3,18 +3,25 @@ import { Room, type RoomState } from '../src/net/roomState';
 import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
 import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
 import { byId } from '../src/data/roster';
+import { randomArena, resolveMatchArena } from '../src/data/arenas';
 import { draftTick, offersFor } from '../src/modes/gacha';
 import { loadoutOf, REVAMP } from '../src/modes/gachaDraft';
 import { SPECIAL } from '../src/sim/manual';
 
 const now = 10_000;
 const specialInput = { t: 'input', match: 1, x: 0, y: 0, buttons: SPECIAL } as const;
+function settleArena(room: Room) {
+  expect(room.act(0, { t: 'arena', match: room.match, choice: 'auto' }, now)).toBe(true);
+  expect(room.elapse(room.at)).toBe(true);
+}
+
 const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse', fighter = 'chef') => {
   const room = new Room(mode, now);
   room.sit(1000, now, 'blue');
   room.sit(1000, now, 'red');
   room.act(0, { t: 'lock', ids: [fighter], match: 1 }, now);
   room.act(1, { t: 'lock', ids: [opponent], match: 1 }, now);
+  settleArena(room);
   return room;
 };
 
@@ -28,7 +35,25 @@ function liveKeeperDraft() {
 }
 
 describe('authoritative room', () => {
-  it('hides the lineup until both lock, and supports rematching within the same room', () => {
+  it('publishes picking slates before lock while keeping the match lineup unfinalized', () => {
+    const room = new Room('classic1', now);
+    room.sit(1000, now, 'blue');
+    room.sit(1000, now, 'red');
+    expect(room.act(0, { t: 'preview', ids: ['chef'], match: 1 }, now)).toBe(true);
+    expect(room.view(1).pickingSlates).toEqual([['chef'], []]);
+    expect(room.view(1).ready).toEqual([false, false]);
+    expect(room.view(1).lineups).toBeNull();
+    expect(Room.restore(JSON.parse(JSON.stringify(room))).view(1).pickingSlates).toEqual([['chef'], []]);
+    expect(room.act(0, { t: 'preview', ids: ['invalid'], match: 1 }, now)).toBe(false);
+    expect(room.act(0, { t: 'preview', ids: [], match: 1 }, now)).toBe(true);
+    expect(room.view(1).pickingSlates).toEqual([[], []]);
+    room.act(0, { t: 'lock', ids: ['chef'], match: 1 }, now);
+    expect(room.act(0, { t: 'preview', ids: ['nurse'], match: 1 }, now)).toBe(false);
+    room.act(0, { t: 'unlock', match: 1 }, now);
+    expect(room.view(1).pickingSlates).toEqual([['chef'], []]);
+  });
+
+  it('finalizes the lineup when both lock and supports rematching within the same room', () => {
     const room = new Room('classic1', now);
     room.sit(1000, now, 'blue');
     room.sit(1050, now, 'red');
@@ -37,6 +62,12 @@ describe('authoritative room', () => {
     expect(room.view(1).mine).toEqual([]);
     expect(JSON.stringify(room.view(1))).not.toContain('blue');
     room.act(1, { t: 'lock', ids: ['nurse'], match: 1 }, now);
+    expect(room.phase).toBe('arena');
+    expect(room.act(1, { t: 'arena', match: 1, choice: 'hospital' }, now)).toBe(false);
+    expect(room.act(0, { t: 'arena', match: 1, choice: 'rail-yard' }, now)).toBe(false);
+    const seed = room.seed;
+    settleArena(room);
+    expect(room.view(1).arena).toBe(randomArena(seed));
     expect(room.view(0).lineups).toEqual([['chef'], ['nurse']]);
     room.elapse(room.alarmAt);
     expect(room.phase).toBe('result');
@@ -73,6 +104,7 @@ describe('authoritative room', () => {
     expect(room.act(1, { t: 'lock', ids: ['nurse'], match: 1 }, now)).toBe(true);
     expect(room.view(0).lineups).toBeNull();
     expect(room.act(0, { t: 'lock', ids: ['builder'], match: 1 }, now)).toBe(true);
+    settleArena(room);
     expect(room.view(0).lineups).toEqual([['builder'], ['nurse']]);
     expect(room.act(0, { t: 'unlock', match: 1 }, now)).toBe(false);
   });
@@ -171,6 +203,7 @@ describe('authoritative room', () => {
   it('detects a Gacha knockout at an unreported surge boundary', () => {
     const room = locked('gacha1', 'builder');
     room.seed = 18;
+    room.arena = 'meteor-basin';
     for (let phase = 0; phase < 18 && room.phase !== 'result'; phase++) {
       room.elapse(room.alarmAt);
     }
@@ -308,6 +341,7 @@ describe('invite-only battle royale rooms', () => {
     expect(room.act(0, { t: 'start', match: 1 }, now, present)).toBe(false);
     expect(room.act(2, { t: 'lock', ids: ['electrician'], match: 1 }, now)).toBe(true);
     expect(room.act(0, { t: 'start', match: 1 }, now, present)).toBe(true);
+    settleArena(room);
     expect(room.view(0).lineups?.[2]).toEqual(['electrician']);
     expect(room.act(2, { t: 'unlock', match: 1 }, now)).toBe(false);
   });
@@ -329,6 +363,7 @@ describe('invite-only battle royale rooms', () => {
     expect(room.act(1, start, now, [true, true, true])).toBe(false);
     expect(room.act(0, start, now, [true, true, false])).toBe(false);
     expect(room.act(0, start, now, [true, true, true])).toBe(true);
+    settleArena(room);
     expect(room.view(0).lineups).toEqual([['chef'], ['nurse'], ['builder'], [], []]);
     expect(room.sit(1000, now, 'late')).toBeNull();
   });
@@ -354,6 +389,7 @@ describe('invite-only battle royale rooms', () => {
       expect(room.act(team, { t: 'lock', ids: [royaleJobs[team]], match: 1 }, now)).toBe(true);
     }
     expect(room.act(0, start, now, seats.map(() => true))).toBe(true);
+    settleArena(room);
     room.seed = 2;
     const view = room.view(0);
     const sim = roomSimulation(view);
@@ -375,6 +411,7 @@ describe('invite-only battle royale rooms', () => {
     const seats = [0, 1, 2, 3] as const;
     for (const team of seats) room.act(team, { t: 'lock', ids: [royaleJobs[team]], match: 1 }, now);
     room.act(0, start, now, seats.map(() => true));
+    settleArena(room);
     room.elapse(room.alarmAt);
     expect(room.phase).toBe('result');
     for (const team of [0, 1, 3] as const) room.act(team, { t: 'rematch', match: 1 }, room.at);
@@ -392,6 +429,7 @@ describe('invite-only battle royale rooms', () => {
     const seats = [0, 1, 2] as const;
     for (const team of seats) room.act(team, { t: 'lock', ids: [royaleJobs[team]], match: 1 }, now);
     room.act(0, start, now, seats.map(() => true));
+    settleArena(room);
     room.elapse(room.alarmAt);
     expect(room.phase).toBe('result');
     room.act(0, { t: 'rematch', match: 1 }, room.at);
@@ -410,7 +448,9 @@ describe('invite-only battle royale rooms', () => {
       expect(room.act(team, { t: 'lock', ids: [royaleJobs[team]], match: 1 }, now)).toBe(true);
     }
     expect(room.act(0, start, now, [true, false, true, true, true])).toBe(true);
+    settleArena(room);
     room.seed = 2;
+    room.arena = resolveMatchArena('auto', seats.map(team => royaleJobs[team]), room.seed);
     expect(room.view(0).eligible).toEqual([...seats]);
     const offers = seats.map((team) => offersFor(room.seed, team, 0, 0, [byId(royaleJobs[team])!], {}, 'royale'));
     expect(offers.every((cards) => cards.every((card) => (card as { family?: string }).family === 'tool'))).toBe(true);

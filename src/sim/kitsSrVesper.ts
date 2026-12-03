@@ -1,11 +1,13 @@
 import { DT } from './constants';
 import { hasSig } from './signatures';
-import { dhypot } from './dmath';
+import { datan2, dhypot } from './dmath';
 import type { Kit } from './kits';
 import type { Sim } from './sim';
+import { cancelCue, targetLost } from './srShared';
 import type { Hazard } from './types';
 
 const STAR_CAP = 3;
+const datan = (from: { x: number; y: number }, to: { x: number; y: number }) => datan2(to.y - from.y, to.x - from.x);
 const FALL_DELAY = .55;
 const CORE_LIFE = 14;
 const WELL_TIME = .90;
@@ -19,15 +21,33 @@ export const SR_VESPER_KIT: Kit = {
   init(_sim, f) {
     f.kit.vesperStars = 0;
     f.kit.vesperHits = 0;
+    f.kit.vesperConstellation = 0;
   },
 
   onLanded(sim, f, _target, blocked) {
-    if (blocked || f.kit.weaponRelease === 2 || !sim.alive(f) || f.kit.vesperStars >= STAR_CAP + (hasSig(f, 'clear-skies') ? 1 : 0)) return;
+    // while the Constellation orbits, its stars are spent as shields and no new star is stored
+    const cap = STAR_CAP + (hasSig(f, 'clear-skies') ? 1 : 0);
+    if (blocked || f.kit.weaponRelease === 2 || !sim.alive(f) || f.kit.vesperConstellation || f.kit.vesperStars >= cap) return;
     f.kit.vesperHits++;
     if (f.kit.vesperHits < 3) return;
     f.kit.vesperHits = 0;
     f.kit.vesperStars++;
     sim.note(f, 'STAR STORED', f.def.accent);
+    if (f.kit.vesperStars >= cap) {
+      f.kit.vesperConstellation = 1;
+      sim.note(f, 'CONSTELLATION', f.def.accent);
+      sim.fx('burst', f.idx, f.idx, f.x, f.y, 0, .4, f.def.accent, 'sr-constellation');
+    }
+  },
+
+  // Constellation: a full store of stars orbits Vesper; each one absorbs a basic attack and is spent
+  interceptSwing(sim, f, attacker) {
+    if (!f.kit.vesperConstellation || f.kit.vesperStars <= 0) return false;
+    f.kit.vesperStars--;
+    if (f.kit.vesperStars <= 0) f.kit.vesperConstellation = 0;
+    sim.fx('burst', f.idx, attacker.idx, f.x, f.y, datan(attacker, f), .3, f.def.accent, 'sr-star-shield');
+    sim.note(f, 'STAR SHIELD', f.def.accent);
+    return true;
   },
 
   active: {
@@ -39,6 +59,7 @@ export const SR_VESPER_KIT: Kit = {
       const stars = f.kit.vesperStars;
       const radius = 66 + 10 * stars;
       f.kit.vesperStars = 0;
+      f.kit.vesperConstellation = 0;
 
       sim.warnArea(f, x, y, radius, FALL_DELAY);
       sim.fx('drop', f.idx, target.idx, x, y, 0, FALL_DELAY, f.def.accent, 'falling-star');
@@ -94,6 +115,16 @@ export const SR_VESPER_KIT: Kit = {
       return;
     }
     if (hazard.kind === 'stellar-core') return;
+
+    // cancel state: the well's target is lost and no rival is inside, so the black hole condenses into a new star core
+    const primary = hazard.data.primary >= 0 ? sim.fighters[hazard.data.primary] : undefined;
+    if (primary && targetLost(sim, f, primary) &&
+      !sim.enemiesOf(f).some((rival) => !sim.untargetable(rival) && dhypot(rival.x - hazard.x, rival.y - hazard.y) <= hazard.r + rival.def.radius)) {
+      closeHazard(sim, hazard, 'expire');
+      sim.spawnHazard({ kind: 'stellar-core', owner: f.idx, x: hazard.x, y: hazard.y, vx: 0, vy: 0, r: 26, life: CORE_LIFE });
+      cancelCue(sim, f, 'NEW STAR');
+      return;
+    }
 
     if (hazard.age + 1e-9 >= hazard.life) {
       closeHazard(sim, hazard, 'trigger');

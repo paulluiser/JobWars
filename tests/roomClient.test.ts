@@ -79,6 +79,8 @@ describe('room reconnect', () => {
     const first = TestSocket.sockets[0];
     room.act(0, { t: 'lock', match: 1, ids: ['chef'] }, 1000);
     room.act(1, { t: 'lock', match: 1, ids: ['nurse'] }, 1000);
+    room.act(0, { t: 'arena', match: 1, choice: 'hospital' }, 1000);
+    room.elapse(room.at);
     first.snapshot(room.view(0));
     const client = await open;
     const receive = vi.fn();

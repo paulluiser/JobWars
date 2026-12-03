@@ -1,4 +1,5 @@
 import { ROSTER } from '../data/roster';
+import { SELECTABLE_ARENAS } from '../data/arenas';
 import { posterUrl } from '../render/art';
 import { face } from './face';
 
@@ -39,7 +40,7 @@ export class TitleScreen {
       <div class="t-logo">
         <div class="t-word">${letters('JOB', 'l1', 0)}</div>
         <div class="t-word wars">${letters('WARS', 'l2', 3)}</div>
-        <div class="t-tag">50 real jobs. Seven arenas. No overtime pay.</div>
+        <div class="t-tag">${ROSTER.length} real jobs. ${SELECTABLE_ARENAS.length} arenas. No overtime pay.</div>
       </div>
       <button class="t-start">Tap to start</button>
       <div class="t-foot"><span>PvP · Gacha · Story · Tag Team</span><span>Sound effects: Oculus Audio Pack 01 (CC BY 4.0)</span></div>`;

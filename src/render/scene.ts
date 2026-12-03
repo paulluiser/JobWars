@@ -1,10 +1,13 @@
+import { groundDepth } from './depthOrder';
+import { redoCueName, redoKitKey } from './redoKit';
 import { ACTIVE_HAZARD_ART, skillArtKey } from './skillSheet';
 import { COMBAT_PACE, DT } from '../sim/constants';
 import { GORILLA_SLAM_TIME, SSR_ACTOR } from '../sim/kitsSsr';
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { arenaArt, propTex, type ArenaArt } from './art';
-import { DEFAULT_ARENA, type ArenaId } from '../data/arenas';
+import { arenaArt, propTex, warmArena, type ArenaArt } from './art';
+import { DEFAULT_ARENA, isArenaId, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
+import { drawArenaFeatures, ArenaFeatureSprites } from './arenaFeatures';
 import { ARENA_W, TAG_SCALE } from '../sim/constants';
 import { TOOLS } from '../data/cardFamilies';
 import type { Sim } from '../sim/sim';
@@ -40,6 +43,20 @@ const WALL_H = 110;
 // Projected adult silhouette lengths relative to Calder's 154px idle at normal duel scale.
 const ANIMAL_SIZE: Record<string, number> = { rhino: 312, gorilla: 177, macaw: 104 };
 
+const DOG_KIT_POSE: Record<string, string> = {
+  flinch: 'hit', lunge: 'attack-strike', anticipate: 'attack-ready', brace: 'attack-recover',
+};
+
+const KIT_HAZARD_ART: Partial<Record<Sim['hazards'][number]['kind'], [name: string, size: number, floor?: boolean]>> = {
+  'sr-decoy': ['decoy', 118], 'sr-steam': ['quench-steam', 0, true], 'sr-skeleton': ['full-skeleton', 132],
+  'sr-banner': ['royal-banner', 112],
+  bloom: ['bloom-pickup', 60], greenhouse: ['greenhouse-bed-decal', 0, true],
+  'survey-stake': ['survey-stake', 52], speaker: ['speaker', 74],
+  'ssr2-snare': ['snare-trap', 0, true], 'ssr2-rubble': ['crumbling-floor-rings', 0, true],
+  'ssr2-blocks': ['marble-blocks', 0, true], 'ssr2-tile': ['infection-floor-tiles', 0, true],
+  'ssr2-bot': ['bolt-idle-1', 68], 'ssr2-wheel': ['roulette-wheel-floor-decal', 0, true],
+};
+
 type SsrLayer = Extract<SimEvent, { type: 'ssr-layer' }>;
 
 /** Pixi scene: square arena (a box the fighters bounce around in), y-sorted entities, camera. */
@@ -57,6 +74,9 @@ export class Scene {
   private ssrBack = new Container();
   private ssrLayers: { cue: SsrLayer; sprite?: Sprite }[] = [];
   private groundLayer!: Container;
+  private terrainFloor = new Graphics();
+  private terrainAir = new Graphics();
+  private terrainSprites = new ArenaFeatureSprites();
   private reachRings = TEAM_COLORS.map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
   views: FighterView[] = [];
@@ -66,6 +86,7 @@ export class Scene {
   private camX = ARENA_W / 2;
   private camY = ARENA_W / 2;
   private zoom = 1;
+  hudInsets?: { top: number; bottom: number };
   focus: { x: number; y: number; zoomMul: number } | null = null;
 
   constructor(private juice: Juice) {}
@@ -86,8 +107,10 @@ export class Scene {
     this.app.canvas.id = 'game-canvas';
     parent.prepend(this.app.canvas);
     this.entities.sortableChildren = true;
+    this.ssrBack.addChild(this.terrainAir, this.terrainSprites.layer);
     const groundFx = new Container();
     this.groundLayer = groundFx;
+    groundFx.addChild(this.terrainFloor);
     for (const { ring } of this.reachRings) {
       ring.visible = false;
       groundFx.addChild(ring);
@@ -119,16 +142,27 @@ export class Scene {
     ring.alpha = cue.opacity;
   }
 
+  private get arenaPainting() {
+    return this.arena?.variants?.[this.layout] ?? this.arena;
+  }
+
   get arenaId() {
     return this.arena?.name ?? DEFAULT_ARENA;
   }
 
   setArena(id: ArenaId) {
     const art = arenaArt(id) ?? arenaArt();
-    if (art === this.arena) return;
-    this.arena = art;
-    this.drawArena();
-    this.snapCamera();
+    if (art !== this.arena) {
+      this.arena = art;
+      this.drawArena();
+      this.snapCamera();
+    }
+    const layout = this.layout;
+    void warmArena(id, layout).then(() => {
+      if (this.arena !== art || this.layout !== layout) return;
+      this.drawArena();
+      this.snapCamera();
+    });
   }
 
   setLayout(layout: Layout, portraitH = 1920) {
@@ -137,13 +171,15 @@ export class Scene {
     this.portraitH = portraitH;
     const L = layoutDims(layout, portraitH);
     this.app.renderer.resize(L.w, L.h);
+    this.drawArena();
     this.snapCamera();
+    this.setArena(isArenaId(this.arenaId) ? this.arenaId : DEFAULT_ARENA);
   }
 
   /** Zoom + centre that fit the whole box into the layout's arena rect. */
   private fit() {
     const L = layoutDims(this.layout, this.portraitH);
-    const art = this.arena;
+    const art = this.arenaPainting;
     let worldW = this.arenaSize + 90;
     let worldH = this.arenaSize + WALL_H + 70;
     let cx = this.arenaSize / 2;
@@ -151,23 +187,36 @@ export class Scene {
     if (art) {
       // frame most of the painting (its walls and props), centred on the image
       const W = this.arenaSize / art.floor.w, H = this.arenaSize / art.floor.h;
-      worldW = W * 0.94;
-      worldH = H * 0.94;
+      worldW = W;
+      worldH = H;
       cx = -art.floor.x * W + W / 2;
       cy = -art.floor.y * H + H / 2;
     }
-    const zoom = Math.min(L.arena.w / worldW, L.arena.h / (worldH * DEPTH.k));
+    const full = !!this.arena?.variants?.[this.layout];
+    let zoom = full ? Math.max(L.w / worldW, L.h / (worldH * DEPTH.k)) * 1.012
+      : Math.min(L.arena.w / worldW, L.arena.h / (worldH * DEPTH.k));
     // portrait phones are taller than the square box: keep it right under the HUD and leave the spare
     // height below it (controls, manual joystick) instead of splitting it into two dead bands
-    const ah = this.layout === 'portrait' ? Math.min(L.arena.h, worldH * DEPTH.k * zoom) : L.arena.h;
-    return { zoom, cx, cy, worldW, worldH, aw: L.arena.w, ah, sx: L.arena.x + L.arena.w / 2, sy: L.arena.y + ah / 2 };
+    const ah = full ? L.h : this.layout === 'portrait' ? Math.min(L.arena.h, worldH * DEPTH.k * zoom) : L.arena.h;
+    let sy = full ? L.h / 2 : L.arena.y + ah / 2;
+    if (this.hudInsets) {
+      const top = (this.hudInsets.top + .009) * L.h;
+      const bottom = (1 - this.hudInsets.bottom - .009) * L.h;
+      if (bottom - top > L.h * .2) {
+        // Keep launch poses above the rear edge and leave clearance at the front wall.
+        const headroom = 90;
+        const front = this.arenaSize + 62;
+        zoom = Math.min(zoom, (bottom - top) / ((front + headroom) * DEPTH.k));
+        const minY = top + (cy + headroom) * DEPTH.k * zoom;
+        const maxY = bottom - (front - cy) * DEPTH.k * zoom;
+        sy = Math.max(minY, Math.min(sy, maxY));
+      }
+    }
+    return { zoom, cx, cy, worldW, worldH, aw: full ? L.w : L.arena.w, ah, sx: L.w / 2, sy };
   }
 
   private snapCamera() {
     const f = this.fit();
-    // where the arena ends, as a share of the stage height, so DOM controls can sit just below it
-    const L = layoutDims(this.layout, this.portraitH);
-    this.app.canvas.parentElement?.style.setProperty('--arena-bottom', `${(((f.sy + f.ah / 2) / L.h) * 100).toFixed(2)}%`);
     this.camX = f.cx;
     this.camY = f.cy;
     this.zoom = f.zoom;
@@ -178,10 +227,17 @@ export class Scene {
     for (const c of this.floor.removeChildren()) c.destroy();
     this.lunarBackdrop = undefined;
     this.lunarFade = 0;
-    const art = this.arena;
+    const art = this.arenaPainting;
+    const full = !!this.arena?.variants?.[this.layout];
+    this.app.canvas.parentElement?.classList.toggle('arena-fullscreen', full);
     // painted floor is wider than deep (3/4 view): squash the world instead of stretching the art
-    DEPTH.k = art ? Math.max(0.55, Math.min(1, art.floor.h / art.floor.w)) : 1;
+    DEPTH.k = art ? Math.max(0.55, Math.min(1, art.floor.h / art.floor.w * art.texture.height / art.texture.width)) : 1;
     if (art) {
+      if (full) {
+        // Match the viewport with the outer scenery while keeping every floor edge on screen.
+        const { w, h } = layoutDims(this.layout, this.portraitH);
+        DEPTH.k = h / w * art.floor.h / art.floor.w;
+      }
       const pad = 1400;
       const bg = new Graphics().rect(-pad, -pad, this.arenaSize + pad * 2, this.arenaSize + pad * 2).fill(0x2c3a2a);
       // stretch the image so its floor rect (fractions of the image) lands exactly on the sim arena
@@ -189,7 +245,18 @@ export class Scene {
       sp.width = this.arenaSize / art.floor.w;
       sp.height = this.arenaSize / art.floor.h;
       sp.position.set(-art.floor.x * sp.width, -art.floor.y * sp.height);
-      this.floor.addChild(bg, sp);
+      this.floor.addChild(bg);
+      if (full) {
+        // Reflect the outer scenery into the extra viewport space as the HUD framing shifts.
+        for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+          if (!dx && !dy) continue;
+          const edge = new Sprite(art.texture);
+          edge.scale.set(sp.scale.x * (dx ? -1 : 1), sp.scale.y * (dy ? -1 : 1));
+          edge.position.set(sp.x + (dx > 0 ? 2 * sp.width : 0), sp.y + (dy > 0 ? 2 * sp.height : 0));
+          this.floor.addChild(edge);
+        }
+      }
+      this.floor.addChild(sp);
       return;
     }
     const g = new Graphics();
@@ -270,7 +337,7 @@ export class Scene {
    * Painted body for a hazard (from the props sheet), standing on (x, y) at `size` px wide,
    * upright on the squashed floor. Returns false when there's no art, so the shape fallback draws.
    */
-  private propFor(h: { id: number; kind: string }, name: string, x: number, y: number, size: number, layer: Container, o: { rot?: number; alpha?: number; anchorY?: number; scale?: number } = {}) {
+  private propFor(h: { id: number; kind: string }, name: string, x: number, y: number, size: number, layer: Container, o: { rot?: number; alpha?: number; anchorY?: number; scale?: number; groundY?: number } = {}) {
     const tex = propTex(name);
     if (!tex) return false;
     let sp = this.hazardProps.get(h.id);
@@ -279,14 +346,16 @@ export class Scene {
       this.hazardProps.set(h.id, sp);
       layer.addChild(sp);
     }
+    if (sp.parent !== layer) layer.addChild(sp);
     if (sp.texture !== tex) sp.texture = tex;
     sp.anchor.set(0.5, o.anchorY ?? 0.85);
     const k = (size / Math.max(tex.width, tex.height)) * (o.scale ?? 1);
     sp.scale.set(k, k / DEPTH.k);
+    sp.visible = true;
     sp.position.set(x, y);
     sp.rotation = o.rot ?? 0;
     sp.alpha = o.alpha ?? 1;
-    sp.zIndex = y + 1;
+    sp.zIndex = groundDepth(o.groundY ?? y, 8 + h.id % 8);
     return true;
   }
   private time = 0;
@@ -306,7 +375,7 @@ export class Scene {
         layer.sprite?.destroy();
         return false;
       }
-      const texture = propTex(skillArtKey(a.def.id, cue.prop));
+      const texture = propTex(skillArtKey(a.def.id, cue.prop)) ?? propTex(redoKitKey(a.def.id, redoCueName(cue.prop)));
       if (!texture) return true;
       if (!layer.sprite) {
         layer.sprite = new Sprite(texture);
@@ -364,10 +433,12 @@ export class Scene {
       if (!g) {
         g = new Graphics();
         this.hazardViews.set(h.id, g);
-        const layer = h.data.device ? (h.kind === 'zone' ? this.groundLayer : this.entities) : ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam', 'puppet', 'pursuit-drone', 'stellar-core', 'gravity-well', 'sr-weather', 'sr-remedy', 'sr-fossil', 'sr-bulldog', 'sr-orbit'].includes(h.kind) ? this.groundLayer : ['wall', 'turret'].includes(h.kind) ? this.entities : this.overFx;
+        const layer = h.data.device ? (h.kind === 'zone' ? this.groundLayer : this.entities) : ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam', 'puppet', 'pursuit-drone', 'stellar-core', 'gravity-well', 'sr-weather', 'sr-remedy', 'sr-fossil', 'sr-bulldog', 'sr-orbit', 'sr-steam', 'sr-banner', 'blueprint', 'bloom', 'greenhouse', 'clock-face', 'scent', 'survey-stake', 'map-pin', 'beacon'].includes(h.kind) ? this.groundLayer : ['wall', 'turret', 'signal-post', 'customs-gate', 'speaker', 'sr-decoy', 'sr-skeleton'].includes(h.kind) ? this.entities : this.overFx;
         layer.addChild(g);
       }
       g.clear();
+      const previousProp = this.hazardProps.get(h.id);
+      if (previousProp) previousProp.visible = false;
       if (h.data.device) {
         this.drawDevice(g, h, sim);
         continue;
@@ -380,6 +451,13 @@ export class Scene {
         const lift = h.age < 0.15 ? (1 - h.age / 0.15) * 40 : 0;
         const blink = armed && Math.sin(this.time * 14) > 0;
         const k = 1 / DEPTH.k; // keep the box upright on the squashed floor
+        // two armed traps of the same Electrician are joined by a crackling live wire
+        const mate = armed && sim.hazards.find((o) => o !== h && o.owner === h.owner && o.kind === 'trap' && !o.dead && o.age >= ARM);
+        if (mate && h.id < mate.id) {
+          const jit = Math.sin(this.time * 40 + h.id) * 4;
+          g.moveTo(h.x, h.y).lineTo((h.x + mate.x) / 2, (h.y + mate.y) / 2 + jit).lineTo(mate.x, mate.y)
+            .stroke({ width: 3, color: 0xfff27a, alpha: .55 + .35 * Math.abs(Math.sin(this.time * 23)) });
+        }
         if (armed) {
           const pulse = (this.time * 1.6) % 1;
           g.ellipse(h.x, h.y, h.r * (0.6 + pulse * 0.6), h.r * 0.4 * (0.6 + pulse * 0.6) * k).stroke({ width: 3, color: 0xfff27a, alpha: 0.7 * (1 - pulse) });
@@ -461,9 +539,9 @@ export class Scene {
         const x = h.x + dx, y = h.y - lift * k;
         g.ellipse(x, h.y, 12 * size, 5 * size).fill({ color: 0x000000, alpha: .18 });
         if (evo) g.circle(x, y, 17 * size).stroke({ width: 2, color: GOLD, alpha: .45 + .25 * Math.sin(t * 5) });
-        g.zIndex = h.y - 40;
+        g.zIndex = groundDepth(h.y - 40);
         if (this.propFor(h, key, x, y, 40 * size, this.entities, { anchorY: .5, alpha: fade })) {
-          this.hazardProps.get(h.id)!.zIndex = owner.y - 1; // always behind its fighter
+          this.hazardProps.get(h.id)!.zIndex = groundDepth(owner.y, -1); // always behind its fighter
           break;
         }
         g.circle(x, y, 11 * size).fill(tint).stroke({ width: evo ? 3.5 : 2.5, color: evo ? GOLD : INK });
@@ -475,7 +553,7 @@ export class Scene {
         const foe = sim.foeOf(owner);
         const flipX = foe && foe.x < h.x ? -1 : 1;
         g.ellipse(h.x, h.y, 22 * size, 9 * size).fill({ color: 0x000000, alpha: .25 }).stroke({ width: 2, color: team, alpha: .7 });
-        g.zIndex = h.y;
+        g.zIndex = groundDepth(h.y, 8 + h.id % 8);
         if (this.propFor(h, key, h.x, h.y, 58 * size, this.entities, { alpha: fade }) || this.propFor(h, 'turret', h.x, h.y, 52 * size, this.entities, { alpha: fade })) {
           const sp = this.hazardProps.get(h.id)!;
           sp.scale.x = Math.abs(sp.scale.x) * flipX;
@@ -490,7 +568,7 @@ export class Scene {
         const pulse = (t * 1.2 + h.id * .1) % 1;
         g.ellipse(h.x, h.y, h.r * (.6 + pulse * .5), h.r * .4 * (.6 + pulse * .5)).stroke({ width: 2, color: 0x52b56a, alpha: .6 * (1 - pulse) * fade });
         if (evo) g.ellipse(h.x, h.y, h.r, h.r * .45).fill({ color: 0x52b56a, alpha: .16 * fade }).stroke({ width: 2.5, color: GOLD, alpha: .7 * fade });
-        g.zIndex = h.y;
+        g.zIndex = groundDepth(h.y, 8 + h.id % 8);
         if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
         g.roundRect(h.x - 13 * size, h.y - 18 * size * k, 26 * size, 18 * size * k, 4).fill(0xffffff).stroke({ width: 2.5, color: evo ? GOLD : INK });
         g.rect(h.x - 2.5, h.y - 15 * size * k, 5, 12 * size * k).fill(0xe63946);
@@ -499,7 +577,7 @@ export class Scene {
       }
       case 'wet-sign': {
         g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0x6fc3ff, alpha: .22 * fade }).stroke({ width: 2, color: 0x9fd8ff, alpha: .55 * fade });
-        g.zIndex = h.y;
+        g.zIndex = groundDepth(h.y, 8 + h.id % 8);
         if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
         g.poly([h.x, h.y - 34 * size * k, h.x - 13 * size, h.y, h.x + 13 * size, h.y]).fill(0xffd60a).stroke({ width: 2.5, color: evo ? GOLD : INK });
         g.rect(h.x - 1.5, h.y - 24 * size * k, 3, 10 * k).fill(INK);
@@ -528,8 +606,13 @@ export class Scene {
     const INK = 0x2a1d14;
     g.alpha = 1;
     const owner = sim.fighters[h.owner].def.id;
+    const kitArt = (part: string, fallback: string) => {
+      const key = redoKitKey(owner, part);
+      return propTex(key) ? key : fallback;
+    };
     const active = skillArtKey(owner, 'active-effect');
     const painted = ACTIVE_HAZARD_ART[h.kind] === owner && propTex(active);
+    this.drawKitObject(g, h, sim);
     switch (h.kind) {
       case 'ssr-actor': {
         const kind = h.data.actor;
@@ -560,7 +643,7 @@ export class Scene {
         const angle = blade ? (h.data.motion ?? h.data.heading) + h.age * 17 : 0;
         if (!blade && !bee || hives) g.ellipse(h.x, h.y, h.r * .85, h.r * .27 * k).fill({ color: team, alpha: .23 });
         if (this.propFor(h, skillArtKey(owner, name), h.x, y, size, hives || gorilla || rhino ? this.entities : this.overFx,
-          { rot: angle, anchorY: blade || bee || macaw ? .5 : .93 })) {
+          { rot: angle, anchorY: blade || bee || macaw ? .5 : .93, groundY: h.y })) {
           const sprite = this.hazardProps.get(h.id)!;
           if (!blade && !hives) sprite.scale.x = Math.abs(sprite.scale.x) * (Math.cos(h.data.heading) >= 0 ? 1 : -1);
         } else g.circle(h.x, y, h.r * .67).stroke({ color: team, width: 3 });
@@ -581,9 +664,15 @@ export class Scene {
             : (h.data.recoverUntil ?? 0) > sim.t ? 'sr-bulldog-brace'
             : moving ? 'sr-bulldog-run-' + step : 'sr-bulldog-idle'
           : `sr-fossil-${['jaw', 'tail', 'claw'][h.data.shape]}-idle`;
+        const pose = dog ? name.slice('sr-bulldog-'.length) : '';
+        const dogRedo = h.age < .15 ? 'spawn' : (h.data.hp ?? 1) <= 0 ? 'defeat'
+          : pose === 'idle' ? `idle-${1 + Math.floor(t * 3) % 2}`
+          : pose.startsWith('run-') ? `move-${1 + Math.floor(t * 10 + h.id) % 4}`
+          : DOG_KIT_POSE[pose];
+        const art = dog && dogRedo ? kitArt(`bulldog-${dogRedo}`, name) : name;
         const team = TEAM_COLORS[sim.fighters[h.owner].team];
         g.ellipse(h.x, h.y, 24, 11 * k).fill({ color: 0, alpha: .22 }).stroke({ color: team, width: 2, alpha: .8 });
-        if (this.propFor(h, name, h.x, h.y, dog ? 62 : 76, this.entities, { anchorY: .94 })) {
+        if (this.propFor(h, art, h.x, h.y, dog ? 62 : 76, this.entities, { anchorY: .94 })) {
           const sprite = this.hazardProps.get(h.id)!;
           sprite.scale.x = Math.abs(sprite.scale.x) * facing;
         } else g.circle(h.x, h.y - 18 * k, 14).fill(dog ? 0xc7a588 : 0x9de8d6).stroke({ color: INK, width: 3 });
@@ -638,8 +727,13 @@ export class Scene {
         const body = h.data.slot ? 'sr-puppet-blue' : 'sr-puppet-red';
         const lunge = h.data.nextPulse - sim.t > 1.03;
         const pose = h.data.finalAct || lunge ? body + '-lunge' : body;
+        const form = h.data.slot ? 'blue' : 'red';
+        const moving = Math.abs(h.vx) + Math.abs(h.vy) > 25;
+        const action = h.age < .15 ? 'spawn' : (h.data.hp ?? 1) <= 0 ? 'defeat' : h.data.finalAct || lunge ? 'attack-strike'
+          : moving ? `move-${1 + Math.floor(t * 10) % 4}` : `idle-${1 + Math.floor(t * 3) % 2}`;
+        const art = kitArt(`puppet-${form}-${action}`, propTex(pose) ? pose : body);
         g.ellipse(h.x, h.y, 23, 11 * k).fill({ color: 0, alpha: .22 }).stroke({ color, width: 2.5 });
-        if (!this.propFor(h, propTex(pose) ? pose : body, h.x, h.y, 76, this.entities, { anchorY: .97 })) {
+        if (!this.propFor(h, art, h.x, h.y, 76, this.entities, { anchorY: .97 })) {
           g.circle(h.x, h.y - 25 * k, 15).fill({ color, alpha: .8 }).stroke({ color: INK, width: 3 });
         }
         // Draw the health strip at the puppet's feet so its body cannot obscure it.
@@ -665,8 +759,8 @@ export class Scene {
       }
       case 'crop': {
         const grow = Math.min(1, h.age / 6);
-        if (grow < 1 ? this.propFor(h, 'sprout', h.x, h.y, 26 + 22 * grow, this.groundLayer, { rot: Math.sin(t * 3 + h.id) * 0.08 })
-          : this.propFor(h, 'pumpkin', h.x, h.y, 58, this.groundLayer, { scale: 1 + Math.sin(t * 4 + h.id) * 0.04 })) break;
+        if (grow < 1 ? this.propFor(h, kitArt(`crop-${Math.min(3, 1 + Math.floor(grow * 3))}`, 'sprout'), h.x, h.y, 26 + 22 * grow, this.groundLayer, { rot: Math.sin(t * 3 + h.id) * 0.08 })
+          : this.propFor(h, kitArt('giant-pumpkin', 'pumpkin'), h.x, h.y, 58, this.groundLayer, { scale: 1 + Math.sin(t * 4 + h.id) * 0.04 })) break;
         g.ellipse(h.x, h.y, 22, 9).fill({ color: 0x6b4a2a, alpha: 0.8 });
         if (grow < 1) {
           const sway = Math.sin(t * 3 + h.id) * 3;
@@ -683,7 +777,7 @@ export class Scene {
         const hp = h.data.hp ?? 1;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         const rise = Math.min(1, h.age / 0.2);
-        if (this.propFor(h, painted ? active : 'wall', h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise })) break;
+        if (this.propFor(h, kitArt('brick-wall', painted ? active : 'wall'), h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise })) break;
         const w = h.r * 2, H = 70 * k;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         g.rect(h.x - w / 2, h.y - H, w, H).fill(0xb5553a).stroke({ width: 4, color: INK });
@@ -701,7 +795,7 @@ export class Scene {
       case 'gem': {
         const bob = Math.sin(t * 5 + h.id) * 4;
         g.ellipse(h.x, h.y, 12, 5).fill({ color: 0x000000, alpha: 0.25 });
-        if (this.propFor(h, 'gem', h.x, h.y - 6 + bob, 38, this.groundLayer, { rot: Math.sin(t * 2 + h.id) * 0.15 })) {
+        if (this.propFor(h, kitArt(`gem-${h.id % 3 + 1}`, 'gem'), h.x, h.y - 6 + bob, 38, this.groundLayer, { rot: Math.sin(t * 2 + h.id) * 0.15 })) {
           if (Math.random() < 0.08) this.fx.sparkle(h.x, h.y - 20 * k, 0xffffff);
           break;
         }
@@ -720,7 +814,7 @@ export class Scene {
       case 'pipe': {
         const pulse = 0.5 + 0.5 * Math.sin(t * 3 + h.id);
         g.ellipse(h.x, h.y, 32 + 4 * pulse, 14 + 2 * pulse).stroke({ width: 2, color: 0x2a9d8f, alpha: 0.5 });
-        if (this.propFor(h, 'pipe', h.x, h.y, 64, this.groundLayer, { anchorY: 0.6 })) break;
+        if (this.propFor(h, kitArt('pipe', 'pipe'), h.x, h.y, 64, this.groundLayer, { anchorY: 0.6 })) break;
         g.ellipse(h.x, h.y, 26, 12).fill(0x264653).stroke({ width: 4, color: INK });
         g.ellipse(h.x, h.y, 17, 7).fill(0x0b1418);
         g.ellipse(h.x, h.y, 30 + 4 * pulse, 14 + 2 * pulse).stroke({ width: 2, color: 0x2a9d8f, alpha: 0.5 });
@@ -734,7 +828,7 @@ export class Scene {
         // recoil just after each shot (shots every 0.5 s)
         const recoil = (h.data.cd ?? 0.5) > 0.42 ? 1 - ((h.data.cd ?? 0.5) - 0.42) / 0.08 : 1;
         const flipX = tgt && tgt.x < h.x ? -1 : 1;
-        if (this.propFor(h, 'turret', h.x - flipX * (1 - recoil) * 4, h.y, 62, this.entities, { alpha: Math.min(1, h.age / 0.25) })) {
+        if (this.propFor(h, kitArt(`turret-${h.data.level ?? 1}`, 'turret'), h.x - flipX * (1 - recoil) * 4, h.y, 62, this.entities, { alpha: Math.min(1, h.age / 0.25) })) {
           const sp = this.hazardProps.get(h.id)!;
           sp.scale.x = Math.abs(sp.scale.x) * flipX;
           break;
@@ -758,7 +852,7 @@ export class Scene {
         break;
       }
       case 'zone': {
-        const COLORS = [0x6fc3ff, 0x80ff9a, 0xe63946, 0x3a86ff, 0xffd23f];
+        const COLORS = [0x6fc3ff, 0x80ff9a, 0xe63946, 0x3a86ff, 0xffd23f, 0x4fa8ff, 0x6b5a4a, 0xd98b3a];
         const col = COLORS[h.data.type ?? 0] ?? 0xffffff;
         const fade = Math.min(1, h.age / 0.2) * Math.min(1, (h.life - h.age) / 0.4);
         const wob = 1 + Math.sin(t * 4 + h.id) * 0.03;
@@ -770,7 +864,7 @@ export class Scene {
         if ((owner === 'cleaner' || owner === 'artist') && this.propFor(h, active, h.x, h.y, h.r * 1.84, this.groundLayer, {
           anchorY: .5, scale: wob, alpha: .55 * fade,
         })) break;
-        if (h.data.type === 1 && this.propFor(h, 'acid', h.x, h.y, h.r * 2.1, this.groundLayer, { anchorY: 0.5, alpha: 0.85 * fade, scale: wob })) break;
+        if (h.data.type === 1 && this.propFor(h, kitArt('acid-puddle', 'acid'), h.x, h.y, h.r * 2.1, this.groundLayer, { anchorY: 0.5, alpha: 0.85 * fade, scale: wob })) break;
         if (h.data.type === 0 && this.propFor(h, 'wetSign', h.x + h.r * 0.7, h.y, 46, this.groundLayer, { alpha: fade })) break;
         if (h.data.type === 0 && h.age < 5) {
           // little yellow caution sign
@@ -786,7 +880,8 @@ export class Scene {
       }
       case 'ball': {
         const a = t * 20;
-        if (this.propFor(h, painted ? active : 'ball', h.x, h.y - 24 * k, 38, this.overFx, { anchorY: 0.5, rot: a })) break;
+        const ball = redoKitKey(owner, 'ball');
+        if (this.propFor(h, propTex(ball) ? ball : painted ? active : 'ball', h.x, h.y - 24 * k, 38, this.overFx, { anchorY: 0.5, rot: a })) break;
         g.circle(h.x, h.y - 24 * k, h.r).fill(0xffffff).stroke({ width: 3, color: INK });
         g.moveTo(h.x + Math.cos(a) * h.r, h.y - 24 * k + Math.sin(a) * h.r).lineTo(h.x - Math.cos(a) * h.r, h.y - 24 * k - Math.sin(a) * h.r).stroke({ width: 2, color: 0xe63946 });
         break;
@@ -803,7 +898,345 @@ export class Scene {
         break;
       }
     }
-    if (h.kind === 'wall' || h.kind === 'turret') g.zIndex = h.y;
+    if (h.kind === 'wall' || h.kind === 'turret' || h.kind === 'signal-post' || h.kind === 'customs-gate' || h.kind === 'speaker') g.zIndex = groundDepth(h.y, 8 + h.id % 8);
+  }
+
+  /** S tier kit objects: simple code-drawn shapes until their painted art lands (art/SPRITE_STANDARD.md). */
+  private drawKitObject(g: Graphics, h: Sim['hazards'][number], sim: Sim) {
+    const t = this.time;
+    const INK = 0x2a1d14;
+    const fade = Math.min(1, h.age / .2) * Math.min(1, (h.life - h.age) / .4);
+    const owner = sim.fighters[h.owner].def.id;
+    const painted = (name: string, size: number, grounded = false) => this.propFor(
+      h, redoKitKey(owner, name), h.x, h.y, size, grounded ? this.groundLayer : this.entities,
+      { alpha: fade, anchorY: grounded ? .5 : .86 },
+    );
+    const kit = KIT_HAZARD_ART[h.kind];
+    if (kit && painted(kit[0], kit[1] || h.r * 2, kit[2])) return;
+    if (h.kind === 'scent' && painted(h.data.cloud ? 'perfume-cloud' : 'scent-trail', h.r * 2, true)) return;
+    if (h.kind === 'ssr2-gadget' && painted(h.data.gadget === 3 ? 'tesla-coil' : 'giant-contraption', 104)) return;
+    if (h.kind === 'ssr2-plant' && painted(['seedlings', 'flytrap-idle', 'healing-aloe'][h.data.plant] ?? 'seedlings', 76)) return;
+    if (h.kind === 'ssr2-quantum' && painted(h.data.type === 1 ? 'probability-clouds' : 'quantum-copy-shimmer', h.r * 2, h.data.type === 1)) return;
+    if (h.kind === 'ssr2-ink' && painted(h.data.type === 0 ? 'ink-serpent' : 'ink-dragon', h.data.type === 0 ? 75 : 112)) return;
+    switch (h.kind) {
+      case 'sr-decoy': {
+        // Zahara's mirror decoy: a shimmering silhouette with a mirror glint
+        const bob = Math.sin(t * 6 + h.id) * 3;
+        g.ellipse(h.x, h.y, 22, 8).fill({ color: 0x000000, alpha: .18 * fade });
+        g.ellipse(h.x, h.y - 34 + bob, 15, 30).fill({ color: 0xecb4ff, alpha: .28 * fade }).stroke({ width: 2, color: 0xd8e6ff, alpha: .8 * fade });
+        g.circle(h.x, h.y - 70 + bob, 10).fill({ color: 0xecb4ff, alpha: .3 * fade }).stroke({ width: 2, color: 0xd8e6ff, alpha: .8 * fade });
+        g.moveTo(h.x - 8, h.y - 50 + bob).lineTo(h.x + 6, h.y - 24 + bob).stroke({ width: 2, color: 0xffffff, alpha: .6 * fade * Math.abs(Math.sin(t * 4 + h.id)) });
+        break;
+      }
+      case 'sr-steam': {
+        // Tomas's quench steam: drifting white puffs over the strike
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * Math.PI * 2 + t * .6;
+          const d = h.r * (.35 + .25 * Math.sin(t * 1.3 + i));
+          g.circle(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d * .5 - 18, h.r * .38).fill({ color: 0xf2f2f2, alpha: .22 * fade });
+        }
+        g.ellipse(h.x, h.y, h.r, h.r * .45).stroke({ width: 2, color: 0xffa253, alpha: .35 * fade });
+        break;
+      }
+      case 'sr-skeleton': {
+        // Samira's complete skeleton charging: spine, ribs and skull in fossil teal
+        const a = h.data.heading;
+        const ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux;
+        const y = h.y - 30;
+        g.ellipse(h.x, h.y, 34, 12).fill({ color: 0x000000, alpha: .22 * fade });
+        g.moveTo(h.x - ux * 40, y - uy * 40).lineTo(h.x + ux * 30, y + uy * 30).stroke({ width: 5, color: 0xefe6cf, alpha: fade });
+        for (let i = -2; i <= 1; i++) {
+          const cx = h.x + ux * i * 12, cy = y + uy * i * 12;
+          g.moveTo(cx + px * 16, cy + py * 16 * .6).lineTo(cx - px * 16, cy - py * 16 * .6).stroke({ width: 3, color: 0xefe6cf, alpha: fade });
+        }
+        g.circle(h.x + ux * 40, y + uy * 40, 13).fill({ color: 0xefe6cf, alpha: fade }).stroke({ width: 2, color: 0x7ee3c6, alpha: fade });
+        g.circle(h.x + ux * 44, y + uy * 40 - 3, 3).fill({ color: INK, alpha: fade });
+        break;
+      }
+      case 'sr-banner': {
+        // Aveline's royal banner: the fortify ring and the planted standard
+        g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0xffd997, alpha: .08 * fade }).stroke({ width: 2, color: 0xffd997, alpha: .55 * fade });
+        g.rect(h.x - 2, h.y - 92, 4, 92).fill({ color: 0x6b4a2a, alpha: fade });
+        const wave = Math.sin(t * 5) * 4;
+        g.poly([h.x + 2, h.y - 90, h.x + 40, h.y - 84 + wave, h.x + 34, h.y - 70 + wave, h.x + 40, h.y - 56 + wave, h.x + 2, h.y - 60])
+          .fill({ color: 0x813133, alpha: fade }).stroke({ width: 2, color: 0xffd997, alpha: fade });
+        g.circle(h.x + 20, h.y - 74 + wave * .5, 5).fill({ color: 0xffd997, alpha: fade });
+        break;
+      }
+      case 'signal-post': {
+        // the lane it guards, then the post with its red/green lamp
+        const ex = h.x + Math.cos(h.data.angle) * 520, ey = h.y + Math.sin(h.data.angle) * 520;
+        const red = !!h.data.red;
+        g.moveTo(h.x, h.y).lineTo(ex, ey).stroke({ width: 92, color: red ? 0xff3b30 : 0x4cd964, alpha: .1 * fade });
+        g.moveTo(h.x, h.y).lineTo(ex, ey).stroke({ width: 2, color: red ? 0xff3b30 : 0x4cd964, alpha: .5 * fade });
+        if (painted('signal-post', 105)) break;
+        g.ellipse(h.x, h.y, 16, 6).fill({ color: 0x000000, alpha: .25 });
+        g.rect(h.x - 3, h.y - 62, 6, 62).fill(0x38445b).stroke({ width: 2, color: INK });
+        g.roundRect(h.x - 11, h.y - 86, 22, 30, 4).fill(0x1d2433).stroke({ width: 2, color: INK });
+        g.circle(h.x, h.y - 78, 6).fill(red ? 0xff3b30 : 0x3a1010);
+        g.circle(h.x, h.y - 64, 6).fill(red ? 0x103a10 : 0x4cd964);
+        break;
+      }
+      case 'blueprint': {
+        const r = h.r;
+        if (this.propFor(h, redoKitKey(sim.fighters[h.owner].def.id, 'blueprint-floor'), h.x, h.y, r * 2.3, this.groundLayer, { anchorY: .5, alpha: fade })) break;
+        g.rect(h.x - r, h.y - r, r * 2, r * 2).fill({ color: 0x1b4f8a, alpha: .16 * fade }).stroke({ width: 3, color: 0x94def6, alpha: .85 * fade });
+        for (let i = 1; i < 4; i++) {
+          const o = -r + i * r / 2;
+          g.moveTo(h.x + o, h.y - r).lineTo(h.x + o, h.y + r).stroke({ width: 1, color: 0x94def6, alpha: .3 * fade });
+          g.moveTo(h.x - r, h.y + o).lineTo(h.x + r, h.y + o).stroke({ width: 1, color: 0x94def6, alpha: .3 * fade });
+        }
+        break;
+      }
+      case 'beacon': {
+        // the turning lighthouse beam; between passes only the thin leading line shows
+        const a = h.data.beam ?? 0;
+        if (h.data.sweeping) {
+          const hasBeam = this.propFor(h, redoKitKey(owner, 'rotating-lighthouse-beam'),
+            h.x + Math.cos(a) * h.r * .45, h.y + Math.sin(a) * h.r * .45, h.r, this.groundLayer,
+            { rot: a, alpha: .7 * fade, anchorY: .5 });
+          if (!hasBeam) g.moveTo(h.x, h.y).arc(h.x, h.y, h.r, a - .16, a).lineTo(h.x, h.y).fill({ color: 0xffe08d, alpha: .45 });
+          g.moveTo(h.x, h.y).lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r).stroke({ width: 4, color: 0xfff6d0, alpha: .9 });
+        } else {
+          g.moveTo(h.x, h.y).lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r).stroke({ width: 2, color: 0xffe08d, alpha: .5 + .4 * Math.sin(t * 20) });
+        }
+        g.circle(h.x, h.y, h.r).stroke({ width: 1.5, color: 0xffe08d, alpha: .25 });
+        break;
+      }
+      case 'bloom': {
+        const ready = h.age >= (h.data.grow ?? 0);
+        const grow = ready ? 1 : .4 + .6 * h.age / Math.max(.01, h.data.grow);
+        g.moveTo(h.x, h.y).lineTo(h.x, h.y - 18 * grow).stroke({ width: 3, color: 0x41694d });
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5 + t;
+          g.circle(h.x + Math.cos(a) * 7 * grow, h.y - 22 * grow + Math.sin(a) * 7 * grow, 5 * grow).fill(0xf49abd);
+        }
+        g.circle(h.x, h.y - 22 * grow, 4 * grow).fill(0xffe08d);
+        if (ready) g.circle(h.x, h.y, h.r).stroke({ width: 2, color: 0xf49abd, alpha: .4 + .3 * Math.sin(t * 6 + h.id) });
+        break;
+      }
+      case 'greenhouse':
+        g.ellipse(h.x, h.y, h.r, h.r * .6).fill({ color: 0x6b4a2b, alpha: .35 * fade }).stroke({ width: 3, color: 0x80c47a, alpha: .8 * fade });
+        for (let i = -2; i <= 2; i++) g.circle(h.x + i * h.r * .32, h.y + Math.sin(i + t) * 4, 6).fill({ color: 0x80c47a, alpha: .8 * fade });
+        break;
+      case 'customs-gate': {
+        // a barrier arm across the crossing, perpendicular to the line between the fighters
+        const a = h.data.angle + Math.PI / 2;
+        const dx = Math.cos(a) * h.r, dy = Math.sin(a) * h.r;
+        if (this.propFor(h, redoKitKey(owner, 'customs-gate'), h.x, h.y, h.r * 2, this.entities,
+          { rot: a, anchorY: .65, alpha: fade })) break;
+        g.moveTo(h.x - dx, h.y - dy).lineTo(h.x + dx, h.y + dy).stroke({ width: 10, color: INK, alpha: fade });
+        for (let i = 0; i < 6; i++) {
+          const p0 = -1 + i / 3, p1 = -1 + (i + 1) / 3;
+          g.moveTo(h.x + dx * p0, h.y + dy * p0).lineTo(h.x + dx * p1, h.y + dy * p1).stroke({ width: 6, color: i % 2 ? 0xffffff : 0xe63946, alpha: fade });
+        }
+        g.rect(h.x - dx - 5, h.y - dy - 30, 10, 30).fill(0x8fd0ff).stroke({ width: 2, color: INK });
+        g.rect(h.x + dx - 5, h.y + dy - 30, 10, 30).fill(0x8fd0ff).stroke({ width: 2, color: INK });
+        break;
+      }
+      case 'wind-key': {
+        // a clockwork key on the rival's back, turning faster the tighter it is wound
+        const spin = t * (4 + 4 * (h.data.winds ?? 0));
+        const y = h.y - 70;
+        if (this.propFor(h, redoKitKey(owner, 'wind-up-key'), h.x, y, 42, this.entities, { anchorY: .5 })) {
+          this.hazardProps.get(h.id)!.scale.x *= Math.cos(spin);
+        } else {
+          g.moveTo(h.x, y + 14).lineTo(h.x, y).stroke({ width: 4, color: 0xd9b36c });
+          const w = 14 * Math.abs(Math.cos(spin));
+          g.ellipse(h.x - w, y - 6, w, 8).stroke({ width: 4, color: 0xd9b36c });
+          g.ellipse(h.x + w, y - 6, w, 8).stroke({ width: 4, color: 0xd9b36c });
+        }
+        const left = Math.max(0, h.life - h.age) / h.life;
+        g.arc(h.x, y - 6, 24, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2).stroke({ width: 2, color: 0xffffff, alpha: .6 });
+        break;
+      }
+      case 'clock-face': {
+        const live = h.age >= 1.2;
+        const paintedFace = painted('clock-face-decal', h.r * 2, true);
+        if (!paintedFace) g.circle(h.x, h.y, h.r).fill({ color: 0xfff3d6, alpha: (live ? .22 : .1) * fade }).stroke({ width: 3, color: 0xd9b36c, alpha: .9 * fade });
+        for (let i = 0; !paintedFace && i < 12; i++) {
+          const a = i * Math.PI / 6;
+          g.moveTo(h.x + Math.cos(a) * h.r * .85, h.y + Math.sin(a) * h.r * .85).lineTo(h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r).stroke({ width: 3, color: 0xd9b36c, alpha: fade });
+        }
+        const sweep = live ? (h.age - 1.2) * 6 : h.age / 1.2 * Math.PI * 2;
+        g.moveTo(h.x, h.y).lineTo(h.x + Math.cos(sweep - Math.PI / 2) * h.r * .8, h.y + Math.sin(sweep - Math.PI / 2) * h.r * .8).stroke({ width: 5, color: INK, alpha: fade });
+        g.moveTo(h.x, h.y).lineTo(h.x + Math.cos(sweep / 12 - Math.PI / 2) * h.r * .5, h.y + Math.sin(sweep / 12 - Math.PI / 2) * h.r * .5).stroke({ width: 7, color: INK, alpha: fade });
+        break;
+      }
+      case 'scent': {
+        const cloud = !!h.data.cloud;
+        const wob = 1 + Math.sin(t * 3 + h.id) * .05;
+        g.circle(h.x, h.y, h.r * wob).fill({ color: 0xd8b4ff, alpha: (cloud ? .22 : .16) * fade });
+        if (cloud) g.circle(h.x, h.y, h.r * wob).stroke({ width: 2, color: 0xd8b4ff, alpha: .6 * fade });
+        break;
+      }
+      case 'survey-stake':
+        g.moveTo(h.x, h.y).lineTo(h.x, h.y - 34).stroke({ width: 4, color: 0x8a6a3a });
+        g.poly([h.x, h.y - 34, h.x + 16, h.y - 29, h.x, h.y - 24]).fill(0xe9d8a6).stroke({ width: 1.5, color: INK });
+        g.circle(h.x, h.y, 150).stroke({ width: 1, color: 0xe9d8a6, alpha: .25 });
+        break;
+      case 'map-pin': {
+        const other = sim.hazards.find((o) => o !== h && o.owner === h.owner && o.kind === 'map-pin' && !o.dead);
+        if (other && h.age < (h.data.rope ?? 0)) g.moveTo(h.x, h.y - 6).lineTo(other.x, other.y - 6).stroke({ width: 4, color: 0xc0392b, alpha: .85 });
+        if (painted('map-pin', 50)) break;
+        g.circle(h.x, h.y - 28, 9).fill(0xc0392b).stroke({ width: 2, color: INK });
+        g.moveTo(h.x, h.y - 20).lineTo(h.x, h.y).stroke({ width: 3, color: INK });
+        break;
+      }
+      case 'speaker': {
+        const thump = h.data.pulseAt ? Math.min(1, h.age / h.data.pulseAt) : .5 + .5 * Math.abs(Math.sin(t * 8));
+        g.ellipse(h.x, h.y, 18, 7).fill({ color: 0x000000, alpha: .25 });
+        g.roundRect(h.x - 14, h.y - 44, 28, 44, 4).fill(0x1d2433).stroke({ width: 2, color: INK });
+        g.circle(h.x, h.y - 30, 7 + 2 * thump).fill(0x6ee7ff);
+        g.circle(h.x, h.y - 12, 5).fill(0x3a4a66);
+        if ((h.data.hp ?? 2) < 2) g.moveTo(h.x - 10, h.y - 40).lineTo(h.x + 4, h.y - 24).stroke({ width: 2, color: 0xffffff });
+        break;
+      }
+      // ---- second SSR wave (src/sim/kitsSsr2.ts): code shapes until the redo sprites are wired in
+      case 'ssr2-snare': {
+        // Sigrún's snare: a toothed ring that snaps shut
+        const shut = Math.min(1, Math.max(0, (h.age - .4) / .1));
+        const r = h.r * (1 - .55 * shut);
+        g.ellipse(h.x, h.y, h.r, h.r * .42).stroke({ width: 2, color: 0xc8a165, alpha: .5 * fade });
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2;
+          g.moveTo(h.x + Math.cos(a) * r, h.y + Math.sin(a) * r * .42)
+            .lineTo(h.x + Math.cos(a) * r * .78, h.y + Math.sin(a) * r * .42 * .78).stroke({ width: 3, color: 0x5b4a36, alpha: fade });
+        }
+        break;
+      }
+      case 'ssr2-rubble': {
+        // Aram's statue: cracks spreading through the floor around him
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * Math.PI * 2 + h.id;
+          const len = h.r * (1.2 + .8 * Math.min(1, h.age / 1.7));
+          g.moveTo(h.x, h.y).lineTo(h.x + Math.cos(a) * len, h.y + Math.sin(a) * len * .42).stroke({ width: 2, color: 0x7a6f63, alpha: .7 * fade });
+        }
+        g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0xd8d2c4, alpha: .18 * fade });
+        break;
+      }
+      case 'ssr2-blocks': {
+        // Masterpiece: marble blocks rise around the rival, then crumble inward
+        const rise = Math.min(1, h.age / .4);
+        const inward = Math.min(1, Math.max(0, (h.age - .5) / .3));
+        for (let i = 0; i < 6; i++) {
+          const a = i / 6 * Math.PI * 2;
+          const d = h.r * (1 - .6 * inward);
+          const x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d * .42;
+          g.rect(x - 11, y - 30 * rise, 22, 30 * rise).fill({ color: 0xece7dc, alpha: fade }).stroke({ width: 2, color: 0x7a6f63, alpha: fade });
+        }
+        break;
+      }
+      case 'ssr2-gadget': {
+        if (h.data.gadget === 3) {
+          // Nadeesha's tesla coil: the zap zone and the coil post with an arc
+          g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0x3fa7d6, alpha: .1 * fade }).stroke({ width: 2, color: 0x7fd8ff, alpha: .6 * fade });
+          g.rect(h.x - 4, h.y - 46, 8, 46).fill({ color: 0x8a6a4a, alpha: fade }).stroke({ width: 2, color: INK, alpha: fade });
+          g.circle(h.x, h.y - 50, 8).fill({ color: 0x7fd8ff, alpha: fade });
+          const a = t * 9 + h.id;
+          g.moveTo(h.x, h.y - 50).lineTo(h.x + Math.cos(a) * h.r * .5, h.y - 30 + Math.sin(a * 1.3) * 10)
+            .lineTo(h.x + Math.cos(a) * h.r * .9, h.y + Math.sin(a) * h.r * .38).stroke({ width: 2, color: 0xe8fbff, alpha: .8 * fade });
+        } else {
+          // the Grand Invention contraption: a crate of gears
+          g.roundRect(h.x - 26, h.y - 52, 52, 52, 6).fill({ color: 0xb5651d, alpha: fade }).stroke({ width: 2, color: INK, alpha: fade });
+          for (const [dx, dy] of [[-10, -36], [12, -18]]) {
+            g.circle(h.x + dx, h.y + dy, 9).stroke({ width: 3, color: 0x3fa7d6, alpha: fade });
+            g.moveTo(h.x + dx + Math.cos(t * 6) * 9, h.y + dy + Math.sin(t * 6) * 9).lineTo(h.x + dx, h.y + dy).stroke({ width: 2, color: 0x3fa7d6, alpha: fade });
+          }
+        }
+        break;
+      }
+      case 'ssr2-bot': {
+        // Wei's companion bot Bolt: a hovering round drone with an orange eye and its plates
+        const bob = Math.sin(t * 5 + h.id) * 3;
+        g.ellipse(h.x, h.y, 12, 4).fill({ color: 0x000000, alpha: .2 });
+        g.circle(h.x, h.y - 34 + bob, 12).fill(0x2f4f6f).stroke({ width: 2, color: INK });
+        g.circle(h.x + 3, h.y - 35 + bob, 4).fill(0xff7a29);
+        for (let i = 0; i < (h.data.maxHp ?? 3); i++) g.rect(h.x - 9 + i * 7, h.y - 52 + bob, 5, 3).fill(i < (h.data.hp ?? 0) ? 0xff7a29 : 0x3a4a66);
+        break;
+      }
+      case 'ssr2-tile': {
+        // Femke's infected floor tile with drifting spores
+        const s = h.r * .9;
+        g.poly([h.x - s, h.y, h.x, h.y - s * .42, h.x + s, h.y, h.x, h.y + s * .42]).fill({ color: 0x9be15d, alpha: .22 * fade }).stroke({ width: 2, color: 0x4a6b52, alpha: .7 * fade });
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.6 + h.id;
+          g.circle(h.x + Math.cos(a + t) * s * .5, h.y - 8 - ((t * 20 + i * 9) % 26), 3).fill({ color: 0x9be15d, alpha: .7 * fade });
+        }
+        break;
+      }
+      case 'ssr2-ink': {
+        const a = h.data.heading ?? 0;
+        const ux = Math.cos(a), uy = Math.sin(a);
+        if (h.data.type === 0) {
+          // the ink serpent: a slithering wave along its heading
+          for (let i = 0; i < 6; i++) {
+            const w = Math.sin(t * 12 - i) * 6;
+            const x = h.x - ux * i * 7 - uy * w, y = h.y - uy * i * 7 + ux * w;
+            g.circle(x, y - 6, 6 - i * .6).fill({ color: 0x1f1b2e, alpha: fade }).stroke({ width: 1, color: 0xc0392b, alpha: fade });
+          }
+        } else {
+          // the ink dragon: a head with spread wings, hovering
+          const y = h.y - 48;
+          g.poly([h.x + ux * 22, y + uy * 22, h.x - uy * 26, y + ux * 26, h.x - ux * 12, y - uy * 12, h.x + uy * 26, y - ux * 26])
+            .fill({ color: 0x1f1b2e, alpha: .9 * fade }).stroke({ width: 2, color: 0xc0392b, alpha: fade });
+          g.circle(h.x + ux * 18, y + uy * 18 - 2, 3).fill({ color: 0xc0392b, alpha: fade });
+        }
+        break;
+      }
+      case 'ssr2-plant': {
+        if (h.data.plant === 1) {
+          // venus flytrap: its reach ring and the snapping jaws
+          const snap = Math.abs(Math.sin(t * 3.5));
+          g.ellipse(h.x, h.y, h.r, h.r * .42).stroke({ width: 2, color: 0xd65db1, alpha: .45 * fade });
+          g.rect(h.x - 2, h.y - 26, 4, 26).fill({ color: 0x2e5e3a, alpha: fade });
+          g.poly([h.x, h.y - 28, h.x - 16, h.y - 40 - 10 * snap, h.x - 4, h.y - 28]).fill({ color: 0x5fae4a, alpha: fade }).stroke({ width: 2, color: 0xd65db1, alpha: fade });
+          g.poly([h.x, h.y - 28, h.x + 16, h.y - 40 - 10 * snap, h.x + 4, h.y - 28]).fill({ color: 0x5fae4a, alpha: fade }).stroke({ width: 2, color: 0xd65db1, alpha: fade });
+        } else if (h.data.plant === 2) {
+          // healing aloe: its reach ring and spiky leaves
+          g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0x7fd36a, alpha: .1 * fade }).stroke({ width: 2, color: 0x7fd36a, alpha: .5 * fade });
+          for (const dx of [-10, -4, 4, 10]) g.poly([h.x + dx * .4, h.y, h.x + dx * 1.6, h.y - 30 + Math.abs(dx), h.x + dx * .4 + 3, h.y]).fill({ color: 0x7fbf7a, alpha: fade });
+        } else {
+          // a seedling; once grown (3 s) a specimen with its regeneration ring
+          const grown = h.age >= 3;
+          if (grown) g.ellipse(h.x, h.y, 90, 38).stroke({ width: 1, color: 0x7fd36a, alpha: .3 * fade });
+          const size = grown ? 16 : 6 + 6 * h.age / 3;
+          g.moveTo(h.x, h.y).lineTo(h.x, h.y - size).stroke({ width: 2, color: 0x2e5e3a, alpha: fade });
+          g.ellipse(h.x - size * .35, h.y - size, size * .35, size * .18).fill({ color: 0x5fae4a, alpha: fade });
+          g.ellipse(h.x + size * .35, h.y - size * .8, size * .35, size * .18).fill({ color: 0x5fae4a, alpha: fade });
+          if (grown) g.circle(h.x, h.y - size - 3, 4).fill({ color: 0xd65db1, alpha: fade });
+        }
+        break;
+      }
+      case 'ssr2-wheel': {
+        // Rupert's roulette wheel decal: alternating red and black pockets around a green zero
+        const spin = t * (h.age < .65 ? 9 : 2);
+        const n = 12;
+        for (let i = 0; i < n; i++) {
+          const a0 = spin + i / n * Math.PI * 2, a1 = a0 + Math.PI * 2 / n;
+          g.poly([h.x, h.y, h.x + Math.cos(a0) * h.r, h.y + Math.sin(a0) * h.r * .42, h.x + Math.cos(a1) * h.r, h.y + Math.sin(a1) * h.r * .42])
+            .fill({ color: i === 0 ? 0x2f9e44 : i % 2 ? 0xb3262e : 0x1b1b1b, alpha: .55 * fade });
+        }
+        g.ellipse(h.x, h.y, h.r, h.r * .42).stroke({ width: 3, color: 0xd4af37, alpha: fade });
+        g.circle(h.x + Math.cos(-spin * 1.7) * h.r * .8, h.y + Math.sin(-spin * 1.7) * h.r * .34, 4).fill({ color: 0xffffff, alpha: fade });
+        break;
+      }
+      case 'ssr2-quantum': {
+        if (h.data.type === 1) {
+          // a probability cloud: overlapping translucent puffs
+          for (let i = 0; i < 5; i++) {
+            const a = i / 5 * Math.PI * 2 + t * 2;
+            g.circle(h.x + Math.cos(a) * h.r * .4, h.y - 30 + Math.sin(a) * h.r * .25, h.r * .45).fill({ color: 0x7df9ff, alpha: .12 * fade });
+          }
+        } else {
+          // Akosua's quantum copy: a faint shimmering silhouette
+          const flicker = .18 + .1 * Math.abs(Math.sin(t * 7 + h.id));
+          g.ellipse(h.x, h.y - 34, 14, 30).fill({ color: 0x7df9ff, alpha: flicker }).stroke({ width: 1, color: 0x7df9ff, alpha: flicker * 2 });
+          g.circle(h.x, h.y - 70, 9).fill({ color: 0x7df9ff, alpha: flicker });
+        }
+        break;
+      }
+    }
   }
 
   syncBattlefield(sim: Sim, viewer?: BattleSide) {
@@ -833,14 +1266,18 @@ export class Scene {
     }
   }
 
-  render(sim: Sim, alpha: number, dt: number, simDt: number, viewer?: BattleSide, ssrZoom = 1, combatElapsed = simDt) {
-    const combatDt = dt * COMBAT_PACE;
+  render(sim: Sim, alpha: number, wallDt: number, simDt: number, viewer?: BattleSide, ssrZoom = 1, combatElapsed = simDt, playback = 1) {
+    const dt = wallDt;
+    const combatDt = wallDt * COMBAT_PACE * playback;
     this.time += combatDt;
     this.drawLunarBackdrop(sim, dt, viewer);
     for (const [i, v] of this.views.entries()) {
       v.root.visible = sim.battlefield(sim.fighters[i]) === this.viewedBattlefield && !sim.fighters[i].kit.ssrSubmerged;
       v.update(alpha, combatDt, simDt, sim.t);
     }
+    const features = this.viewedBattlefield === 0 ? sim.arenaFeatures : [];
+    const painted = this.terrainSprites.draw(this.arenaId, features);
+    drawArenaFeatures(this.terrainFloor, this.terrainAir, features, painted);
     this.drawHazards(sim);
     this.drawSsrLayers(sim);
     this.fx.update(combatDt, combatElapsed);

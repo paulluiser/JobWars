@@ -91,21 +91,24 @@ it('returns both Butcher blades and readies Clean Catch', () => {
   expect(a.kit.ssrCatch).toBe(1);
 });
 
-it('alternates the rhino charge and a single damaging gorilla ground slam', () => {
+it('calls the rhino at range and a single damaging gorilla ground slam up close when the schedule does not match', () => {
   const { sim, a, b } = fight('zookeeper');
+  a.kit.ssrFeeding = 1; // the gorilla is due, the rhino is called
+  Object.assign(b, { x: 560 });
   sim.castActive(a);
-  expect(step(sim, 52).some(e => e.type === 'hit' && e.a === a.idx && e.b === b.idx)).toBe(true);
-  expect(a.kit.ssrFeeding).toBe(1);
+  expect(step(sim, 70).some(e => e.type === 'hit' && e.a === a.idx && e.b === b.idx)).toBe(true);
+  expect(a.kit.ssrFeeding).toBe(0);
   sim.setState(a, 'move');
   a.activeCd = 0;
   Object.assign(b, { x: 365, y: 350, vx: 0, vy: 0 });
   const hp = b.hp;
+  a.kit.ssrFeeding = 0; // the rhino is due, the gorilla is called
   sim.castActive(a);
   const events = step(sim, 80);
   expect(events).toContainEqual(expect.objectContaining({ type: 'areaWarning', a: a.idx }));
   expect(events.filter(e => e.type === 'hit' && e.a === a.idx && e.b === b.idx)).toHaveLength(1);
   expect(b.hp).toBeLessThan(hp);
-  expect(a.kit.ssrFeeding).toBe(0);
+  expect(a.kit.ssrFeeding).toBe(1);
 });
 
 it('Grand Parade deploys the gorilla as an attacker', () => {

@@ -15,6 +15,8 @@ function duel(mode: PvpMode = 'manual1') {
   room.sit(1000, 0, 'red');
   room.act(0, { t: 'lock', match: 1, ids: ['chef'] }, 0);
   room.act(1, { t: 'lock', match: 1, ids: ['builder'] }, 0);
+  expect(room.act(0, { t: 'arena', match: 1, choice: 'market' }, 0)).toBe(true);
+  room.elapse(room.at);
   return room;
 }
 
@@ -187,6 +189,8 @@ function manualRoyale(mode: PvpMode, sides: readonly BattleSide[]) {
   }
   for (const side of sides) room.act(side, { t: 'lock', match: 1, ids: ['chef'] }, 0);
   expect(room.act(0, { t: 'start', match: 1 }, 0, present)).toBe(true);
+  expect(room.act(0, { t: 'arena', match: 1, choice: 'market' }, 0)).toBe(true);
+  room.elapse(room.at);
   return room;
 }
 

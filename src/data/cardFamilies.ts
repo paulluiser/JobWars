@@ -134,18 +134,18 @@ function signature(job: string, id: string, name: string, glyph: string, simple:
 }
 
 const newSignatures = [
-  signature('train-conductor', 'all-aboard', 'All Aboard', '🚆', 'Slow rivals longer and drain rage with Night Express.', 'Signal Stop’s Slow lasts 30% longer. Rivals hit by Night Express lose 15 rage.'),
-  signature('locksmith', 'master-key', 'Master Key', '🗝️', 'Keyhole Step can’t be dodged and you crit more often.', 'Keyhole Step can’t be dodged. +8 percentage points crit.', { crit: .08 }),
-  signature('architect', 'load-path', 'Load Path', '📐', 'Cantilever Plan holds rivals longer over a wider area.', 'Cantilever Plan’s Root lasts 30% longer and its area is 15% larger.'),
-  signature('lighthouse-keeper', 'fog-signal', 'Fog Signal', '🔦', 'Beacon Sweep blinds and your basic attacks reach further.', 'Beacon Sweep’s hits Blind for 1 s. +10% reach.', { range: .10 }),
+  signature('train-conductor', 'all-aboard', 'All Aboard', '🚆', 'Your whistle slows longer and Night Express drains rage.', 'The Timetable whistle’s Slow lasts 0.5 s longer. Rivals hit by the Night Express locomotive lose 15 rage.'),
+  signature('locksmith', 'master-key', 'Master Key', '🗝️', 'Pick the Lock can’t be dodged and you crit more often.', 'Pick the Lock’s strike can’t be dodged. +8 percentage points crit.', { crit: .08 }),
+  signature('architect', 'load-path', 'Load Path', '📐', 'Cantilever’s beam is wider and its room collapse stuns longer.', 'Cantilever’s beam is 15% wider and its room collapse stuns 30% longer.'),
+  signature('lighthouse-keeper', 'fog-signal', 'Fog Signal', '🔦', 'Beacon Sweep blinds longer and your basic attacks reach further.', 'Beacon Sweep’s Blind lasts 0.6 s longer. +10% reach.', { range: .10 }),
   signature('florist', 'perennial', 'Perennial', '🌱', 'Your greenhouse heals more and you recover health over time.', 'Greenhouse Bed healing increases by 25%. Regenerates 0.2% max HP per second.', { regen: .002 }),
   signature('customs-inspector', 'duty-free', 'Duty Free', '📦', 'Return to Sender hits harder and you gain defense.', 'Return to Sender deals 15% more damage. +10% DEF.', { def: .10 }, 'special-icon'),
   signature('photographer', 'golden-hour', 'Golden Hour', '📷', 'Your flash blinds longer and your skills deal more damage.', 'Fill Flash’s Blind lasts 0.5 s longer. +12% skill damage.', { skillDmg: .12 }),
-  signature('glassblower', 'tempered-glass', 'Tempered Glass', '🏺', 'Create another shard and get shielded after every draft.', 'Glass Bead creates one extra shard. After every draft, gain a shield equal to 5% max HP for 10 s.'),
+  signature('glassblower', 'tempered-glass', 'Tempered Glass', '🏺', 'Set another bead and get shielded after every draft.', 'Glass Bead sets one extra bead past the rival. After every draft, gain a shield equal to 5% max HP for 10 s.'),
   signature('choreographer', 'encore-bow', 'Encore Bow', '🎶', 'Cross Step grants Haste and your special leaves you some rage.', 'After Cross Step, gain Haste for 2 s. Keep 20% rage after using the special.', { encore: .20 }),
   signature('clockmaker', 'mainspring', 'Mainspring', '⚙️', 'Your devices and active skill cycle faster.', '−12% device cooldowns and −10% active cooldown.', { deviceCd: .88, cdMul: .90 }),
-  signature('perfumer', 'top-note', 'Top Note', '🌸', 'Your mist heals allies and your crowd control lasts longer.', 'Sillage also heals allies for 3% max HP. +10% outgoing crowd-control duration.', { ccPower: 1.10 }),
-  signature('cartographer', 'legend-key', 'Legend Key', '🗺️', 'Fold the Map sweeps a wider lane and you move faster.', 'Fold the Map’s lane is 20% wider. +8% move speed.', { speed: .08 }),
+  signature('perfumer', 'top-note', 'Top Note', '🌸', 'Your scent trail heals allies and your crowd control lasts longer.', 'Sillage also heals allies near Nour for 3% max HP. +10% outgoing crowd-control duration.', { ccPower: 1.10 }),
+  signature('cartographer', 'legend-key', 'Legend Key', '🗺️', 'Fold the Map’s crease is wider and you move faster.', 'Fold the Map’s crease is 20% wider. +8% move speed.', { speed: .08 }),
   signature('sound-engineer', 'gain-staging', 'Gain Staging', '🎛️', 'Feedback Loop hits harder and Phase Cancel silences longer.', 'Feedback Loop deals 20% more damage. Phase Cancel’s Silence lasts 0.3 s longer.', {}, 'special-icon'),
   signature('jeweler', 'flawless', 'Flawless', '💎', 'Deal more crit damage and use Gemcut Dash sooner.', '+25 percentage points crit damage. Gemcut Dash cooldown −15%.', { critDmg: .25, cdMul: .85 }),
   signature('pastry-sculptor', 'fondant-layer', 'Fondant Layer', '🎂', 'Sugar Shell shields more and you have more health.', 'Sugar Shell grants a 25% larger shield. +8% max HP.', { hpMul: 1.08 }),
@@ -169,6 +169,16 @@ const newSignatures = [
   signature('butcher', 'honed-edge', 'Honed Edge', '🔪', 'Land critical hits more often and make them hit harder.', '+5 percentage points crit chance and +18 percentage points crit damage.', { crit: .05, critDmg: .18 }),
   signature('zookeeper', 'keepers-whistle', 'Keeper’s Whistle', '🐾', 'Gain health and call your helpers sooner.', '+8% max HP. Keeper’s Call cooldown −10%.', { hpMul: 1.08, cdMul: .90 }),
   signature('mentalist', 'cold-reading', 'Cold Reading', '◉', 'Land more basic attacks and dodge more often.', '+6 percentage points accuracy and evasion.', { acc: .06, eva: .06 }),
+  signature('hunter', 'trail-sense', 'Trail Sense', '🏹', 'Your shots reach further and crit more often.', '+8% reach and +5 percentage points crit chance.', { range: .08, crit: .05 }),
+  signature('sculptor', 'carrara-marble', 'Carrara Marble', '🗿', 'Gain defense and health.', '+8% DEF and +6% max HP.', { def: .08, hpMul: 1.06 }),
+  signature('inventor', 'patent-pending', 'Patent Pending', '⚙️', 'Your gadgets come back sooner and hit harder.', 'Eureka Gadget cooldown −12%. +8% skill damage.', { cdMul: .88, skillDmg: .08 }),
+  signature('robotics-engineer', 'firmware-update', 'Firmware Update', '🤖', 'Gain health and recover a little over time.', '+6% max HP. Regenerates 0.2% max HP per second.', { hpMul: 1.06, regen: .002 }),
+  signature('gunsmith', 'hair-trigger', 'Hair Trigger', '🔫', 'Shoot faster and aim better.', '+8% attack speed and +5 percentage points accuracy.', { atkSpeed: .08, acc: .05 }),
+  signature('epidemiologist', 'peer-review', 'Peer Review', '🧫', 'Your control lasts longer and Outbreak Map returns sooner.', '+10% outgoing crowd-control duration. Outbreak Map cooldown −10%.', { ccPower: 1.10, cdMul: .90 }),
+  signature('tattoo-artist', 'fresh-ink', 'Fresh Ink', '🐉', 'Hit harder and steal a little health.', '+6% ATK and 3% lifesteal.', { atk: .06, lifesteal: .03 }),
+  signature('botanist', 'pressed-flowers', 'Pressed Flowers', '🌿', 'Recover health over time and shrug off crowd control.', 'Regenerates 0.25% max HP per second. −10% incoming crowd-control duration.', { regen: .0025, ccMul: .9 }),
+  signature('gambler', 'loaded-dice', 'Loaded Dice', '🎲', 'Crit more often and dodge more often.', '+6 percentage points crit chance and +4 percentage points evasion.', { crit: .06, eva: .04 }),
+  signature('quantum-physicist', 'uncertainty-principle', 'Uncertainty Principle', '⚛️', 'Dodge more often and make your skills hit harder.', '+5 percentage points evasion and +8% skill damage.', { eva: .05, skillDmg: .08 }),
 ] as const;
 
 const adaptSignature = (card: Card): FamilyCard => ({ ...card, ...classUpdates[card.id], family: 'signature', art: card.id });

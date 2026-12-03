@@ -1,3 +1,4 @@
+import { PILOT_MOVES } from './pilotMoves';
 import { SR2_COMPANION_KITS } from './kitsSr2Companions';
 import { SR2_TERRAIN_KITS } from './kitsSr2Terrain';
 import { SR2_CASTER_KITS } from './kitsSr2Casters';
@@ -5,9 +6,10 @@ import { DT } from './constants';
 import { triggerPassive } from './passive';
 import type { Sim } from './sim';
 import type { Cinematic, Fighter, Hazard, StatusKind } from './types';
-import { KITS2 } from './kits2';
+import { KITS2, zoneTick } from './kits2';
 import { PREMIUM_KITS } from './kitsPremium';
 import { SSR_KITS } from './kitsSsr';
+import { SSR2_KITS } from './kitsSsr2';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 
 /**
@@ -48,6 +50,12 @@ export interface Kit {
   evasionBonus?(sim: Sim, f: Fighter): number;
   blockBonus?: number;
   parryMul?: number;
+  /** this fighter's basic attack can't be blocked or parried (Locksmith) */
+  swingUnblockable?(sim: Sim, a: Fighter, b: Fighter): boolean;
+  /** this fighter's basic attack can't be dodged (Lighthouse Keeper) */
+  swingUndodgeable?(sim: Sim, a: Fighter, b: Fighter): boolean;
+  /** return true when one of this fighter's kit objects takes an incoming swing instead (`ranged`: a shot, not a melee swing) */
+  interceptSwing?(sim: Sim, f: Fighter, attacker: Fighter, ranged: boolean): boolean;
   /** guaranteed crit on the next swing (Waiter) */
   forceCrit?(sim: Sim, f: Fighter): boolean;
   /** damage multiplier this attacker gets against a marked target */
@@ -99,21 +107,47 @@ const chef: Kit = {
     }
   },
   active: {
-    castTime: 0.35,
+    castTime: PILOT_MOVES.chef.duration,
     canCast: (sim, f, foe) => !!foe && gap(sim, f, foe) <= f.def.range * 1.25,
     cast(sim, f, foe) {
       if (!foe) return;
-      sim.fx('cone', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.4);
-      sim.skillHit(f, foe, 1.25, { dodgeable: true, knock: 260, statuses: [{ kind: 'burn', duration: 2.5 }] });
+      const move = PILOT_MOVES.chef;
+      const reaches = () => f.state === 'cast' && f.casting === 'active' && sim.alive(foe) &&
+        sim.battlefield(f) === sim.battlefield(foe) && gap(sim, f, foe) <= f.def.range * 1.25;
+      sim.afterCast(f, move.contact, () => {
+        if (f.state !== 'cast' || f.casting !== 'active') return;
+        sim.fx('cone', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), .24);
+        if (!reaches()) return;
+        const chained = sim.has(foe, 'burn');
+        const hit = sim.skillHit(f, foe, chained ? .82 : 1.25, {
+          dodgeable: true, knock: chained ? 0 : 260, statuses: [{ kind: 'burn', duration: 2.5 }],
+        });
+        if (!chained || !hit) return;
+        sim.afterCast(f, move.follow - move.contact, () => {
+          if (!reaches()) return;
+          sim.note(foe, 'FLARE-UP', 0xff6a3a);
+          sim.fx('burst', f.idx, foe.idx, foe.x, foe.y, 0, .2, 0xff6a3a);
+          sim.skillHit(f, foe, .55, { dodgeable: true, canCrit: false, knock: 560 });
+        });
+      });
     },
   },
   special: {
     castTime: 0.6,
-    cast(sim, f) {
-      sim.fx('feast', f.idx, f.idx, f.x, f.y, 0, 1);
-      sim.heal(f, pct(f, .15));
-      sim.cleanse(f);
-      for (const b of CHEF_BUFFS) sim.applyStatus(f, { kind: b, duration: 6 }, f.idx);
+    // Full Course: a covered platter slams onto the rival, then Luca eats the meal
+    cast(sim, f, foe) {
+      if (foe && gap(sim, f, foe) <= f.def.range * 1.8) {
+        sim.fx('feast', f.idx, foe.idx, foe.x, foe.y, 0, .6);
+        sim.afterCast(f, .15, () => {
+          if (sim.alive(f) && sim.alive(foe)) sim.skillHit(f, foe, 1.5, { knock: 420, canCrit: false });
+        });
+      }
+      sim.after(.35, () => {
+        if (!sim.alive(f)) return;
+        sim.fx('feast', f.idx, f.idx, f.x, f.y, 0, 1);
+        sim.heal(f, pct(f, .12));
+        for (const b of CHEF_BUFFS) sim.applyStatus(f, { kind: b, duration: 5 }, f.idx);
+      });
     },
   },
 };
@@ -122,8 +156,9 @@ const chef: Kit = {
 const firefighter: Kit = {
   immune: ['burn'],
   ignoresWetSlow: true,
+  defMul: (sim, f) => (sim.has(f, 'wet') ? 1.08 : 1), // soaked gear
   active: {
-    castTime: 1.5,
+    castTime: PILOT_MOVES.firefighter.duration,
     canCast: (sim, f, foe) => !!foe && gap(sim, f, foe) <= 330,
     cast(_sim, f) {
       f.kit.hoseTicks = 0;
@@ -132,21 +167,35 @@ const firefighter: Kit = {
   },
   castTick(sim, f, foe) {
     if (f.casting !== 'active') return;
-    const n = Math.floor(f.stateT / 0.25);
-    if (n <= (f.kit.hoseTicks ?? 0) || n > 6) return;
-    f.kit.hoseTicks = n;
+    const pulses = PILOT_MOVES.firefighter.pulses;
+    const index = f.kit.hoseTicks ?? 0;
+    if (index >= pulses.length || f.stateT + 1e-9 < pulses[index]) return;
+    f.kit.hoseTicks = index + 1;
+    const finisher = index === pulses.length - 1;
     if (!foe) return;
     const inRange = gap(sim, f, foe) <= 380;
-    const hit = inRange && sim.skillHit(f, foe, 0.36, {
-      canCrit: false, knock: 170, statuses: [{ kind: 'wet', duration: 4 }],
+    const hit = inRange && sim.skillHit(f, foe, finisher ? .46 : .34, {
+      canCrit: false, knock: finisher ? 260 : 125, statuses: [{ kind: 'wet', duration: 4 }],
     });
     sim.fx('stream', f.idx, foe.idx, f.x, f.y, angleTo(f, foe), 0.25, undefined, hit ? 'contact' : inRange ? 'miss' : 'short');
+    // the last burst leaves a puddle that soaks rivals who step in
+    if (finisher && inRange) sim.spawnHazard({ kind: 'zone', owner: f.idx, x: foe.x, y: foe.y, vx: 0, vy: 0, r: 55, life: 2, data: { type: 5 } });
+  },
+  hazardTick(sim, h) {
+    if (h.kind === 'zone') zoneTick(sim, h);
   },
   special: {
     castTime: 0.5,
     cast(sim, f, foe) {
       if (!foe) return;
       const { x, y } = foe;
+      // the door flies first, then the fireball follows
+      if (sim.dist(f, foe) <= 520) {
+        sim.fx('shot', f.idx, foe.idx, foe.x, foe.y, 0, .2, 0xc98b5a);
+        sim.afterCast(f, .15, () => {
+          if (sim.alive(f) && sim.alive(foe)) sim.skillHit(f, foe, .5, { knock: 200, canCrit: false });
+        });
+      }
       sim.warnArea(f, x, y, 95, .4);
       sim.afterCast(f, .4, () => {
         if (!sim.alive(f)) return;
@@ -189,6 +238,20 @@ const electrician: Kit = {
   hazardTick(sim, h) {
     if (h.kind !== 'trap' || h.age < 0.6) return;
     const owner = sim.fighters[h.owner];
+    // two armed traps link with a live wire; rivals crossing it are zapped (once a second each)
+    const pair = sim.hazards.filter((o) => o.owner === h.owner && o.kind === 'trap' && !o.dead && o.age >= 0.6);
+    if (pair.length === 2 && pair[0] === h) {
+      const [p, q] = pair;
+      const lx = q.x - p.x, ly = q.y - p.y, l2 = lx * lx + ly * ly || 1;
+      for (const e of sim.enemiesOf(owner)) {
+        const u = Math.max(0, Math.min(1, ((e.x - p.x) * lx + (e.y - p.y) * ly) / l2));
+        if (dhypot(e.x - (p.x + lx * u), e.y - (p.y + ly * u)) > e.def.radius + 8) continue;
+        if ((h.data[`w${e.idx}`] ?? 0) > h.age) continue;
+        h.data[`w${e.idx}`] = h.age + 1;
+        sim.fx('zap', owner.idx, e.idx, e.x, e.y);
+        sim.skillHit(owner, e, .5, { canCrit: false, knock: 60 });
+      }
+    }
     for (const e of sim.enemiesOf(owner)) {
       if (dhypot(e.x - h.x, e.y - h.y) > h.r + e.def.radius) continue;
       h.dead = true;
@@ -212,8 +275,16 @@ const electrician: Kit = {
           if (sim.dist(f, t) > 330) return;
           sim.fx('bolt', f.idx, t.idx, t.x, t.y);
           if (!sim.skillHit(f, t, i === 4 ? 1.1 : .61, { knock: 100, canCrit: false })) return;
-          if (sim.has(t, 'wet')) sim.applyStun(t, 0.6);
-          else sim.stagger(t, 0.25);
+          if (sim.has(t, 'wet')) {
+            sim.applyStun(t, 0.6);
+            // the strike chains off a wet rival to the nearest other rival
+            const next = sim.enemiesOf(f).filter((e) => e !== t && sim.alive(e) && sim.dist(e, t) <= 260)
+              .sort((p, q) => sim.dist(p, t) - sim.dist(q, t))[0];
+            if (next) {
+              sim.fx('bolt', f.idx, next.idx, next.x, next.y);
+              sim.skillHit(f, next, .45, { knock: 80, canCrit: false });
+            }
+          } else sim.stagger(t, 0.25);
         });
       }
     },
@@ -222,14 +293,21 @@ const electrician: Kit = {
 
 // ---------------------------------------------------------------- Nurse
 const nurse: Kit = {
+  // Bandage Wrap: when Mina or an ally loses 8%+ max HP in one blow, she wraps it: 35% of that hit heals back over 3 s
   tick(sim, f) {
-    f.kit.triage = (f.kit.triage ?? 0) + DT;
-    const interval = f.def.passive.cooldown ?? 6;
-    if (f.kit.triage >= interval) {
-      f.kit.triage -= interval;
-      const allies = sim.alliesOf(f);
-      const low = allies.reduce((m, a) => (a.hp / a.maxHp < m.hp / m.maxHp ? a : m), f);
-      sim.heal(low, pct(low, low === f ? 0.02 : 0.03));
+    for (const a of sim.alliesOf(f)) {
+      if (!sim.alive(a)) continue;
+      const key = `hp${a.idx}`;
+      const before = f.kit[key] ?? a.hp;
+      const lost = before - a.hp;
+      f.kit[key] = a.hp;
+      if (lost >= a.maxHp * .08 && triggerPassive(f, sim.t)) {
+        f.kit[`wrap${a.idx}`] = lost * .35 / 3;
+        f.kit[`wrapT${a.idx}`] = sim.t + 3;
+        sim.note(a, 'BANDAGED', 0x6dff9a);
+        sim.fx('heartbeat', a.idx, a.idx, a.x, a.y, 0, .4);
+      }
+      if ((f.kit[`wrapT${a.idx}`] ?? 0) > sim.t) sim.heal(a, (f.kit[`wrap${a.idx}`] ?? 0) * DT);
     }
   },
   active: {
@@ -239,7 +317,7 @@ const nurse: Kit = {
       if (!foe) return;
       sim.fx('zap', f.idx, foe.idx, foe.x, foe.y);
       sim.skillHit(f, foe, 1.65, { dodgeable: true, stun: 0.9, knock: 160 });
-      sim.heal(f, pct(f, 0.065));
+      sim.heal(f, pct(f, 0.05));
     },
   },
   special: {
@@ -250,7 +328,7 @@ const nurse: Kit = {
       sim.after(5, () => {
         if (!sim.alive(f)) return;
         sim.fx('heartbeat', f.idx, f.idx, f.x, f.y, 0, 0.6);
-        sim.heal(f, pct(f, .17));
+        sim.heal(f, pct(f, .12));
       });
     },
   },
@@ -292,12 +370,23 @@ const courier: Kit = {
     const mult = 1 + 0.1 * (f.kit.momentum ?? 0);
     f.kit.momentum = 0;
     sim.skillHit(f, foe, 1.25 * mult, { dodgeable: true, knock: 480 });
+    // the scooter recoils off the rival
+    const back = angleTo(foe, f);
+    f.vx = dcos(back) * 320;
+    f.vy = dsin(back) * 320;
+    // the scooter leaves a skid mark that slows rivals
+    sim.spawnHazard({ kind: 'zone', owner: f.idx, x: foe.x, y: foe.y, vx: 0, vy: 0, r: 60, life: 2, data: { type: 6 } });
+  },
+  hazardTick(sim, h) {
+    if (h.kind === 'zone') zoneTick(sim, h);
   },
   special: {
     castTime: 0.4,
-    cast(sim, f) {
+    cast(sim, f, foe) {
+      // a horn honks and the rival's spot is marked before the truck arrives
+      if (foe) sim.warnArea(f, foe.x, foe.y, 70, .3);
       for (let i = 0; i < 3; i++) {
-        sim.after(0.15 + i * 0.55, () => {
+        sim.after(0.3 + i * 0.55, () => {
           const t = sim.foeOf(f);
           if (!t || !sim.alive(f)) return;
           const dir = i % 2 === 0 ? 1 : -1;
@@ -305,7 +394,7 @@ const courier: Kit = {
           sim.skillHit(f, t, .95, { knock: 355, dir: { x: dir, y: 0 }, canCrit: false });
         });
       }
-      sim.after(1.85, () => {
+      sim.after(2, () => {
         const t = sim.foeOf(f);
         if (!t || !sim.alive(f)) return;
         sim.fx('bomb', f.idx, t.idx, t.x, t.y);
@@ -354,6 +443,7 @@ const fisher: Kit = {
       owner.kit.reelUntil = sim.t + .36;
       sim.fx('pull', owner.idx, foe.idx, foe.x, foe.y, a, 0.4);
       sim.applyStun(foe, 0.35);
+      sim.applyStatus(foe, { kind: 'wet', duration: 3 }, owner.idx);
     }
   },
   special: {
@@ -379,7 +469,7 @@ const NONE: Kit = {
   special: { castTime: 0, cast: () => {} },
 };
 
-export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS, ...SSR_KITS };
+export const KITS: Record<string, Kit> = { chef, firefighter, electrician, nurse, courier, fisher, ...KITS2, ...PREMIUM_KITS, ...SSR_KITS, ...SSR2_KITS };
 
 export function kitOf(f: Fighter): Kit {
   return SR2_COMPANION_KITS[f.def.id] ?? SR2_TERRAIN_KITS[f.def.id] ?? SR2_CASTER_KITS[f.def.id] ?? KITS[f.def.id] ?? NONE;

@@ -30,7 +30,7 @@ const cues: Record<string, { basic: string; charge: string; impact: string; acti
   mentalist: { basic: 'psychic-pulse', charge: 'psychic-charge', impact: 'psychic-impact', active: 'pulse', special: 'override-overlay' },
 };
 
-export async function processSsrArt(id: string, dir: string, out: string, report: ProcessReport) {
+export async function processSsrArt(id: string, dir: string, out: string, report: ProcessReport, effectsOnly = false) {
   const plan: Plan = JSON.parse(readFileSync(join(dir, 'sprite-plan.json'), 'utf8'));
   if (plan.hero !== id || plan.facing !== 'screen-right') throw new Error(`${id}: mismatched sprite plan identity or facing`);
 
@@ -42,7 +42,7 @@ export async function processSsrArt(id: string, dir: string, out: string, report
     return { src: `${id}/${name}.webp`, width: result.width, height: result.height };
   }
 
-  const sheets: Record<string, SsrSheet> = Object.fromEntries(await Promise.all(Object.entries(plan.atlases).map(async ([name, atlas]) => {
+  const sheets: Record<string, SsrSheet> = Object.fromEntries(await Promise.all(Object.entries(plan.atlases).filter(([name]) => !effectsOnly || name !== 'combat').map(async ([name, atlas]) => {
     const { src, width, height } = await encode(atlas.image);
     if (width !== atlas.width || height !== atlas.height) throw new Error(`${id}: wrong ${name} sheet size`);
     const frames: SsrSheet['frames'] = {};

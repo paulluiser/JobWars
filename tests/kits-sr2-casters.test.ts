@@ -66,7 +66,9 @@ test('Blessing heals the nearby ally with the lowest HP ratio and removes one de
   expect(ally.hp).toBeGreaterThan(ally.maxHp * .5);
   expect(f.hp).toBe(f.maxHp * .8);
   expect(ally.statuses.map(s => s.kind)).toEqual(['slow']);
-  expect(f.kit.priestResolve).toBe(1);
+  // a 7% Benediction is short of the 8% that earns a Resolve; the healed share carries over
+  expect(f.kit.priestResolve).toBe(0);
+  expect(f.kit.priestResolveProgress).toBeCloseTo(.07, 3);
 });
 
 test('Blessing can cleanse a full-health ally without earning Resolve', () => {
@@ -87,7 +89,7 @@ test('Duel Resolve uses the reduced amount actually healed in overtime', () => {
   expect(sim.overtime).toBe(true);
   f.activeCd = 0;
   sim.castActive(f);
-  expect(f.stats.healing).toBe(Math.round(f.maxHp * .044));
+  expect(f.stats.healing).toBe(Math.round(f.maxHp * .028));
   expect(f.kit.priestResolve).toBe(0);
 });
 

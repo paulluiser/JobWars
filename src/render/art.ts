@@ -1,6 +1,7 @@
 import { Assets, Rectangle, Texture } from 'pixi.js';
+import { redoKitAlias, redoKitKey } from './redoKit';
 import { skillArtKey, type SkillSheet } from './skillSheet';
-import { MOTION_COLUMNS, MOTION_POSES, SSR_COMBAT_NAMES, type CombatSheet, type MotionPose, type MotionSheet, type SsrArt, type SsrSheet } from './motionPose';
+import { filterLegacyFighterSprites, MOTION_COLUMNS, MOTION_POSES, REDO_COLUMNS, SSR_COMBAT_NAMES, type CombatSheet, type MotionPose, type MotionSheet, type RedoArt, type RedoSheet, type SsrArt, type SsrSheet } from './motionPose';
 import { DEFAULT_ARENA } from '../data/arenas';
 
 /**
@@ -30,8 +31,12 @@ export interface CharArt {
   skillPoses?: Record<string, Texture>;
   knockout?: Texture;
   knockoutUrl?: string;
+  koPortraitUrl?: string;
   skillTips?: SkillSheet['tips'];
   motion?: Record<MotionPose, Texture>;
+  /** the art redo's full body frame set (motionPose.ts REDO_BODY); its effect frames are props `redoFxKey(id, name)` */
+  redo?: Record<string, Texture>;
+  redoForms?: Record<string, Record<string, Texture>>;
   sr?: {
     frames: Record<string, Record<MotionPose, Texture>>;
     load?: () => Promise<unknown>;
@@ -39,16 +44,23 @@ export interface CharArt {
   ssr?: { frames: Record<string, Texture>; poses: string[]; scale: number };
   bustUrl?: string;
   iconUrl?: string;
+  /** on-screen size multiplier that evens out how large each hero was drawn (tools/art/heroSize.ts) */
+  size?: number;
   rig: Rig;
 }
 export interface Floor { x: number; y: number; w: number; h: number }
-export interface ArenaArt { name: string; texture: Texture; floor: Floor }
+type ArenaLayout = 'portrait' | 'landscape';
+type ArenaVariant = { src: string; floor: Floor };
+export interface ArenaArt {
+  name: string; texture: Texture; floor: Floor;
+  variants?: Partial<Record<ArenaLayout, { texture: Texture; floor: Floor }>>;
+}
 
 interface Manifest {
   version: number;
   stamp?: number;
-  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; ssr?: SsrArt; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; rig: Rig }>;
-  arenas: Record<string, { src: string; floor: Floor }>;
+  characters: Record<string, { body?: string; weapon?: string; offhand?: string; bust?: string; icon?: string; combat?: Record<string, string>; combatSheet?: CombatSheet; motion?: MotionSheet; srMotion?: Record<string, MotionSheet>; srProps?: Record<string, string>; redo?: RedoArt; ssr?: SsrArt; skill?: SkillSheet; attack?: SkillSheet; knockout?: string; koPortrait?: string; size?: number; rig: Rig }>;
+  arenas: Record<string, ArenaVariant & { variants?: Partial<Record<ArenaLayout, ArenaVariant>> }>;
   props?: Record<string, string>;
   /** gacha card icons and card effect sprites (art/PROMPTS_CARDS.md) */
   cards?: Record<string, string>;
@@ -68,6 +80,17 @@ async function loadMotion(motion: MotionSheet, version: string, boot = false) {
   })])) as Record<MotionPose, Texture>;
 }
 
+export const redoFxKey = (id: string, name: string) => skillArtKey(id, `redo-${name}`);
+
+async function loadRedo(sheet: RedoSheet, version: string) {
+  const atlas = await Assets.load<Texture>(BASE + sheet.src + version);
+  atlas.source.scaleMode = 'linear';
+  return Object.fromEntries(sheet.names.flatMap((name, i) => name ? [[name, new Texture({
+    source: atlas.source,
+    frame: new Rectangle(...(sheet.rects?.[i] ?? [i % REDO_COLUMNS * sheet.cell, Math.floor(i / REDO_COLUMNS) * sheet.cell, sheet.cell, sheet.cell])),
+  })]] : []));
+}
+
 async function loadSsrSheet(sheet: SsrSheet, version: string) {
   const atlas = await track(Assets.load<Texture>(BASE + sheet.src + version));
   return Object.fromEntries(Object.entries(sheet.frames).map(([name, { rect, origin }]) => [name, new Texture({
@@ -78,17 +101,20 @@ async function loadSsrSheet(sheet: SsrSheet, version: string) {
 }
 
 async function loadSsrArt(id: string, ssr: SsrArt, art: CharArt, version: string) {
-  const frames = await loadSsrSheet(ssr.combat, version);
-  const idleHeight = ssr.combat.frames.idle.origin[1];
-  art.ssr = { frames, poses: ssr.poses, scale: 154 / idleHeight };
-  art.motion = Object.fromEntries(MOTION_POSES.map(pose => [pose, frames[SSR_COMBAT_NAMES[pose]]])) as CharArt['motion'];
-  art.knockout = frames.knockout;
+  if (ssr.combat) {
+    const frames = await loadSsrSheet(ssr.combat, version);
+    const idleHeight = ssr.combat.frames.idle.origin[1];
+    art.ssr = { frames, poses: ssr.poses, scale: 154 / idleHeight };
+    art.motion = Object.fromEntries(MOTION_POSES.map(pose => [pose, frames[SSR_COMBAT_NAMES[pose]]])) as CharArt['motion'];
+    art.knockout = frames.knockout;
+  }
   const cue = (name: string, texture: Texture) => props.set(skillArtKey(id, name), texture);
   await Promise.allSettled([
     ...Object.entries(ssr.layers).map(async ([layer, sheet]) => {
       for (const [name, texture] of Object.entries(await loadSsrSheet(sheet, version))) {
-        if (layer === 'skill-layers' && ssr.poses.includes(name)) frames[name] = texture;
-        else cue(name, texture);
+        if (layer === 'skill-layers' && ssr.poses.includes(name)) {
+          if (art.ssr) art.ssr.frames[name] = texture;
+        } else cue(name, texture);
       }
     }),
     ...Object.entries(ssr.effects).map(async ([name, { src, origin }]) => {
@@ -109,12 +135,37 @@ async function loadSsrArt(id: string, ssr: SsrArt, art: CharArt, version: string
 }
 
 const BASE = `${import.meta.env.BASE_URL}art/`;
+export const arenaCoverUrl = (id: string) => `${BASE}arena/${id}-cover.webp`;
 const chars = new Map<string, CharArt>();
 const arenas = new Map<string, ArenaArt>();
+const arenaSources = new Map<string, { art: string; sheet?: string; variants?: Manifest["arenas"][string]["variants"]; stamp: string }>();
+const arenaLoads = new Map<string, Promise<void>>();
+
+export function warmArena(id: string, layout?: ArenaLayout) {
+  const source = arenaSources.get(id);
+  if (!source) return Promise.resolve();
+  const variant = layout && source.variants?.[layout];
+  const key = variant ? id + layout : id;
+  let load = arenaLoads.get(key);
+  if (!load) {
+    load = Promise.allSettled([
+      Assets.load<Texture>(variant ? BASE + variant.src + source.stamp : source.art).then(texture => {
+        const arena = arenas.get(id);
+        if (!arena) return;
+        if (variant && layout) (arena.variants ??= {})[layout] = { texture, floor: variant.floor };
+        else arena.texture = texture;
+      }),
+      source.sheet && Assets.load<Texture>(source.sheet).then(texture => { props.set(id + '-interactions', texture); }),
+    ]).then(() => {});
+    arenaLoads.set(key, load);
+  }
+  return load;
+}
 const props = new Map<string, Texture>();
 const combatIcons = new Map<string, string>();
 type PendingAtlas = { url: string; atlas: NonNullable<SkillSheet['atlas']>; poses: Record<string, Texture> };
 const pendingSkillAtlases = new Map<string, PendingAtlas[]>();
+const pendingRedoExtras = new Map<string, () => Promise<void>>();
 
 /** Load the supplemental atlas when the fighter first enters the arena. */
 export async function loadSkillArt(id: string) {
@@ -139,7 +190,9 @@ export async function loadSkillArt(id: string) {
   });
   const loadSr = art?.sr?.load;
   if (art?.sr) art.sr.load = undefined;
-  await Promise.all([knockout, loadSr?.(), ...supplemental]);
+  const loadRedoExtras = pendingRedoExtras.get(id);
+  pendingRedoExtras.delete(id);
+  await Promise.all([knockout, loadSr?.(), loadRedoExtras?.(), ...supplemental]);
 }
 export const combatArtKey = (id: string, part: string) => `combat/${id}/${part}`;
 export const combatIconUrl = (id: string, kind: string) => combatIcons.get(combatArtKey(id, `${kind}-icon`));
@@ -166,9 +219,12 @@ const preload = (url: string) => track(new Promise<void>((res) => { const i = ne
 export async function loadArt(): Promise<void> {
   chars.clear();
   arenas.clear();
+  arenaSources.clear();
+  arenaLoads.clear();
   props.clear();
   combatIcons.clear();
   pendingSkillAtlases.clear();
+  pendingRedoExtras.clear();
   cardUrls.clear();
   let m: Manifest;
   try {
@@ -189,6 +245,7 @@ export async function loadArt(): Promise<void> {
     return;
   }
   const v = `?v=${m.stamp ?? 0}`;
+  const redoProps = new Set<string>();
   for (const [id, src] of Object.entries(m.cards ?? {})) cardUrls.set(id, BASE + src + v);
   for (const [id, src] of Object.entries(m.ui ?? {})) uiUrls.set(id, BASE + src + v);
   posters = Object.fromEntries(Object.entries(m.poster ?? {}).map(([k, src]) => [k, BASE + src + v]));
@@ -196,10 +253,12 @@ export async function loadArt(): Promise<void> {
   const warm = [...Object.values(posters), ...[...cardUrls.values()].slice(0, 90)].filter(Boolean) as string[];
   void Promise.all(warm.map(preload));
   await Promise.all(
-    Object.entries(m.characters ?? {}).map(async ([id, c]) => {
+    Object.entries(m.characters ?? {}).map(async ([id, entry]) => {
+      const c = filterLegacyFighterSprites(entry);
       const art: CharArt = {
-        rig: c.rig, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v,
+        rig: c.rig, size: c.size, bustUrl: c.bust && BASE + c.bust + v, iconUrl: c.icon && BASE + c.icon + v,
         knockoutUrl: c.knockout && BASE + c.knockout + v,
+        koPortraitUrl: c.koPortrait && BASE + c.koPortrait + v,
       };
       if (c.ssr) {
         try { await loadSsrArt(id, c.ssr, art, v); }
@@ -217,12 +276,46 @@ export async function loadArt(): Promise<void> {
               ...c.srProps,
               ...(id === 'pharmacist' ? Object.fromEntries(Object.entries(m.characters.priest?.srProps ?? {}).filter(([name]) => name.startsWith('sr-pharmacist-'))) : {}),
             }).map(async ([name, url]) => {
-              props.set(name, await Assets.load<Texture>(BASE + url + v));
+              const texture = await Assets.load<Texture>(BASE + url + v);
+              if (!redoProps.has(name)) props.set(name, texture);
             }),
           ]),
         };
       }
-      const motion = c.srMotion?.base ?? c.motion;
+      if (c.redo) {
+        const redo = c.redo;
+        pendingRedoExtras.set(id, async () => {
+          const body = loadRedo(redo.body, v).then(frames => { art.redo = frames; });
+          const effects = loadRedo(redo.fx, v).then(frames => {
+            for (const [name, texture] of Object.entries(frames)) props.set(redoFxKey(id, name), texture);
+          });
+          const base = Promise.allSettled([body, effects]);
+          const [kits, forms] = await Promise.all([
+            Promise.allSettled((redo.kit ?? []).map(sheet => loadRedo(sheet, v))),
+            Promise.allSettled(Object.entries(redo.forms ?? {}).map(async ([form, sheet]) => [form, await loadRedo(sheet, v)] as const)),
+          ]);
+          for (const result of await base) {
+            if (result.status === 'rejected') console.warn(`art: couldn't load ${id} redo frames`, result.reason);
+          }
+          art.redoForms = Object.fromEntries(forms.flatMap(result => result.status === 'fulfilled' ? [result.value] : []));
+          for (const [form, frames] of Object.entries(art.redoForms)) {
+            if (frames[`${form}-fx`]) props.set(redoFxKey(id, `${form}-fx`), frames[`${form}-fx`]);
+          }
+          for (const result of kits) if (result.status === 'fulfilled') {
+            for (const [name, texture] of Object.entries(result.value)) {
+              props.set(redoKitKey(id, name), texture);
+              // the blueprint cell shows Nika beside the room plan: the plan alone (right part) is the floor decal
+              if (name === 'blueprint-room-decal') {
+                const { x, y, width, height } = texture.frame;
+                props.set(redoKitKey(id, 'blueprint-floor'), new Texture({ source: texture.source, frame: new Rectangle(x + width * .42, y, width * .58, height) }));
+              }
+              const alias = redoKitAlias(id, name);
+              if (alias) { redoProps.add(alias); props.set(alias, texture); }
+            }
+          }
+        });
+      }
+      const motion = art.ssr ? undefined : c.srMotion?.base ?? c.motion;
       if (motion) {
         try {
           art.motion = await loadMotion(motion, v, true);
@@ -286,7 +379,7 @@ export async function loadArt(): Promise<void> {
     }),
   );
   await Promise.all(
-    Object.entries(m.props ?? {}).map(async ([name, src]) => {
+    Object.entries(m.props ?? {}).filter(([name]) => !name.endsWith('-interactions')).map(async ([name, src]) => {
       try {
         props.set(name, await track(Assets.load<Texture>(BASE + src + v)));
       } catch {}
@@ -302,7 +395,12 @@ export async function loadArt(): Promise<void> {
   );
   await Promise.all(Object.entries(m.arenas ?? {}).map(async ([name, a]) => {
     try {
-      const texture = await track(Assets.load<Texture>(BASE + a.src + v));
+      const sheet = m.props?.[name + '-interactions'];
+      if (sheet || a.variants) arenaSources.set(name, {
+        art: BASE + a.src + v, sheet: sheet && BASE + sheet + v, variants: a.variants, stamp: v,
+      });
+      const preview = sheet ? `arena/${name}-preview.webp` : a.src;
+      const texture = await track(Assets.load<Texture>(BASE + preview + v));
       arenas.set(name, { name, texture, floor: a.floor });
     } catch (e) {
       console.warn(`art: couldn't load arena ${name}`, e);

@@ -1,5 +1,5 @@
 import type { ManualEvent, ManualInput } from '../sim/manual';
-import type { ArenaId } from '../data/arenas';
+import type { ArenaId, ArenaChoice } from '../data/arenas';
 import type { Pick } from '../modes/gacha';
 import type { BattleSide } from '../sim/types';
 import type { PvpMode } from './pvpModes';
@@ -45,7 +45,7 @@ export function normalizeDisplayName(value: unknown): string | null {
   return name && Array.from(name).length <= MAX_DISPLAY_NAME_LENGTH ? name : null;
 }
 
-export type Phase = 'waiting' | 'picks' | 'draft' | 'fight' | 'result' | 'closed';
+export type Phase = 'waiting' | 'picks' | 'arena' | 'draft' | 'fight' | 'result' | 'closed';
 export interface Checkpoint {
   tick: number;
   hash: string;
@@ -72,7 +72,9 @@ export interface RoomView {
   pick: number;
   seed: number;
   arena: ArenaId;
+  arenaChoice?: ArenaChoice;
   mine: string[];
+  pickingSlates?: string[][];
   lineups: string[][] | null;
   ready: boolean[];
   playerNames: string[];
@@ -94,6 +96,8 @@ export interface RoomView {
 export type RoomAction =
   | ({ t: 'input'; match: number } & ManualInput)
   | { t: 'start'; match: number }
+  | { t: 'arena'; match: number; choice: ArenaChoice }
+  | { t: 'preview'; match: number; ids: string[] }
   | { t: 'lock'; match: number; ids: string[] }
   | { t: 'unlock'; match: number }
   | { t: 'reroll'; match: number; pick: number; reroll: number }

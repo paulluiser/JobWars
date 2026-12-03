@@ -106,7 +106,8 @@ export async function processGachaArt(rawCards: string, out: string, manifest: M
       props[`${key}-4`] = icons[`${key}-4`] = install(join(work, required(evo[`evolutions-${id}`], `evolution ${id}`)), `${key}-4`);
     }
     for (const id of SIGNATURE_HEROES) {
-      icons[`g2-signature-${id}`] = required(manifest.characters[id]?.combat?.['special-icon'], `${id} skill icon`);
+      const hero = manifest.characters[id];
+      icons[`g2-signature-${id}`] = required(hero?.combat?.['special-icon'] ?? hero?.icon ?? hero?.bust, `${id} signature art`);
     }
     for (const kind of ['empty', 'filled'] as const) {
       const name = `star-${kind}`;

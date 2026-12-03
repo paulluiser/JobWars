@@ -169,7 +169,10 @@ export interface Fighter {
 /** Things on the floor or in the air that kits spawn (traps, hooks, …). */
 export interface Hazard {
   id: number;
-  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow' | 'ssr-actor';
+  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow' | 'ssr-actor'
+    | 'sr-decoy' | 'sr-steam' | 'sr-skeleton' | 'sr-banner'
+    | 'ssr2-snare' | 'ssr2-rubble' | 'ssr2-blocks' | 'ssr2-gadget' | 'ssr2-bot' | 'ssr2-tile' | 'ssr2-ink' | 'ssr2-plant' | 'ssr2-wheel' | 'ssr2-quantum'
+    | 'signal-post' | 'blueprint' | 'beacon' | 'bloom' | 'greenhouse' | 'customs-gate' | 'wind-key' | 'clock-face' | 'scent' | 'survey-stake' | 'map-pin' | 'speaker';
   /** free-form state (crop ripeness, wall HP, zone type, bounces left, …) */
   data: Record<string, number>;
   /** solid hazards (walls) bounce fighters off */
@@ -218,7 +221,7 @@ export type SimEvent =
   | { type: 'bump'; a: number; b: number; x: number; y: number; force: number }
   | { type: 'wallSlam'; b: number; dmg: number; x: number; y: number; nx: number; ny: number }
   | { type: 'status'; b: number; kind: StatusKind | 'stun'; stacks: number }
-  | { type: 'dot'; b: number; kind: StatusKind; dmg: number }
+  | { type: 'dot'; b: number; kind: StatusKind; dmg: number; /** who applied it */ src?: number }
   | { type: 'heal'; b: number; amount: number }
   | { type: 'cleanse'; b: number }
   | { type: 'note'; b: number; text: string; color: number }

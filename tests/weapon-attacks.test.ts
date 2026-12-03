@@ -49,7 +49,7 @@ test('attack styles distinguish firearm, shield, throw, caster and melee fighter
   expect(attackStyle('lighthouse-keeper').style).toBe('cast');
   expect(attackStyle('athlete').style).toBe('kick');
   expect(rangedAttack(attackStyle('builder').style)).toBe(false);
-  expect(ROSTER.filter(f => rangedAttack(attackStyle(f.id).style))).toHaveLength(35);
+  expect(ROSTER.filter(f => rangedAttack(attackStyle(f.id).style))).toHaveLength(42);
 });
 
 test('Soldier spends ammunition on a miss and reloads after six shots', () => {

@@ -76,6 +76,16 @@ export const RATINGS: Record<string, Ratings> = {
   butcher: [6, 8, 4, 6, 4, 8, 8, 3, 3, 9, 7],
   zookeeper: [7, 4, 6, 5, 7, 4, 6, 7, 7, 3, 5],
   mentalist: [3, 6, 2, 7, 6, 7, 8, 8, 2, 8, 2],
+  hunter: [5, 8, 4, 5, 7, 9, 9, 6, 2, 8, 4],
+  sculptor: [9, 7, 10, 3, 2, 2, 6, 1, 6, 3, 9],
+  inventor: [5, 5, 4, 7, 6, 7, 6, 4, 6, 4, 3],
+  'robotics-engineer': [8, 6, 7, 6, 5, 3, 6, 2, 7, 4, 9],
+  gunsmith: [4, 8, 3, 7, 4, 9, 9, 3, 3, 8, 4],
+  epidemiologist: [6, 5, 5, 4, 5, 8, 8, 3, 6, 2, 3],
+  'tattoo-artist': [7, 8, 4, 7, 5, 3, 6, 4, 3, 6, 7],
+  botanist: [8, 2, 5, 4, 6, 8, 6, 4, 8, 1, 7],
+  gambler: [4, 7, 3, 8, 8, 3, 1, 7, 2, 9, 3],
+  'quantum-physicist': [6, 8, 2, 3, 5, 8, 7, 8, 3, 6, 5],
 };
 
 const lerp = (r: number, lo: number, hi: number) => lo + ((hi - lo) * (r - 1)) / 9;
@@ -87,7 +97,7 @@ export function statsFromRatings(r: Ratings) {
   const cycle = lerp(aspd, 1.35, 0.62);
   const w = lerp(weight, 0.78, 1.45);
   return {
-    hp: Math.round(lerp(hp, 1050, 2150) / 10) * 10,
+    hp: Math.round(lerp(hp, 1180, 2410) / 10) * 10,
     atk: Math.round(lerp(atk, 82, 150)),
     def: Math.round(lerp(def, 6, 42)),
     windup: +(cycle * 0.3).toFixed(3),

@@ -4,6 +4,7 @@ import { datan2, dcos, dhypot, dsin } from './dmath';
 import type { Kit } from './kits';
 import { triggerPassive } from './passive';
 import type { Sim } from './sim';
+import { cancelCue, expireHazard, targetLost } from './srShared';
 import type { Fighter, Hazard } from './types';
 
 type Point = { x: number; y: number };
@@ -43,10 +44,24 @@ function alongSegment(start: Point, end: Point, target: Fighter, halfWidth: numb
   return inRadius({ x: start.x + dx * fraction, y: start.y + dy * fraction }, target, halfWidth);
 }
 
+const FRONT_WINDOW = 4;
+
+/** Front: a weather cast within 4 s of the one before it combines with it (wind → rain, rain → lightning). */
+export function frontOpen(sim: Sim, f: Fighter) {
+  return !!f.kit.srLastWeather && sim.t - (f.kit.srLastWeatherAt ?? -99) <= FRONT_WINDOW;
+}
+
 function weatherCast(sim: Sim, f: Fighter, foe: Fighter | undefined, special: boolean) {
   const weather = f.kit.srForecast;
+  const front = frontOpen(sim, f) && f.kit.srLastWeather % 3 + 1 === weather && weather !== WIND;
+  f.kit.srLastWeather = weather;
+  f.kit.srLastWeatherAt = sim.t;
   f.kit.srForecast = weather % 3 + 1;
   sim.note(f, FORECAST_NAMES[f.kit.srForecast - 1], f.def.accent);
+  if (front) {
+    sim.note(f, 'FRONT!', f.def.accent);
+    sim.fx('burst', f.idx, foe?.idx ?? f.idx, f.x, f.y, f.face, .35, f.def.accent, weather === RAIN ? 'sr-front-squall' : 'sr-front-storm');
+  }
 
   const dir = heading(f, foe);
   if (weather === WIND) {
@@ -73,7 +88,11 @@ function weatherCast(sim: Sim, f: Fighter, foe: Fighter | undefined, special: bo
     sim.spawnHazard({
       kind: 'sr-weather', owner: f.idx, x: f.x, y: f.y, vx: 0, vy: 0,
       r: special ? 64 : 37, life: (special ? 4.2 : 2.8) + (hasSig(f, 'front-line') ? 2 : 0),
-      data: { weather, power: special ? 2.45 : .86, special: Number(special), x2: end.x, y2: end.y },
+      data: {
+        weather, power: special ? 2.45 : .86, special: Number(special), x2: end.x, y2: end.y,
+        // wind then rain: the gust drives the puddle toward the rival
+        ...(front && foe ? { drift: 1, chase: foe.idx } : {}),
+      },
     });
     return;
   }
@@ -89,7 +108,7 @@ function weatherCast(sim: Sim, f: Fighter, foe: Fighter | undefined, special: bo
     const r = special ? 62 : 49;
     sim.spawnHazard({
       kind: 'sr-weather', owner: f.idx, x, y, vx: 0, vy: 0, r, life: delay + .22,
-      data: { weather, power, fireAt: delay, special: Number(special) },
+      data: { weather, power, fireAt: delay, special: Number(special), front: Number(front), target: special && foe ? foe.idx : -1 },
     });
     sim.warnArea(f, x, y, r, delay);
   }
@@ -102,13 +121,47 @@ function weatherTick(sim: Sim, h: Hazard) {
   if (weather === LIGHTNING) {
     if (h.age + 1e-9 < fireAt || h.data.fired) return;
     h.data.fired = 1;
+    // cancel state: the storm's target is lost and no rival stands under this mark, so the storm holds its lightning
+    if (h.data.target >= 0 && targetLost(sim, owner, sim.fighters[h.data.target]) &&
+      !sim.enemiesOf(owner).some(rival => !sim.untargetable(rival) && inRadius(h, rival, h.r))) {
+      owner.kit.srForecast = LIGHTNING;
+      if ((owner.kit.srStormHeldAt ?? -1) < sim.t - .5) cancelCue(sim, owner, 'STORM HOLDS');
+      owner.kit.srStormHeldAt = sim.t;
+      expireHazard(sim, h);
+      return;
+    }
     sim.fx('bolt', owner.idx, owner.idx, h.x, h.y, 0, .22, owner.def.accent, 'sr-lightning');
+    const struck = new Set<number>();
     for (const rival of sim.enemiesOf(owner)) {
       if (inRadius(h, rival, h.r)) {
+        struck.add(rival.idx);
         sim.skillHit(owner, rival, power, { dodgeable: !h.data.special, knock: 125, stun: h.data.special ? .24 : 0 });
       }
     }
+    // rain then lightning: the bolt chains through Mira's rain to every rival standing in it or still wet
+    if (h.data.front) {
+      for (const rival of sim.enemiesOf(owner)) {
+        if (struck.has(rival.idx) || sim.untargetable(rival) || !inRain(sim, owner, rival)) continue;
+        sim.fx('zap', owner.idx, rival.idx, rival.x, rival.y, 0, .2, owner.def.accent, 'sr-lightning-chain');
+        sim.skillHit(owner, rival, power * .5, { dodgeable: !h.data.special, canCrit: false, knock: 60 });
+      }
+    }
     return;
+  }
+
+  if (weather === RAIN && h.data.drift) {
+    const chase = sim.fighters[h.data.chase];
+    if (chase && !targetLost(sim, owner, chase)) {
+      const mx = (h.x + h.data.x2) / 2, my = (h.y + h.data.y2) / 2;
+      const gap = dhypot(chase.x - mx, chase.y - my);
+      const speed = Math.min(DRIFT_SPEED, gap / DT);
+      const vx = gap > 1 ? (chase.x - mx) / gap * speed : 0;
+      const vy = gap > 1 ? (chase.y - my) / gap * speed : 0;
+      h.vx = vx;
+      h.vy = vy;
+      h.data.x2 += vx * DT;
+      h.data.y2 += vy * DT;
+    } else h.vx = h.vy = 0;
   }
 
   for (const rival of sim.enemiesOf(owner)) {
@@ -133,6 +186,13 @@ function weatherTick(sim: Sim, h: Hazard) {
       }
     }
   }
+}
+
+const DRIFT_SPEED = 70;
+
+function inRain(sim: Sim, owner: Fighter, rival: Fighter) {
+  return sim.has(rival, 'wet') || sim.hazards.some(h => !h.dead && h.owner === owner.idx && h.kind === 'sr-weather' &&
+    h.data.weather === RAIN && alongSegment(h, { x: h.data.x2, y: h.data.y2 }, rival, h.r));
 }
 
 const meteorologist: Kit = {
@@ -165,10 +225,25 @@ const ORBIT_WARNING = .55;
 const ORBIT_DURATION = 4.5;
 const ORBIT_RADIUS = 170;
 
+const BANNER_RADIUS = 150;
+const BANNER_LIFE = 4;
+
+/** Banner: dismounting plants the royal banner; allies near it are Fortified for 4 s. */
+function plantBanner(sim: Sim, f: Fighter) {
+  for (const h of sim.hazards) if (h.kind === 'sr-banner' && h.owner === f.idx) expireHazard(sim, h);
+  const at = clampPoint(sim, { x: f.x, y: f.y }, 20);
+  sim.spawnHazard({ kind: 'sr-banner', owner: f.idx, ...at, vx: 0, vy: 0, r: BANNER_RADIUS, life: BANNER_LIFE });
+  sim.fx('premium-active', f.idx, f.idx, at.x, at.y, 0, .4, f.def.accent, 'sr-royal-banner');
+  for (const ally of sim.alliesOf(f)) {
+    if (inRadius(at, ally, BANNER_RADIUS)) sim.applyStatus(ally, { kind: 'fortify', duration: BANNER_LIFE }, f.idx);
+  }
+}
+
 function stopMount(sim: Sim, f: Fighter) {
   f.kit.srMounted = 0;
   f.kit.srMountMomentum = 0;
   sim.note(f, 'DISMOUNTED', f.def.accent);
+  if (sim.alive(f)) plantBanner(sim, f);
 }
 
 function heavilyStaggered(f: Fighter) {
@@ -284,6 +359,14 @@ const royalGuard: Kit = {
       sim.emit({ ...lane, duration: GALLOP_WARNING, impact: false });
       sim.after(GALLOP_WARNING, () => {
         if (!sim.alive(f) || !f.kit.srGallop || !liveRush(sim, f, 'special')) return;
+        // cancel state: the target is lost before the gallop, so Aveline reins in and keeps the horse at full stride
+        if (foe && targetLost(sim, f, foe) && !sim.enemiesOf(f).some(rival => !sim.untargetable(rival) && alongSegment(from, to, rival, GALLOP_WIDTH))) {
+          finishGallop(sim, f);
+          f.kit.srMountMomentum = 1;
+          f.kit.srMountUntil = sim.t + MOUNT_DURATION;
+          cancelCue(sim, f, 'REIN IN');
+          return;
+        }
         sim.emit({ ...lane, duration: end.length / GALLOP_SPEED, impact: true });
         sim.fx('premium-lane', f.idx, f.idx, from.x, from.y, datan2(dir.y, dir.x), end.length / GALLOP_SPEED, f.def.accent, 'sr-gallop');
       });
@@ -299,9 +382,18 @@ function orbitTick(sim: Sim, h: Hazard) {
       const orbit = owner.kit.srOrbit || h.id;
       h.data.lifted = Number(orbit === h.id);
       const caught: Fighter[] = [];
-      sim.fx('premium', owner.idx, owner.idx, h.x, h.y, 0, .35, owner.def.accent, 'sr-orbit-launch');
       // Low Orbit always lands on its target: the rival it was cast at is caught even outside the ring
       const target = h.data.target >= 0 ? sim.fighters[h.data.target] : undefined;
+      // cancel state: the target is lost and no rival is in the ring, so the launch is scrubbed and the thruster refuelled
+      if (target && targetLost(sim, owner, target) && !sim.enemiesOf(owner).some(rival => !sim.untargetable(rival) && inRadius(h, rival, h.r))) {
+        h.data.lifted = 0;
+        owner.kit.passiveReadyAt = 0;
+        sim.gainRage(owner, 30);
+        cancelCue(sim, owner, 'LAUNCH SCRUBBED');
+        expireHazard(sim, h);
+        return;
+      }
+      sim.fx('premium', owner.idx, owner.idx, h.x, h.y, 0, .35, owner.def.accent, 'sr-orbit-launch');
       for (const rival of sim.enemiesOf(owner)) {
         if (!inRadius(h, rival, h.r) && rival !== target) continue;
         if (sim.skillHit(owner, rival, 2.8, { knock: 235, sure: true }) && sim.alive(rival) && !rival.kit.srOrbit) {
@@ -320,7 +412,19 @@ function orbitTick(sim: Sim, h: Hazard) {
   }
 }
 
+const FLOAT_TIME = .35;
+const FLOAT_GAP = 1.2;
+
 const astronaut: Kit = {
+  // Low Gravity: on the Moon, Ari's clean hits launch rivals higher, leaving them floating helplessly
+  onLanded(sim, f, rival, blocked) {
+    if (blocked || !f.kit.srOrbit || rival.kit.srOrbit !== f.kit.srOrbit || !sim.alive(rival)) return;
+    const key = `srFloatAt${rival.idx}`;
+    if (sim.t - (f.kit[key] ?? -99) < FLOAT_GAP) return;
+    f.kit[key] = sim.t;
+    sim.fx('premium-active', f.idx, rival.idx, rival.x, rival.y, 0, FLOAT_TIME + .1, f.def.accent, 'sr-moon-float');
+    sim.stagger(rival, FLOAT_TIME, f.idx);
+  },
   atkMul: (_sim, f) => f.kit.srOrbit ? 1.25 : 1,
   speedMul: (_sim, f) => f.kit.srOrbit ? 1.18 : 1,
   onDisplaced(sim, f, dx, dy) {

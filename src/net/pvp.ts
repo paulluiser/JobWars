@@ -3,6 +3,7 @@ import { byId } from '../data/roster';
 import { CARD_BY_ID, GACHA } from '../data/cards';
 import { pvpIceConfig } from './ice';
 import { PVP_MODES, type PvpMode } from './pvpModes';
+import { isArenaId, type ArenaChoice } from '../data/arenas';
 import { ROOM_RULES } from './roomVersion';
 import { CHAT_INTERVAL_MS, chatContent, normalizeDisplayName, type ChatContent } from './roomWire';
 export { PVP_MODES, type PvpMode } from './pvpModes';
@@ -21,9 +22,10 @@ export const PROTOCOL = `jw3-${ROOM_RULES}`;
 
 export type Msg =
   | { t: 'hello'; v: string; mmr: number; mode: PvpMode; displayName?: string }
+  | { t: 'preview'; ids: string[] }
   | { t: 'picks'; ids: string[] }
   | { t: 'unlock' }
-  | { t: 'start'; seed: number; lineups: [string[], string[]] }
+  | { t: 'start'; seed: number; arena?: ArenaChoice; lineups: [string[], string[]] }
   | { t: 'card'; team: number; pick: number; reroll: number; id: string }
   | { t: 'result'; winner: number; hash: string }
   | ({ t: 'chat' } & ChatContent)
@@ -39,10 +41,13 @@ function validMessage(value: unknown, mode: PvpMode): value is Msg {
     case 'hello':
       return typeof m.v === 'string' && Number.isSafeInteger(m.mmr)
         && typeof m.mode === 'string' && Object.hasOwn(PVP_MODES, m.mode);
+    case 'preview':
+      return Array.isArray(m.ids) && m.ids.length <= (PVP_MODES[mode].tag ? 2 : 1)
+        && new Set(m.ids).size === m.ids.length && m.ids.every((id) => typeof id === 'string' && !!byId(id));
     case 'picks':
       return validLineup(m.ids);
     case 'start':
-      return Number.isSafeInteger(m.seed) && Array.isArray(m.lineups) && m.lineups.length === 2 && m.lineups.every(validLineup);
+      return Number.isSafeInteger(m.seed) && (m.arena === undefined || m.arena === 'auto' || (typeof m.arena === 'string' && isArenaId(m.arena))) && Array.isArray(m.lineups) && m.lineups.length === 2 && m.lineups.every(validLineup);
     case 'card':
       return PVP_MODES[mode].gacha && (m.team === 0 || m.team === 1) && Number.isSafeInteger(m.pick) && m.pick >= 0
         && Number.isSafeInteger(m.reroll) && m.reroll >= 0 && m.reroll <= GACHA.rerolls && CARD_BY_ID.has(m.id);

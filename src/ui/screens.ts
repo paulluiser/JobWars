@@ -1,14 +1,16 @@
 import { ROSTER } from '../data/roster';
-import { ARENA_NAMES, isArenaId, type ArenaChoice } from '../data/arenas';
+import { type ArenaChoice } from '../data/arenas';
 import type { Sim } from '../sim/sim';
+import { followUpDescription, followUpFor } from '../sim/heroMoves';
 import type { BattleSide, Fighter, FighterDef, Role } from '../sim/types';
 import { face } from './face';
+import { randomFighterLock, randomFighterTile, randomSpotlight, startFighterRandom } from './fighterRandom';
 import { uiArtUrl } from '../render/art';
 import { rankOf, type RatingChange } from '../modes/mmr';
 import './matchReport.css';
 import { icon } from './icons';
 import { tierBadge, tierOf } from './tiers';
-import { bindFilterBar, emptyFilter, filterBarHtml, type RosterFilter } from './rosterFilter';
+import { bindFilterBar, emptyFilter, filterBarHtml, rosterScrollCueHtml, type RosterFilter } from './rosterFilter';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
 import { cardIcon, cardOf } from './cards';
@@ -66,13 +68,13 @@ export const MODE_LABEL: Record<Mode, string> = { duel: '1v1', tag: 'Tag Team', 
 export interface SelectState {
   mode: Mode;
   /** duel: [blue, red]; tag: [blue 1, blue 2, red 1, red 2] */
-  picks: FighterDef[];
+  picks: (FighterDef | undefined)[];
   slot: number;
-  focus: FighterDef;
+  focus?: FighterDef;
   detailed: boolean;
   /** roster filter (tier and role), kept while the screen is reopened */
   filter?: RosterFilter;
-  /** tournament: chosen entrants (the rest are drawn at random), bracket size and format */
+  /** tournament: chosen entrants, bracket size and format */
   entrants: FighterDef[];
   tSize: number;
   tFormat: Format;
@@ -84,7 +86,7 @@ export interface SelectState {
 export type SelectResult =
   | { mode: 'menu' }
   | { mode: 'duel' | 'tag'; picks: FighterDef[]; gacha: boolean; arena: ArenaChoice }
-  | { mode: 'tourney'; entrants: FighterDef[]; format: Format };
+  | { mode: 'tourney'; entrants: FighterDef[]; format: Format; arena: ArenaChoice };
 
 /** n different jobs at random, keeping the ones in `keep` */
 export function randomJobs(n: number, keep: FighterDef[] = []): FighterDef[] {
@@ -97,28 +99,50 @@ export function randomJobs(n: number, keep: FighterDef[] = []): FighterDef[] {
 export const jobsNeeded = (st: Pick<SelectState, 'tSize' | 'tFormat'>) => st.tSize * (st.tFormat === 'tag' ? 2 : 1);
 const teamOf = (st: SelectState, slot: number) => (slot < st.picks.length / 2 ? 0 : 1);
 
-/** Resize the picks when switching between 1v1 (2 jobs) and Tag Team (4 jobs). */
+/** Start a new lineup whenever the player enters a CPU mode. */
 export function setMode(st: SelectState, mode: Mode) {
   st.mode = mode;
-  const other = (not: FighterDef) => randomJobs(2).find((d) => d.id !== not.id)!;
-  if (mode === 'tag' && st.picks.length === 2) st.picks = [st.picks[0], other(st.picks[0]), st.picks[1], other(st.picks[1])];
-  if (mode === 'duel' && st.picks.length === 4) st.picks = [st.picks[0], st.picks[2]];
-  st.slot = Math.min(st.slot, st.picks.length - 1);
+  st.picks = Array.from({ length: mode === 'tag' ? 4 : 2 });
+  st.entrants = [];
+  st.slot = 0;
+  st.focus = undefined;
   if (mode === 'tourney' && st.tFormat === 'tag' && st.tSize > 8) st.tSize = 8;
 }
 
-export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: SkillKind) {
-  const ability = (kind: SkillKind) => {
-    const move = focus[kind];
-    const meta = kind === 'active' ? `${focus.active.cooldown}s cooldown` : kind === 'special' ? 'No cooldown · ready at full rage' : focus.passive.cooldown !== undefined ? `${focus.passive.cooldown}s passive timer` : 'No fixed cooldown';
-    return `<div class="skill ${kind}">
+const SKILL_KINDS: readonly SkillKind[] = ['passive', 'active', 'special'];
+
+function fighterSkillIcons(focus: FighterDef, skill: SkillKind) {
+  return `<div class="spotlight-icons" role="group" aria-label="Fighter skills">${SKILL_KINDS.map(kind =>
+    `<button type="button" data-inspect="${kind}" title="${esc(focus[kind].name)}" aria-label="${kind}: ${esc(focus[kind].name)}" aria-pressed="${skill === kind}">
       ${skillIcon(focus.id, kind)}
-      <div class="skill-copy"><div class="skill-tag">${kind} · ${meta}</div>
-      <div class="skill-name">${esc(move.name)}</div><p>${esc(detailed ? move.detailed : move.simple)}</p>
-      ${detailed && kind === 'special' ? `<div class="quote">“${esc(focus.special.quote)}”</div>` : ''}</div>
-    </div>`;
-  };
-  const kinds: SkillKind[] = ['passive', 'active', 'special'];
+    </button>`).join('')}</div>`;
+}
+
+function fighterAbility(focus: FighterDef, detailed: boolean, kind: SkillKind) {
+  const move = focus[kind];
+  const meta = kind === 'active' ? `${focus.active.cooldown}s cooldown` : kind === 'special' ? 'Ready at full rage' : focus.passive.cooldown !== undefined ? `${focus.passive.cooldown}s passive timer` : 'No fixed cooldown';
+  return `<div class="skill-copy">
+    <div class="skill-name">${esc(move.name)}</div>
+    <div class="skill-tag">${kind} · ${meta}</div>
+    <p>${esc(detailed ? move.detailed : move.simple)}</p>
+    ${detailed && kind === 'special' ? `<div class="quote">“${esc(focus.special.quote)}”</div>` : ''}
+  </div>`;
+}
+
+function fighterSkillContent(focus: FighterDef, detailed: boolean, skill: SkillKind) {
+  const followUp = followUpFor(focus.id);
+  return `<div class="profile-content">
+      <div class="seg" role="group" aria-label="Description detail">
+        <button data-sel="simple" class="${detailed ? '' : 'on'}" aria-pressed="${!detailed}">Simple</button>
+        <button data-sel="detailed" class="${detailed ? 'on' : ''}" aria-pressed="${detailed}">Detailed</button>
+      </div>
+      <div class="skill ${skill}">${skillIcon(focus.id, skill)}${fighterAbility(focus, detailed, skill)}</div>
+      ${followUp ? `<details class="profile-stats"><summary>Follow-up · ${esc(followUp.name)}</summary><p>${esc(followUpDescription(followUp))}</p></details>` : ''}
+      <details class="profile-stats"><summary>Fighter stats</summary>${focus.premium ? '' : `<p class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</p>`}${statBars(focus)}</details>
+  </div>`;
+}
+
+export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: SkillKind) {
   return `<div class="spotlight">
     <div class="spotlight-art">${face(focus, 'bust')}</div>
     <div class="spotlight-name">
@@ -128,18 +152,163 @@ export function fighterProfileHtml(focus: FighterDef, detailed: boolean, skill: 
     </div>
   </div>
   <div class="spotlight-tools">
-    <div class="spotlight-icons" role="group" aria-label="Fighter skills">${kinds.map((kind) =>
-      `<button type="button" data-inspect="${kind}" title="${esc(focus[kind].name)}" aria-label="${esc(focus[kind].name)}" aria-pressed="${skill === kind}">${skillIcon(focus.id, kind)}</button>`).join('')}</div>
-    <details class="profile-more"><summary>Skill info</summary><div class="profile-content">
-      <div class="seg" role="group" aria-label="Description detail">
-        <button data-sel="simple" class="${detailed ? '' : 'on'}" aria-pressed="${!detailed}">Simple</button>
-        <button data-sel="detailed" class="${detailed ? 'on' : ''}" aria-pressed="${detailed}">Detailed</button>
-      </div>
-      ${ability(skill)}
-      <details class="profile-stats"><summary>Fighter stats</summary>${focus.premium ? '' : `<p class="d-title">${esc(focus.title)} · covers ${esc(focus.mergedFrom)}</p>`}${statBars(focus)}</details>
-    </div></details>
+    ${fighterSkillIcons(focus, skill)}
+    <details class="profile-more"><summary>Skill info</summary>${fighterSkillContent(focus, detailed, skill)}</details>
   </div>`;
+}
 
+function showdownSkillIcon(fighter: FighterDef, kind: SkillKind) {
+  return `<span aria-hidden="true">${kind[0].toUpperCase()}</span>${skillIcon(fighter.id, kind)}`;
+}
+
+function desktopShowdownCard(fighter: FighterDef, side: 'blue' | 'red') {
+  return `<aside class="showdown-desktop-card ${side}" data-card-fighter="${fighter.id}" aria-label="${esc(fighter.displayName)} stats and skills">
+    <div class="showdown-desktop-skills" aria-label="Skills" role="group">
+      ${SKILL_KINDS.map(kind => `<button type="button" class="showdown-skill-icon" data-desktop-skill="${kind}"
+        aria-label="${esc(fighter[kind].name)}" aria-expanded="false" popovertarget="showdown-${side}-skill" title="${esc(fighter[kind].name)}">${showdownSkillIcon(fighter, kind)}</button>`).join('')}
+    </div>
+    <section class="showdown-desktop-stats" aria-label="Fighter stats">
+      <h3>Fighter stats</h3>
+      ${statBars(fighter)}
+    </section>
+    <div id="showdown-${side}-skill" class="showdown-desktop-info" popover></div>
+  </aside>`;
+}
+
+export function showdownCard(fighter: FighterDef | undefined, side: 'blue' | 'red') {
+  if (!fighter) return '';
+  const name = esc(fighter.displayName);
+  const followUp = followUpFor(fighter.id);
+  return `<details class="showdown-card ${side}" name="showdown-cards" data-card-fighter="${fighter.id}">
+    <summary aria-label="${name} skills and stats">
+      ${SKILL_KINDS.map(kind => `<span class="showdown-skill-icon" data-card-kind="${kind}" title="${esc(fighter[kind].name)}">
+        ${showdownSkillIcon(fighter, kind)}
+      </span>`).join('')}
+      <span class="showdown-card-heading"><strong>${name}</strong><small>${esc(fighter.name)} · ${fighter.role}</small></span>
+      <span class="showdown-card-close" aria-hidden="true">−</span>
+    </summary>
+    <div class="showdown-card-body">
+      <div class="showdown-skill-tabs" role="group" aria-label="${name} skills and stats">
+        ${SKILL_KINDS.map(kind => `<button type="button" data-card-kind="${kind}" aria-pressed="false">${kind}</button>`).join('')}
+        <button type="button" data-card-kind="stats" aria-pressed="false">Stats</button>
+      </div>
+      <div class="showdown-skills">
+        <div class="showdown-ability" aria-live="polite"></div>
+        <button type="button" class="showdown-detail" aria-pressed="false">Detailed description</button>
+        ${followUp ? `<details class="profile-stats"><summary>Follow-up</summary><p><b>${esc(followUp.name)}</b> · ${esc(followUpDescription(followUp))}</p></details>` : ''}
+      </div>
+      <div class="showdown-stats" hidden>${statBars(fighter)}</div>
+    </div>
+  </details>${desktopShowdownCard(fighter, side)}`;
+}
+
+export function bindShowdownCards(stage: HTMLElement, detailed: boolean, previous?: HTMLDetailsElement | null) {
+  for (const img of stage.querySelectorAll<HTMLImageElement>('.showdown-skill-icon img')) {
+    const fallback = () => { img.hidden = true; };
+    img.addEventListener('error', fallback);
+    if (img.complete && !img.naturalWidth) fallback();
+  }
+  for (const card of stage.querySelectorAll<HTMLElement>('.showdown-desktop-card')) {
+    const fighter = ROSTER.find(job => job.id === card.dataset.cardFighter)!;
+    const info = card.querySelector<HTMLElement>('.showdown-desktop-info')!;
+    const buttons = [...card.querySelectorAll<HTMLButtonElement>('[data-desktop-skill]')];
+    let expanded = detailed;
+    const place = () => {
+      const box = card.getBoundingClientRect();
+      const belowIcons = buttons[0].getBoundingClientRect().bottom + 6;
+      info.style.maxHeight = `${Math.min(240, Math.max(112, innerHeight - belowIcons - 8))}px`;
+      const width = Math.min(Math.max(220, box.width), innerWidth - 16);
+      info.style.width = `${width}px`;
+      info.style.left = `${Math.min(Math.max(8, box.left), innerWidth - width - 8)}px`;
+      info.style.top = `${Math.min(belowIcons, innerHeight - 120)}px`;
+    };
+    for (const button of buttons) button.onclick = event => {
+      event.preventDefault();
+      if (info.matches(':popover-open') && button.getAttribute('aria-expanded') === 'true') {
+        info.hidePopover();
+        return;
+      }
+      const kind = button.dataset.desktopSkill as SkillKind;
+      info.innerHTML = `<div class="seg" role="group" aria-label="Description detail">
+        <button type="button" data-skill-detail="simple">Simple</button>
+        <button type="button" data-skill-detail="detailed">Detailed</button>
+      </div><div class="showdown-desktop-description"></div>`;
+      const description = info.querySelector<HTMLElement>('.showdown-desktop-description')!;
+      const options = info.querySelectorAll<HTMLButtonElement>('[data-skill-detail]');
+      const drawDescription = () => {
+        description.innerHTML = fighterAbility(fighter, expanded, kind);
+        for (const option of options) option.setAttribute('aria-pressed', String(expanded === (option.dataset.skillDetail === 'detailed')));
+      };
+      for (const option of options) option.onclick = () => {
+        expanded = option.dataset.skillDetail === 'detailed';
+        drawDescription();
+      };
+      drawDescription();
+      place();
+      if (!info.matches(':popover-open')) info.showPopover();
+      for (const other of buttons) other.setAttribute('aria-expanded', String(other === button));
+    };
+    info.addEventListener('toggle', () => {
+      if (!info.matches(':popover-open')) {
+        for (const button of buttons) button.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  for (const card of stage.querySelectorAll<HTMLDetailsElement>('.showdown-card')) {
+    const fighter = ROSTER.find(job => job.id === card.dataset.cardFighter)!;
+    const active = previous && previous.classList.contains(card.classList.contains('blue') ? 'blue' : 'red') &&
+      previous.dataset.cardFighter === fighter.id;
+    let skill = active ? (previous.dataset.cardSkill as SkillKind) : 'passive';
+    let expandedDescription = active ? previous.dataset.cardDetailed === 'true' : detailed;
+    let showStats = !!active && previous.dataset.cardStats === 'true';
+    const skills = card.querySelector<HTMLElement>('.showdown-skills')!;
+    const stats = card.querySelector<HTMLElement>('.showdown-stats')!;
+    const ability = card.querySelector<HTMLElement>('.showdown-ability')!;
+    const detail = card.querySelector<HTMLButtonElement>('.showdown-detail')!;
+    const tabs = card.querySelectorAll<HTMLButtonElement>('.showdown-skill-tabs button');
+    const draw = () => {
+      card.dataset.cardSkill = skill;
+      card.dataset.cardDetailed = String(expandedDescription);
+      card.dataset.cardStats = String(showStats);
+      for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.cardKind === (showStats ? 'stats' : skill)));
+      skills.hidden = showStats;
+      stats.hidden = !showStats;
+      detail.setAttribute('aria-pressed', String(expandedDescription));
+      ability.innerHTML = fighterAbility(fighter, expandedDescription, skill);
+    };
+    card.onclick = (event) => {
+      const target = (event.target as HTMLElement).closest<HTMLElement>('[data-card-kind], .showdown-detail');
+      if (!target || (target.tagName !== 'BUTTON' && card.open)) return;
+      if (target.dataset.cardKind === 'stats') showStats = !showStats;
+      else if (target.dataset.cardKind) {
+        skill = target.dataset.cardKind as SkillKind;
+        showStats = false;
+      } else expandedDescription = !expandedDescription;
+      if (target.tagName === 'BUTTON' && target.dataset.cardKind) card.scrollTop = 0;
+      draw();
+    };
+    if (active) {
+      card.open = true;
+      const oldSections = previous.querySelectorAll<HTMLDetailsElement>('.profile-stats');
+      card.querySelectorAll<HTMLDetailsElement>('.profile-stats').forEach((section, index) => {
+        section.open = oldSections[index].open;
+      });
+      card.scrollTop = previous.scrollTop;
+    }
+    draw();
+  }
+}
+
+export function pickSlate(side: 'blue' | 'red', name: string, status: string, fighters: string) {
+  return `<section class="pick-slate ${side}" aria-label="${esc(name)} picking slate">
+    <header><b>${esc(name)}</b><span>${esc(status)}</span></header>
+    <div class="slate-fighters">${fighters}</div>
+  </section>`;
+}
+
+export function slatePortrait(fighter: FighterDef) {
+  return `<span class="slate-portrait">${face(fighter, 'bust')}</span>
+    <span class="slate-name"><b>${esc(fighter.displayName)}</b><small>${esc(fighter.name)}</small></span>`;
 }
 
 export function manualGuide() {
@@ -176,14 +345,16 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
         <div class="pick-col">
           ${filterBarHtml(ROSTER, st.filter)}
           <div class="grid" role="region" aria-label="Fighters" tabindex="0">
+          ${randomFighterTile()}
           ${ROSTER.map((d) => `<button class="badge" data-pick="${d.id}" data-fighter="${d.id}" style="--rc:${ROLE_COLORS[d.role]}"
             aria-label="${esc(d.displayName)}, ${esc(d.name)}, ${d.role}, ${tierOf(d)} tier">
             <span class="strap"></span>
-            <span class="face" style="background:${hex(d.color)}">${face(d, 'icon')}${tierBadge(d)}</span>
+            <span class="face" style="background:${hex(d.color)}">${face(d, 'select')}${tierBadge(d)}</span>
             <span class="bname">${esc(d.displayName)}</span><span class="brole">${esc(d.name)}</span>
             <span class="marks" aria-hidden="true"></span>
           </button>`).join('')}
           </div>
+          ${rosterScrollCueHtml()}
         </div>
         <aside class="detail fighter-profile" tabindex="0" aria-label="Fighter profile"></aside>
       </div>
@@ -210,17 +381,19 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     const open = region.querySelector<HTMLDetailsElement>('.profile-more')?.open;
     const stats = region.querySelector<HTMLDetailsElement>('.profile-stats')?.open;
     region.innerHTML = html;
-    if (open) region.querySelector<HTMLDetailsElement>('.profile-more')!.open = true;
-    if (stats) region.querySelector<HTMLDetailsElement>('.profile-stats')!.open = true;
+    const disclosure = region.querySelector<HTMLDetailsElement>('.profile-more');
+    if (open && disclosure) disclosure.open = true;
+    const statDetails = region.querySelector<HTMLDetailsElement>('.profile-stats');
+    if (stats && statDetails) statDetails.open = true;
     regions.set(region, html);
-    if (focusAttribute && focusValue) region.querySelector<HTMLElement>(`[${focusAttribute}="${CSS.escape(focusValue)}"]`)?.focus({ preventScroll: true });
+    if (focusAttribute && focusValue != null) region.querySelector<HTMLElement>(`[${focusAttribute}="${CSS.escape(focusValue)}"]`)?.focus({ preventScroll: true });
   };
 
   const draw = () => {
     const { picks, slot, focus, detailed, mode } = st;
     const tag = mode === 'tag';
     const tourney = mode === 'tourney';
-    screen.className = `select picker-screen mode-${mode}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;
+    screen.className = `select picker-screen mode-${mode}${tag ? ' fighter-spotlight' : tourney ? '' : ' split-showdown'}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;
     for (const btn of modeButtons) {
       const active = btn.dataset.mode === mode;
       btn.classList.toggle('on', active);
@@ -228,14 +401,14 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     }
     badges.forEach((button, index) => {
       const d = ROSTER[index];
-      button.classList.toggle('focus', focus.id === d.id);
+      button.classList.toggle('focus', focus?.id === d.id);
       button.setAttribute('aria-pressed', String(tourney ? st.entrants.includes(d) : picks.includes(d)));
       const marks = button.querySelector<HTMLElement>('.marks')!;
       if (tourney) {
         const position = st.entrants.indexOf(d);
         update(marks, position < 0 ? '' : `<i class="mk in">${st.tFormat === 'tag' ? `T${(position >> 1) + 1}` : '✓'}</i>`);
       } else {
-        update(marks, picks.map((fighter, i) => fighter.id === d.id ?
+        update(marks, picks.map((fighter, i) => fighter?.id === d.id ?
           teamOf(st, i) ? '<i class="mk red">R</i>' : '<i class="mk blue">B</i>' : '').join(''));
       }
     });
@@ -244,20 +417,24 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
       const d = picks[i];
       const red = teamOf(st, i) === 1;
       const group = manual ? (red ? 'CPU' : 'You') : red ? 'Red' : 'Blue';
-      return `<button class="slot ${red ? 'red' : 'blue'} ${tag ? 'small' : ''} ${slot === i ? 'active' : ''}" data-slot="${i}" aria-pressed="${slot === i}">
-        <span class="slot-tag">${group}${tag ? ` ${i % 2 + 1}` : ''}</span>
-        <span class="slot-face">${face(d, 'icon')}</span>
-        <span class="slot-name">${esc(d.displayName)}</span>
-        <span class="slot-role">${esc(d.name)}</span>
+      if (tag) return `<button type="button" class="slate-fighter${d ? '' : ' empty'}" data-slot="${i}" aria-pressed="${slot === i}"
+        aria-label="${group} ${i % 2 + 1}, ${d ? esc(d.displayName) : 'Open slot'}">${d ? slatePortrait(d) : '<span class="slate-name">Open slot</span>'}</button>`;
+      return `<button class="slot ${red ? 'red' : 'blue'} ${slot === i ? 'active' : ''}" data-slot="${i}" aria-pressed="${slot === i}">
+        <span class="slot-tag">${group}</span>
+        <span class="slot-face">${d ? face(d, 'bust') : ''}</span>
+        <span class="slot-name">${d ? esc(d.displayName) : 'Open slot'}</span>
+        <span class="slot-role">${d ? esc(d.name) : ''}</span>
       </button>`;
     };
     const entrant = (i: number) => {
       const d = st.entrants[i];
       return d
-        ? `<button class="ent" data-unenter="${d.id}" title="Remove ${esc(d.displayName)}">${face(d, 'icon')}<span>${esc(d.displayName)}</span></button>`
+        ? `<button class="ent" data-unenter="${d.id}" title="Remove ${esc(d.displayName)}">${face(d, 'select')}<span>${esc(d.displayName)}</span></button>`
         : '<span class="ent empty" aria-label="Open slot" title="Open slot">+</span>';
     };
     const need = jobsNeeded(st);
+    const previousCard = setup.querySelector<HTMLDetailsElement>('.showdown-card[open]');
+    const previousStage = setup.firstElementChild;
     update(setup, tourney
       ? `<div class="t-setup">
           <div class="t-opts">
@@ -268,42 +445,53 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
             ? Array.from({ length: st.tSize }, (_, i) => `<div class="entrant-team" aria-label="Team ${i + 1}">${entrant(i * 2)}${entrant(i * 2 + 1)}</div>`).join('')
             : Array.from({ length: need }, (_, i) => entrant(i)).join('')}</div>
         </div>`
+      : tag ? `<div class="tag-slates">
+          ${pickSlate('blue', 'Blue Team', slot < 2 ? 'Choosing' : `${picks.slice(0, 2).filter(Boolean).length}/2 selected`, slotHtml(0) + slotHtml(1))}
+          ${pickSlate('red', 'Red Team', slot >= 2 ? 'Choosing' : `${picks.slice(2).filter(Boolean).length}/2 selected`, slotHtml(2) + slotHtml(3))}
+        </div>`
       : `<div class="sel-head">
-          ${tag ? `<div class="team blue">${slotHtml(0)}${slotHtml(1)}</div>` : slotHtml(0)}
+          ${showdownCard(picks[0], 'blue')}
+          <div class="team blue">${slotHtml(0)}</div>
           <div class="vs-mid" aria-hidden="true">VS</div>
-          ${tag ? `<div class="team red">${slotHtml(2)}${slotHtml(3)}</div>` : slotHtml(1)}
+          <div class="team red">${slotHtml(1)}</div>
+          ${showdownCard(picks[1], 'red')}
         </div>`);
 
-    detail.style.setProperty('--rc', ROLE_COLORS[focus.role]);
-    update(detail, fighterProfileHtml(focus, detailed, skill));
+    if (!tag && !tourney && setup.firstElementChild !== previousStage) bindShowdownCards(setup, detailed, previousCard);
+    detail.hidden = !tag && !tourney;
+    detail.classList.toggle('picker-empty', !focus);
+    if (!detail.hidden) {
+      if (focus) detail.style.setProperty('--rc', ROLE_COLORS[focus.role]);
+      update(detail, focus ? fighterProfileHtml(focus, detailed, skill) : '<span>Choose a fighter</span>');
+    }
 
     const position = `${manual ? (teamOf(st, slot) ? 'CPU' : 'your side') : teamOf(st, slot) ? 'Red' : 'Blue'}${tag ? ` ${slot % 2 + 1}` : ''}`;
+    screen.querySelector<HTMLButtonElement>('.random-fighter-tile')!.disabled = tourney && st.entrants.length === need;
     const hint = hintFlash || (tourney
-      ? `${st.entrants.length}/${need} selected${st.entrants.length < need ? ' · Empty slots fill at random' : ''}`
+      ? `${st.entrants.length}/${need} selected`
       : `Picking for ${position}`);
     update(dock, `<div class="setup-tools">${tourney
-      ? `<button data-sel="tfill">${icon('random')}<span>Random fill</span></button><button data-sel="tclear">Clear</button>`
-      : `<button data-sel="rand" class="tool" aria-label="Random fighters" title="Random fighters">${icon('random')}<span>Random</span></button><button data-sel="swap" class="tool" aria-label="Swap sides" title="Swap sides">${icon('swap')}<span>Swap</span></button>
-        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle" role="switch" aria-checked="${st.gacha}" title="Draft tools and perks for Blue. Golden drafts at 0:50 and 1:30 can evolve a tool."><i aria-hidden="true"></i>Gacha</button>`}
-        <label class="arena-pick"><span>Arena</span><select data-arena aria-label="Arena"><option value="auto">Auto</option>
-          ${Object.entries(ARENA_NAMES).map(([id, name]) => `<option value="${id}" ${st.arena === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}
-        </select></label>`}</div>
-      <div class="setup-start"><span class="hint" role="status"></span><button class="primary big" data-sel="go">${tourney ? 'Start tournament' : 'Fight!'}</button></div>`);
+      ? `<button data-sel="tclear">Clear</button>`
+      : `<button data-sel="swap" class="tool" aria-label="Swap sides" title="Swap sides">${icon('swap')}<span>Swap</span></button>
+        ${manual ? '' : `<button data-sel="gacha" class="gacha-toggle" role="switch" aria-checked="${st.gacha}" title="Draft tools and perks for Blue. Golden drafts at 0:50 and 1:30 can evolve a tool."><i aria-hidden="true"></i>Gacha</button>`}`}</div>
+      <div class="setup-start"><span class="hint" role="status"></span><button class="primary big" data-sel="go" data-random-primary ${(tourney ? st.entrants.length === need : st.picks.every(Boolean)) ? '' : 'disabled'}>${tourney ? 'Start tournament' : 'Choose arena'}</button>${randomFighterLock}</div>`);
     const hintEl = dock.querySelector<HTMLElement>('.hint')!;
     if (hintEl.textContent !== hint) hintEl.textContent = hint;
     hintFlash = '';
   };
 
-  screen.onchange = (event) => {
-    const select = event.target as HTMLSelectElement;
-    if (select.matches('[data-arena]') && (select.value === 'auto' || isArenaId(select.value))) st.arena = select.value;
-  };
+  screen.querySelector<HTMLButtonElement>('.random-fighter-tile')!.onclick = () => startFighterRandom(panel,
+    () => ROSTER.filter((fighter, i) => !badges[i].hidden && (st.mode !== 'tourney' || !st.entrants.includes(fighter))),
+    () => st.mode === 'duel' ? screen.querySelector<HTMLElement>(`[data-slot="${st.slot}"] .slot-face`) : randomSpotlight(panel),
+    fighter => screen.querySelector<HTMLButtonElement>(`[data-pick="${fighter.id}"]`)?.click(),
+  );
 
   panel.onclick = (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-sel],[data-pick],[data-mode],[data-slot],[data-tsize],[data-tformat],[data-unenter],[data-inspect]');
-    if (!target || !screen.contains(target)) return;
+    if (!target || !screen.contains(target) || target.matches(':disabled')) return;
     const d = target.dataset;
     if (d.mode) {
+      if (st.mode === d.mode) return;
       setMode(st, d.mode as Mode);
       onMode?.(st.mode);
     } else if (d.slot !== undefined) {
@@ -312,8 +500,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
     } else if (d.inspect) {
       skill = d.inspect as SkillKind;
       detail.querySelector<HTMLDetailsElement>('.profile-more')!.open = true;
-    }
-    else if (d.tsize) {
+    } else if (d.tsize) {
       st.tSize = Number(d.tsize);
       st.entrants = st.entrants.slice(0, jobsNeeded(st));
     } else if (d.tformat) {
@@ -340,10 +527,6 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
           st.detailed = d.sel === 'detailed';
           try { localStorage.setItem('detailMode', st.detailed ? 'detailed' : 'simple'); } catch {}
           break;
-        case 'rand':
-          st.picks = randomJobs(st.picks.length);
-          st.focus = st.picks[0];
-          break;
         case 'swap': {
           const h = st.picks.length / 2;
           st.picks = [...st.picks.slice(h), ...st.picks.slice(0, h)];
@@ -357,16 +540,13 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
           panel.onclick = null;
           onGo({ mode: 'menu' });
           return;
-        case 'tfill':
-          st.entrants = randomJobs(jobsNeeded(st), st.entrants);
-          break;
         case 'tclear':
           st.entrants = [];
           break;
         case 'go':
           panel.onclick = null;
-          if (st.mode === 'tourney') onGo({ mode: 'tourney', entrants: randomJobs(jobsNeeded(st), st.entrants), format: st.tFormat });
-          else onGo({ mode: st.mode, picks: st.picks.slice(), gacha: !manual && st.gacha, arena: st.arena });
+          if (st.mode === 'tourney') onGo({ mode: 'tourney', entrants: st.entrants.slice(), format: st.tFormat, arena: st.arena });
+          else onGo({ mode: st.mode, picks: st.picks.filter((fighter): fighter is FighterDef => !!fighter), gacha: !manual && st.gacha, arena: st.arena });
           return;
       }
     }
@@ -450,7 +630,7 @@ export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], o
         <div class="result-table" tabindex="0" role="region" aria-label="Fighter performance">
           <table><thead><tr><th scope="col">Performance</th>${fs.map((f) => `
             <th scope="col"><div class="report-fighter" style="--fighter-team:${teamHex[f.team] ?? '#93775a'}">
-              <span class="report-avatar">${face(f.def, 'icon')}</span>
+              <span class="report-avatar">${face(f.def, f.state === 'ko' ? 'ko' : 'icon')}</span>
               <b>${esc(f.def.displayName)}</b><small>${esc(f.def.name)}</small>
               ${opts.localSide !== undefined && opts.names?.[f.team] ? `<small class="result-player">${esc(opts.names[f.team])}</small>` : ''}
             </div></th>`).join('')}</tr></thead>

@@ -5,6 +5,7 @@ import { Hud } from '../src/ui/hud';
 import { FighterView, ROYALE_FIGHTER_SCALE, VIS } from '../src/render/fighterView';
 import { Fx } from '../src/render/fx';
 import { Container, Text, Texture, type Renderer } from 'pixi.js';
+import { FrameBlend } from '../src/render/playback';
 import { Juice } from '../src/render/juice';
 import { Sim } from '../src/sim/sim';
 import type { SimEvent } from '../src/sim/types';
@@ -23,7 +24,7 @@ function battle() {
   const point = () => ({ x: 100, y: 100 });
   const game = Object.assign(Object.create(Game.prototype), {
     sim, sfx, hud, cutscene, intro,
-    juice: new Juice(),
+    juice: new Juice(), frameBlend: new FrameBlend(),
     scene: {
       app: { screen: { width: 1920, height: 1080 } }, render: vi.fn(),
       syncBattlefield: () => sim.battlefield(sim.fighters[0]),
@@ -210,4 +211,27 @@ it('gives two fighters the same sprite size even when their collision radii diff
   const views = sim.fighters.map((fighter) => new FighterView(fighter, {} as Fx, new Juice()));
   expect(views.map((view) => view.visualSize)).toEqual([VIS, VIS]);
   for (const view of views) view.root.destroy({ children: true });
+});
+
+it('plays a sprite strip with one sprite through frame changes', async () => {
+  const art = await import('../src/render/art');
+  const lookup = vi.spyOn(art, 'propTex').mockImplementation(name => name === 'first' ? Texture.WHITE : name === 'second' ? Texture.EMPTY : undefined);
+  try {
+    const over = new Container();
+    const fx = new Fx({ generateTexture: () => Texture.EMPTY } as unknown as Renderer, new Container(), over);
+    expect(fx.propStrip(['first', 'missing', 'second'], 50, 60, 120, .3, 1, 'over', true)).toBe(true);
+    const sprite = over.children[0];
+    expect(over.children).toHaveLength(1);
+    fx.update(.25, 0);
+    expect(over.children).toEqual([sprite]);
+    expect(sprite).toHaveProperty('texture', Texture.WHITE);
+    fx.update(.17, .17);
+    expect(sprite).toHaveProperty('texture', Texture.WHITE);
+    fx.update(.05, .05);
+    expect(over.children[0]).toHaveProperty('texture', Texture.EMPTY);
+    fx.update(.09, .09);
+    expect(over.children).toHaveLength(0);
+  } finally {
+    lookup.mockRestore();
+  }
 });

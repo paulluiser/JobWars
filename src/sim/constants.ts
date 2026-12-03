@@ -10,6 +10,8 @@ export const ARENA_W = 520;
 export const ARENA_H = 520;
 
 export const TIME_LIMIT = 99;
+/** Classic fights (default clock) enter overtime here: damage ramps up, healing drops, HP drains. */
+export const CLASSIC_OVERTIME = 50;
 
 export const COMBAT = {
   /** blocked hits deal this share of damage */

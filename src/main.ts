@@ -1,3 +1,4 @@
+import { OFFLINE_SPEEDS, nextOfflineSpeed, type OfflineSpeed } from './render/playback';
 import { Game } from './game';
 import { portraitHeightFor, type Layout } from './render/scene';
 import { onArtProgress } from './render/art';
@@ -19,6 +20,8 @@ try {
   if (!urlLayout && saved && MODES.includes(saved)) layoutMode = saved;
   game.sfx.setMuted(localStorage.getItem('soundMuted') === '1');
   game.juice.enabled = localStorage.getItem('combatEffects') !== 'off';
+  const savedSpeed = Number(localStorage.getItem('offlineSpeed')) as OfflineSpeed;
+  if (OFFLINE_SPEEDS.includes(savedSpeed)) game.speed = savedSpeed;
 } catch {}
 
 function resolveLayout(): Layout {
@@ -71,6 +74,14 @@ function setPreference(key: keyof SettingsView, value: string) {
       game.cutMode = value as SettingsView['cutscene'];
       storageKey = 'cutsceneMode';
       break;
+    case 'speed': {
+      const speed = Number(value) as OfflineSpeed;
+      if (!OFFLINE_SPEEDS.includes(speed)) return;
+      game.speed = speed;
+      setBtn('speed', `${speed}×`);
+      storageKey = 'offlineSpeed';
+      break;
+    }
     case 'layout':
       layoutMode = value as LayoutMode;
       applyLayout();
@@ -119,6 +130,7 @@ function act(name: string, el?: HTMLElement | null) {
         sound: game.sfx.muted ? 'off' : 'on',
         juice: game.juice.enabled ? 'on' : 'off',
         cutscene: game.cutMode,
+        speed: String(game.speed),
         layout: layoutMode,
         details: game.cardDetails ? 'detailed' : 'simple',
       }, () => {
@@ -159,10 +171,7 @@ function act(name: string, el?: HTMLElement | null) {
       setBtn('pause', game.paused ? 'Resume' : 'Pause');
       break;
     case 'speed':
-      if (game.manualBattle) break;
-      if (game.synchronizedPvp) break;
-      game.speed = game.speed === 1 ? 2 : 1;
-      setBtn('speed', `${game.speed}×`);
+      if (game.canSetOfflineSpeed) setPreference('speed', String(nextOfflineSpeed(game.speed)));
       break;
     case 'juice':
       setPreference('juice', game.juice.enabled ? 'off' : 'on');
@@ -207,6 +216,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+  if (e.code === 'Escape' && game.hud.dismissDetails()) { e.preventDefault(); return; }
+  if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement).closest('#hud button')) return;
   if (game.manualKey(e, true)) { e.preventDefault(); return; }
   if (e.repeat) return;
   if (game.manualBattle && e.code === 'Space') return;
@@ -260,6 +271,7 @@ game
   .init(stage, resolveLayout(), portraitH())
   .then(() => {
     setBtn('pause', 'Pause');
+    setBtn('speed', `${game.speed}×`);
     const cards = stage.querySelector<HTMLElement>('#controls .cards-btn');
     const more = stage.querySelector<HTMLElement>('#controls .fight-more summary');
     if (cards) fightUtility(cards, 'cards', 'Cards');

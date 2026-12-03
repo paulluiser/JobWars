@@ -1,5 +1,7 @@
+import { PILOT_MOVES } from './pilotMoves';
 import { datan2, dcos, dhypot, dsin } from './dmath';
 import { hasSig } from './signatures';
+import { cancelCue, expireHazard, targetLost } from './srShared';
 import type { Kit } from './kits';
 import type { Sim, SkillHitOpts } from './sim';
 import type { Fighter } from './types';
@@ -46,11 +48,21 @@ function inShape(origin: Point, heading: number, target: Fighter, shape: Shape) 
   return distance <= shape.reach + target.def.radius && ahead >= distance * shape.cone;
 }
 
-function castStrike(sim: Sim, f: Fighter, foe: Fighter | undefined, strike: Strike, special: boolean, extraPower = 0) {
+/**
+ * A form or blade strike. A special telegraphs first; if its target is lost during the telegraph and no other rival
+ * stands in the marked shape, the strike is called off and `onLost` plays the hero's cancel state instead.
+ */
+function castStrike(sim: Sim, f: Fighter, foe: Fighter | undefined, strike: Strike, special: boolean, extraPower = 0,
+  onLost?: () => void, onStrike?: (origin: Point, heading: number) => void) {
   const origin = { x: f.x, y: f.y };
   const heading = foe ? datan2(foe.y - f.y, foe.x - f.x) : f.face;
   const hit = () => {
     if (!sim.alive(f)) return;
+    if (special && onLost && targetLost(sim, f, foe) && !sim.enemiesOf(f).some((rival) => !sim.untargetable(rival) && inShape(origin, heading, rival, strike))) {
+      onLost();
+      return;
+    }
+    onStrike?.(origin, heading);
     sim.fx(special ? 'premium' : 'premium-active', f.idx, foe?.idx ?? f.idx, origin.x, origin.y, heading, .33, f.def.accent, strike.signature);
     for (const rival of sim.enemiesOf(f)) {
       if (!inShape(origin, heading, rival, strike)) continue;
@@ -63,8 +75,53 @@ function castStrike(sim: Sim, f: Fighter, foe: Fighter | undefined, strike: Stri
   } else hit();
 }
 
+const DECOY_LIFE = 3;
+const DECOY_EVASION = .1;
+const RING_RADIUS = 120;
+const ENCORE_DELAY = .3;
+
+function decoys(sim: Sim, f: Fighter) {
+  return sim.hazards.filter((h) => !h.dead && h.kind === 'sr-decoy' && h.owner === f.idx);
+}
+
+/** Encore: the same form rolled twice in a row performs its encore on top of the form's attack. */
+function encore(sim: Sim, f: Fighter, foe: Fighter | undefined, form: number, special: boolean) {
+  sim.note(f, 'ENCORE!', f.def.accent);
+  if (form === MIRROR) {
+    for (const h of decoys(sim, f)) expireHazard(sim, h);
+    for (const side of [-1, 1]) {
+      const angle = f.face + side * Math.PI / 2;
+      const x = Math.max(30, Math.min(sim.arenaSize - 30, f.x + dcos(angle) * 70));
+      const y = Math.max(30, Math.min(sim.arenaSize - 30, f.y + dsin(angle) * 70));
+      sim.spawnHazard({ kind: 'sr-decoy', owner: f.idx, x, y, vx: 0, vy: 0, r: 30, life: DECOY_LIFE });
+    }
+    sim.fx('clone', f.idx, f.idx, f.x, f.y, f.face, .4, f.def.accent, 'sr-mirror-encore');
+    return;
+  }
+  if (form === EMBER) {
+    const at = { x: f.x, y: f.y };
+    sim.warnArea(f, at.x, at.y, RING_RADIUS, ENCORE_DELAY);
+    sim.afterCast(f, ENCORE_DELAY, () => {
+      sim.fx('premium-active', f.idx, f.idx, at.x, at.y, 0, .45, f.def.accent, 'sr-ember-ring');
+      for (const rival of sim.enemiesOf(f)) {
+        if (dhypot(rival.x - at.x, rival.y - at.y) > RING_RADIUS + rival.def.radius) continue;
+        sim.skillHit(f, rival, .55, { dodgeable: !special, canCrit: false, knock: 160, statuses: [{ kind: 'burn', duration: 2 }] });
+      }
+    });
+    return;
+  }
+  if (!foe) return;
+  sim.fx('premium-active', f.idx, foe.idx, f.x, f.y, datan2(foe.y - f.y, foe.x - f.x), ENCORE_DELAY, f.def.accent, 'sr-silk-ribbon');
+  sim.afterCast(f, ENCORE_DELAY, () => {
+    if (targetLost(sim, f, foe) || sim.dist(f, foe) > 330 + foe.def.radius) return;
+    sim.skillHit(f, foe, .45, { dodgeable: !special, canCrit: false, knock: 0, statuses: [{ kind: 'root', duration: .8 }] });
+  });
+}
+
 function rollForm(sim: Sim, f: Fighter) {
   const form = 1 + Math.floor(sim.rng.next() * FORM_NAMES.length);
+  const repeat = f.kit.srLastForm === form;
+  f.kit.srLastForm = form;
   f.kit.srForm = form;
   const secondAct = hasSig(f, 'second-act');
   f.kit.srFormUntil = sim.t + 7 + (secondAct ? 2 : 0);
@@ -72,11 +129,11 @@ function rollForm(sim: Sim, f: Fighter) {
   f.kit.srMirrorUntil = 0;
   if (secondAct) sim.applyStatus(f, { kind: 'haste', duration: 1.5 }, f.idx);
   sim.note(f, FORM_NAMES[form - 1], f.def.accent);
-  return form;
+  return { form, repeat };
 }
 
 const zahara: Kit = {
-  init(_sim, f) { f.kit.srForm = 0; },
+  init(_sim, f) { f.kit.srForm = 0; f.kit.srLastForm = 0; },
   tick(sim, f) {
     if (f.kit.srForm && sim.t + 1e-9 >= f.kit.srFormUntil) f.kit.srForm = 0;
   },
@@ -88,22 +145,49 @@ const zahara: Kit = {
     if (f.kit.srForm === SILK) sim.applyStatus(foe, { kind: 'slow', value: .3, duration: 1.8 }, f.idx);
   },
   rangeMul(_sim, f) { return [1, 1, .78, 1.14][f.kit.srForm ?? 0] ?? 1; },
-  evasionBonus(sim, f) { return (f.kit.srMirrorUntil ?? 0) > sim.t ? .14 : 0; },
+  evasionBonus(sim, f) {
+    return ((f.kit.srMirrorUntil ?? 0) > sim.t ? .14 : 0) + DECOY_EVASION * decoys(sim, f).length;
+  },
+  onDodge(sim, f) {
+    // a decoy takes the blow and shatters
+    const [decoy] = decoys(sim, f);
+    if (!decoy) return;
+    sim.fx('burst', f.idx, f.idx, decoy.x, decoy.y, 0, .25, f.def.accent, 'sr-decoy-shatter');
+    expireHazard(sim, decoy);
+  },
   active: {
-    castTime: .28,
+    castTime: PILOT_MOVES['stage-magician'].duration,
     canCast: (sim, f, foe) => !!foe && sim.dist(f, foe) <= 205 + foe.def.radius,
     cast(sim, f, foe) {
-      const form = rollForm(sim, f);
+      const { form, repeat } = rollForm(sim, f);
+      const move = PILOT_MOVES['stage-magician'];
+      const strike = QUICK_CHANGE[form - 1];
+      const stillCasting = () => f.state === 'cast' && f.casting === 'active' && f.kit.srForm === form;
       sim.fx('burst', f.idx, f.idx, f.x, f.y, f.face, .25, f.def.accent, 'sr-transform');
-      castStrike(sim, f, foe, QUICK_CHANGE[form - 1], false);
+      sim.afterCast(f, move.contact, () => {
+        if (!stillCasting()) return;
+        castStrike(sim, f, foe, { ...strike, power: strike.power * .72 }, false);
+        if (repeat) encore(sim, f, foe, form, false);
+      });
+      sim.afterCast(f, move.follow, () => {
+        if (stillCasting()) castStrike(sim, f, foe, {
+          ...strike, power: strike.power * .28, impact: { canCrit: false, knock: form === EMBER ? 100 : 35 },
+        }, false);
+      });
     },
   },
   special: {
     castTime: .48,
     cast(sim, f, foe) {
-      const form = rollForm(sim, f);
+      const { form, repeat } = rollForm(sim, f);
       sim.fx('burst', f.idx, f.idx, f.x, f.y, f.face, .25, f.def.accent, 'sr-transform');
-      castStrike(sim, f, foe, GRAND_ILLUSION[form - 1], true);
+      // cancel state: the target vanished during the reveal, so Zahara takes a bow and holds the act
+      castStrike(sim, f, foe, GRAND_ILLUSION[form - 1], true, 0, () => {
+        f.kit.srFormUntil += 3;
+        f.kit.srEncore = 1;
+        cancelCue(sim, f, 'TAKES A BOW');
+      });
+      if (repeat) encore(sim, f, foe, form, true);
     },
   },
 };
@@ -117,8 +201,21 @@ function forgeBlade(sim: Sim, f: Fighter) {
   return blade;
 }
 
+const STEAM_RADIUS = 95;
+const STEAM_LIFE = 2.5;
+
 const tomas: Kit = {
   init(_sim, f) { f.kit.srBlade = 0; },
+  hazardTick(sim, h) {
+    if (h.kind !== 'sr-steam') return;
+    const f = sim.fighters[h.owner];
+    for (const rival of sim.enemiesOf(f)) {
+      const key = `blind${rival.idx}`;
+      if (h.data[key] || sim.untargetable(rival) || dhypot(rival.x - h.x, rival.y - h.y) > h.r + rival.def.radius) continue;
+      h.data[key] = 1;
+      sim.applyStatus(rival, { kind: 'blind', duration: 1.5 }, f.idx);
+    }
+  },
   tick(sim, f) {
     if (f.kit.srBlade && (sim.t + 1e-9 >= f.kit.srBladeUntil || f.kit.srBladeSwings <= 0)) f.kit.srBlade = 0;
   },
@@ -166,7 +263,22 @@ const tomas: Kit = {
       const heat = f.kit.heat ?? 0;
       f.kit.heat = 0;
       const strike = MASTERWORK[blade - 1];
-      castStrike(sim, f, foe, strike, true, .22 * heat + (hasSig(f, 'tempered-edge') ? strike.power * .15 : 0));
+      castStrike(sim, f, foe, strike, true, .22 * heat + (hasSig(f, 'tempered-edge') ? strike.power * .15 : 0), () => {
+        // cancel state: the blade is quenched unused, so the heat and the blade's swings are kept
+        f.kit.heat = Math.max(f.kit.heat ?? 0, heat);
+        if (f.kit.srBlade) {
+          f.kit.srBladeSwings = FORGED_SWINGS;
+          f.kit.srBladeUntil = sim.t + FORGED_SECONDS;
+        }
+        cancelCue(sim, f, 'BACK TO THE ANVIL');
+      }, (origin, heading) => {
+        // Quench Steam: the quench leaves a steam cloud over the strike
+        const reach = Math.min(strike.reach * .55, 140);
+        const x = Math.max(STEAM_RADIUS * .5, Math.min(sim.arenaSize - STEAM_RADIUS * .5, origin.x + dcos(heading) * reach));
+        const y = Math.max(STEAM_RADIUS * .5, Math.min(sim.arenaSize - STEAM_RADIUS * .5, origin.y + dsin(heading) * reach));
+        sim.fx('steam-vent', f.idx, f.idx, x, y, heading, .5, f.def.accent, 'sr-quench-steam');
+        sim.spawnHazard({ kind: 'sr-steam', owner: f.idx, x, y, vx: 0, vy: 0, r: STEAM_RADIUS, life: STEAM_LIFE });
+      });
     },
   },
 };

@@ -29,22 +29,27 @@ describe('art pipeline', () => {
       const hero = characters.zookeeper;
       expect(hero.ssr).toBeDefined();
       expect(report.warnings).toEqual([]);
-      expect(hero.icon).toBe('zookeeper/avatar.webp');
-      expect(hero.combat['special-icon']).toBe('zookeeper/special-icon.webp');
+      expect(hero.redo.body.names).toContain('idle-1');
+      expect(hero.redo.body.src).toBe('zookeeper/redo-body.png');
+      expect(hero.redo.body.cell).toBe(320);
+      expect(hero.redo.fx.names).toContain('special-ground');
+      expect(hero.redo.kit).toHaveLength(1);
+      expect(hero.icon).toBe('zookeeper/sr2-icon.png');
+      expect(hero.koPortrait).toBe('zookeeper/sr2-ko.png');
+      expect(hero.knockout).not.toBe(hero.koPortrait);
+      expect(hero.combat['special-icon']).toBe('zookeeper/sr2-special-icon.png');
       expect(hero.ssr.poses).toEqual(['whistle-start', 'gate-signal', 'rhino-cue', 'macaw-cue', 'gorilla-cue', 'parade-recovery']);
-      const source = JSON.parse(readFileSync(join(raw, 'zookeeper/sprite-plan.json'), 'utf8'));
-      const { rect, origin } = source.atlases.combat.sprites.block;
-      expect(hero.ssr.combat.frames.block).toEqual({ rect: [rect.x, rect.y, rect.width, rect.height], origin });
-      expect(Object.keys(hero.ssr.combat.frames)).toContain('knockout');
+      expect(hero.ssr.combat).toBeUndefined();
+      expect(existsSync(join(out, 'zookeeper/combat.webp'))).toBe(false);
       expect(Object.keys(hero.ssr.layers.animals.frames)).toContain('gorilla-slam');
       expect(hero.ssr.aliases.basic).toBe('crook-sweep');
-      for (const path of [hero.icon, hero.bust, hero.combat['special-icon'], hero.ssr.combat.src, hero.ssr.layers.animals.src]) {
+      for (const path of [hero.icon, hero.bust, hero.combat['special-icon'], hero.ssr.layers.animals.src]) {
         expect((await sharp(join(out, path)).metadata()).hasAlpha, path).toBe(true);
       }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 120000);
 
   it('selects an SSR body pose for recovery, guards, hit reactions and skill beats', () => {
     const skill = ['whistle-start', 'gate-signal'];
@@ -68,7 +73,8 @@ describe('art pipeline', () => {
     expect(manifest.characters.chef.bust).toBe('chef/bust.webp');
     expect(manifest.characters.chef.icon).toBe('chef/icon.webp'); // cropped from the bust
     expect(manifest.characters.chef.rig.height).toBeGreaterThan(0);
-    expect(manifest.arenas.market.src).toBe('arena/market.webp');
+    expect(manifest.arenas.market.src).toBe('arena/market.png');
+    expect(readFileSync(join(out, 'arena', 'market.png'))).toEqual(readFileSync(join(raw, 'arena', 'market.png')));
     for (const f of ['body', 'weapon', 'bust', 'icon']) expect(existsSync(join(out, 'chef', `${f}.webp`))).toBe(true);
 
     // flat background (body) and fake checkerboard (weapon) were removed: corners are transparent
@@ -123,7 +129,8 @@ describe('art pipeline', () => {
     const report = await processArt({ raw, out });
     const { characters } = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
     const { motion, combat, combatSheet, icon, bust } = characters.blacksmith;
-    expect(report.warnings).toEqual([]);
+    // the fixture's placeholder body is not drawn to scale, so its hero-size warning is expected
+    expect(report.warnings.filter(w => !w.includes('at the right scale'))).toEqual([]);
     expect(motion).toEqual({ src: 'blacksmith/motion.webp', cell: 256 });
     const sheet = await sharp(join(out, motion.src)).metadata();
     expect([sheet.width, sheet.height]).toEqual([1024, 512]);

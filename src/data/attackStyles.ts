@@ -40,6 +40,16 @@ const STYLES: Record<string, { style: AttackStyle; prop?: string; useSkillPose?:
   butcher: { style: 'toss' },
   zookeeper: { style: 'bash' },
   mentalist: { style: 'cast' },
+  hunter: { style: 'shoot' },
+  sculptor: { style: 'bash' },
+  inventor: { style: 'toss' },
+  'robotics-engineer': { style: 'bash' },
+  gunsmith: { style: 'shoot' },
+  epidemiologist: { style: 'cast' },
+  'tattoo-artist': { style: 'strike' },
+  botanist: { style: 'toss' },
+  gambler: { style: 'toss' },
+  'quantum-physicist': { style: 'cast' },
 };
 
 const MELEE = { style: 'strike' } as const;

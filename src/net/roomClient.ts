@@ -172,7 +172,9 @@ export class RoomClient {
     for (const [key, action] of this.pending) {
       if (action.match !== room.match || room.phase === 'closed' ||
         (action.t === 'lock' && (!picking || ready)) ||
+        (action.t === 'preview' && (!picking || ready || action.ids.join(',') === room.pickingSlates?.[room.team]?.join(','))) ||
         (action.t === 'unlock' && (!picking || !ready)) ||
+        (action.t === 'arena' && (room.phase !== 'arena' || room.arenaChoice !== undefined)) ||
         (action.t === 'card' && (room.chosen || room.pick !== action.pick || (room.phase !== 'draft' && !room.live))) ||
         (action.t === 'reroll' && (room.rerolls >= action.reroll || room.pick !== action.pick || (room.phase !== 'draft' && !room.live))) ||
         (action.t === 'report' && (room.phase === 'result' || room.reported === action.tick || action.tick < room.tick)) ||
@@ -184,7 +186,10 @@ export class RoomClient {
 
   send(action: RoomAction) {
     if (this.ended) return;
-    if (action.t === 'lock') this.pending.delete('unlock');
+    if (action.t === 'lock') {
+      this.pending.delete('unlock');
+      this.pending.delete('preview');
+    }
     if (action.t === 'unlock') this.pending.delete('lock');
     if (action.t !== 'start' && action.t !== 'input') this.pending.set(action.t === 'reroll' ? `reroll-${action.pick}-${action.reroll}` : action.t, action);
     this.sendRaw(action);

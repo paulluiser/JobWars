@@ -47,6 +47,7 @@ describe('Meteorologist', () => {
     expect(sim.has(rival, 'wet')).toBe(true);
 
     const hp = rival.hp;
+    owner.kit.srLastWeatherAt = -99; // outside a Front, so the bolt does not chain through the rain
     active(sim, owner);
     rival.y += 145;
     stepFor(sim, .7);

@@ -36,13 +36,13 @@ const CHEF: FighterDef = {
     name: 'Flambé',
     cooldown: 8.25,
     simple: 'Tosses fire from the wok and sets the enemy on fire.',
-    detailed: 'Used when the foe is within 125% of reach. 125% ATK and Burn 2.5 s (2% max HP/s, healing −30%).',
+    detailed: 'Used when the foe is within 125% of reach. 125% ATK and Burn 2.5 s (2% max HP/s, healing −30%). An already-burning rival takes an 82% ATK hit followed by a 55% ATK flare-up with heavy knockback if they stay within reach.',
   },
   special: {
-    name: "Chef's Special",
+    name: 'Full Course',
     quote: 'Order up!',
-    simple: 'Serves a full-course meal: big heal, clears bad effects, all three buffs.',
-    detailed: 'Heals 15% max HP, cleanses debuffs, and gains Spicy, Hearty and Light for 6 s.',
+    simple: 'Slams a covered platter on the enemy, then eats the meal: a heal and all three buffs.',
+    detailed: 'If the rival is within 180% of reach, the platter lands for 150% skill power with strong knockback. 0.35 s later Luca heals 12% max HP and gains Spicy, Hearty and Light for 5 s.',
   },
 };
 
@@ -63,20 +63,20 @@ const FIREFIGHTER: FighterDef = {
   chargeChance: 0.15, chargeTime: 0.85, chargeMult: 2.4, weight: 1.35,
   passive: {
     name: 'Fireproof',
-    simple: "Fire can't hurt them, and getting wet doesn't slow them.",
-    detailed: 'Immune to Burn from any source (100%). Can still get Wet, but ignores its 15% Slow.',
+    simple: "Fire can't hurt them, and getting soaked only makes their gear tougher.",
+    detailed: 'Immune to Burn from any source (100%). Can still get Wet but ignores its 15% Slow, and gains 8% DEF while Wet.',
   },
   active: {
     name: 'High-Pressure Hose',
     cooldown: 13,
-    simple: 'A water blast that pushes the enemy back and soaks them.',
-    detailed: 'Used when the foe is within 330 px. 1.5 s spray: 6 × 36% ATK, each pushing the foe back and applying Wet 4 s (Slow 15%, puts out Burn, makes Shock stun longer).',
+    simple: 'A water blast that pushes the enemy back, soaks them and leaves a puddle.',
+    detailed: 'Used when the foe is within 330 px. 1.38 s spray: five 34% ATK pulses and a 46% ATK finisher with stronger pushback, each applying Wet 4 s (Slow 15%, puts out Burn, makes Shock stun longer). The last burst leaves a 55 px puddle for 2 s that soaks rivals who step in.',
   },
   special: {
     name: 'Backdraft',
     quote: 'Stand back!',
-    simple: 'Smashes a door open and a fireball blasts the enemy.',
-    detailed: 'After a 0.4 s ground warning, deals 260% skill power within 95 units, knocks back and burns for 4 s. Wet rivals take 335% and lose Wet.',
+    simple: 'Kicks a door down at the enemy, and a fireball follows it.',
+    detailed: 'A rival within 520 units is hit by the flying door for 50% skill power. After a 0.4 s ground warning, the fireball deals 260% skill power within 95 units, knocks back and burns for 4 s. Wet rivals take 335% and lose Wet.',
   },
 };
 
@@ -103,14 +103,14 @@ const ELECTRICIAN: FighterDef = {
   active: {
     name: 'Short Circuit',
     cooldown: 12,
-    simple: 'Drops a shock trap right where they are.',
-    detailed: 'Places a trap at its own position (max 2, lasts 9 s, arms after 0.6 s). An enemy bouncing into it takes 205% ATK and Stun 1 s (2 s if Wet).',
+    simple: 'Drops a shock trap; two traps link with a live wire.',
+    detailed: 'Places a trap at its own position (max 2, lasts 9 s, arms after 0.6 s). An enemy bouncing into it takes 205% ATK and Stun 1 s (2 s if Wet). Two armed traps are joined by a live wire: a rival crossing it takes 50% ATK (once per second).',
   },
   special: {
     name: 'Blackout',
     quote: 'Lights out.',
-    simple: 'The lights go out and lightning strikes the enemy five times.',
-    detailed: 'Blinds the initial target for 4 s. Five bolts strike 0.6 s apart within 330 units for 61% skill power each, then 110% on the final bolt. Each staggers or stuns a Wet rival.',
+    simple: 'The lights go out and lightning strikes the enemy five times, jumping off wet targets.',
+    detailed: 'Blinds the initial target for 4 s. Five bolts strike 0.6 s apart within 330 units for 61% skill power each, then 110% on the final bolt. Each staggers, or stuns a Wet rival; a bolt on a Wet rival also chains to the nearest other rival within 260 units for 45%.',
   },
 };
 
@@ -130,21 +130,21 @@ const NURSE: FighterDef = {
   accuracy: 0.88, evasion: 0.1, blockChance: 0.25, parryShare: 0.3, critChance: 0.08,
   chargeChance: 0.1, chargeTime: 0.75, chargeMult: 2.2, weight: 1,
   passive: {
-    name: 'Triage',
-    simple: 'Slowly heals over time.',
-    detailed: 'Heals 2% max HP each interval, or 3% to the ally with the lowest HP percentage in Tag Team.',
+    name: 'Bandage Wrap',
+    simple: 'Wraps a bandage on anyone on her side who takes a big hit, healing part of it back.',
+    detailed: 'When Mina or an ally loses 8% max HP or more in one blow, she wraps a bandage that heals 35% of that loss over 3 s. Internal cooldown about 6 s.',
   },
   active: {
     name: 'Clear!',
     cooldown: 15,
     simple: 'Shocks the enemy with paddles and gets a little health back.',
-    detailed: 'Used when the foe is within 110% of reach. 165% ATK and Stun 0.9 s. Restores 6.5% of Mina’s max HP.',
+    detailed: 'Used when the foe is within 110% of reach. 165% ATK and Stun 0.9 s. Restores 5% of Mina’s max HP.',
   },
   special: {
     name: 'Code Blue',
     quote: 'Not on my watch.',
     simple: "Can't be knocked out for 5 seconds, then heals big.",
-    detailed: 'Life Support for 5 s: HP can’t drop below 1. When it ends, heals 17% max HP.',
+    detailed: 'Life Support for 5 s: HP can’t drop below 1. When it ends, heals 12% max HP.',
   },
 };
 
@@ -171,14 +171,14 @@ const COURIER: FighterDef = {
   active: {
     name: 'Ram',
     cooldown: 5.5,
-    simple: 'Steers the scooter straight into the enemy.',
-    detailed: 'Used when the foe is within 430 px. Launches at the foe at 950 px/s; on contact deals 125% ATK (plus the Momentum bonus) with big knockback.',
+    simple: 'Steers the scooter straight into the enemy, leaving a skid mark.',
+    detailed: 'Used when the foe is within 430 px. Launches at the foe at 950 px/s; on contact deals 125% ATK (plus the Momentum bonus) with big knockback, and leaves a 60 px skid mark for 2 s that slows rivals by 30%.',
   },
   special: {
     name: 'Rush Hour',
     quote: 'Sign here!',
     simple: 'A delivery truck runs the enemy over three times, then a parcel explodes.',
-    detailed: 'Three truck passes deal 95% skill power each with sideways knockback. The parcel bomb finishes with 125% skill power and a 0.85 s stun.',
+    detailed: "A horn honks and the rival's spot is marked for 0.3 s. Three truck passes deal 95% skill power each with sideways knockback. The parcel bomb finishes with 125% skill power and a 0.85 s stun.",
   },
 };
 
@@ -205,8 +205,8 @@ const FISHER: FighterDef = {
   active: {
     name: 'Hook & Reel',
     cooldown: 7,
-    simple: 'Hooks a far-away enemy and reels them in.',
-    detailed: 'Used when the foe is 170–470 px away. Casts a hook at 1000 px/s; on hit 120% ATK, yanks the foe toward the Fisher and Stuns 0.35 s.',
+    simple: 'Hooks a far-away enemy, reels them in and soaks them.',
+    detailed: 'Used when the foe is 170–470 px away. Casts a hook at 1000 px/s; on hit 120% ATK, yanks the foe toward the Fisher, Stuns 0.35 s and applies Wet 3 s.',
   },
   special: {
     name: 'The Big One',

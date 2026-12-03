@@ -1,5 +1,6 @@
 import type { ManualEvent } from '../sim/manual';
 import { byId } from '../data/roster';
+import { MATCH_ARENA_SIZE, MANUAL_ARENA_SIZE, type ArenaId } from '../data/arenas';
 import { GACHA } from '../data/cards';
 import { draftTick, gachaFormat, gachaOpts, type Pick } from '../modes/gacha';
 import { REVAMP } from '../modes/gachaDraft';
@@ -34,14 +35,21 @@ export function targetTick(segment: { tick: number; at: number; boundary: number
   return Math.min(segment.boundary, segment.tick + Math.max(0, Math.floor((now - segment.at) * COMBAT_TICKS_PER_SECOND / 1000 + 1e-8)));
 }
 
-export function roomSimulation(match: { seed: number; mode: PvpMode; lineups: string[][] | null; log: Pick[] }) {
+/** Interpolate the last completed step using the authoritative combat segment clock. */
+export function roomFrameAlpha(segment: Parameters<typeof targetTick>[0], now: number, tick: number) {
+  const elapsed = (now - segment.at) * COMBAT_TICKS_PER_SECOND / 1000;
+  if (elapsed < 0 || tick >= segment.boundary || targetTick(segment, now) !== tick) return 1;
+  return Math.max(0, Math.min(1, elapsed - (tick - segment.tick)));
+}
+
+export function roomSimulation(match: { seed: number; mode: PvpMode; arena?: ArenaId; lineups: string[][] | null; log: Pick[] }) {
   if (!match.lineups) throw new Error('Fighter lineups must lock before combat.');
   const jobs = match.lineups.map((lineup) => lineup.map((id) => byId(id)!));
   const cards = jobs.map((_, side) => match.log.filter((p) => p.pick < 2 && p.team === side).map((p) => p.id));
   const rules = PVP_MODES[match.mode];
   const opts = rules.gacha ? gachaOpts(cards, gachaFormat(rules)) : {};
   const manual = rules.manual ? jobs.flatMap((team, side) => team.length ? [side as BattleSide] : []) : undefined;
-  return new Sim(jobs, match.seed, { ...opts, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined, arenaSize: rules.manual ? 600 : undefined });
+  return new Sim(jobs, match.seed, { ...opts, arena: match.arena, royale: rules.royale, manual, manualSpeed: rules.manual ? 1.08 : undefined, arenaSize: rules.manual ? MANUAL_ARENA_SIZE : MATCH_ARENA_SIZE });
 }
 
 const inputCursors = new WeakMap<Sim, number>();

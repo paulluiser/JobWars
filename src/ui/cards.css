@@ -221,7 +221,6 @@ body.manual-battle #live-draft { bottom: auto; top: 8px; }
 @keyframes dr-fade-out { to { opacity: 0; } }
 
 /* pre-draft countdown in the HUD */
-#next-draft.imminent { scale: 1.15; background: #ffd23f; color: #2a1d14; }
 
 @media (prefers-reduced-motion: reduce) {
   .dr-banner, #draft .dr-card, .dr-flip, #draft .dr-card.chosen, #draft .dr-card.discard, #draft.leaving .dr-card.chosen, .dr-wait, .dr-wait i { animation-duration: .01s; animation-delay: 0s; }

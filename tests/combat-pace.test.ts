@@ -19,3 +19,12 @@ test('the room alarm waits for the slowed combat segment to finish', () => {
   room.pick = 4; // before a golden draft the alarm keeps the same one-second reporting grace
   expect(room.alarmAt).toBe(room.at + Math.ceil(room.boundary * 1000 / 48) + 1_000);
 });
+
+test('online rendering blends within a tick and snaps when the clock is held or catching up', async () => {
+  const { roomFrameAlpha } = await import('../src/net/roomSim');
+  const segment = { tick: 5, at: 1000, boundary: 12 };
+  expect(roomFrameAlpha(segment, 1031.25, 6)).toBeCloseTo(.5);
+  expect(roomFrameAlpha(segment, 1031.25, 5)).toBe(1);
+  expect(roomFrameAlpha(segment, 900, 5)).toBe(1);
+  expect(roomFrameAlpha(segment, 1500, 12)).toBe(1);
+});

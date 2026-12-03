@@ -37,8 +37,11 @@ for (let r = 0; r < ROUNDS; r++) {
   DESIGNED.forEach((d, i) => {
     const e = 0.5 - wr[i];
     const m = mult[d.id];
-    m.atk = Math.max(0.55, Math.min(1.7, m.atk * (1 + e * step)));
-    m.hp = Math.max(0.55, Math.min(1.7, m.hp * (1 + e * step * 0.8)));
+    // Mage, Support and Marksman swings only feel a quarter of the ATK multiplier (roster.ts ROLE_ATTACK), so HP
+    // carries more of their correction
+    const compressed = d.role === 'Mage' || d.role === 'Support' || d.role === 'Marksman';
+    m.atk = Math.max(0.55, Math.min(1.7, m.atk * (1 + e * step * (compressed ? 0.7 : 1))));
+    m.hp = Math.max(0.55, Math.min(1.7, m.hp * (1 + e * step * (compressed ? 1 : 0.8))));
   });
 }
 const { wr, len } = round(999999);

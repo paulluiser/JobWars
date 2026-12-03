@@ -827,23 +827,6 @@ body.portrait { background: var(--bg); }
 .royale-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .royale-desk > section { align-self: stretch; }
 
-#royale-hud { position: absolute; inset: 8px 5% auto; display: flex; justify-content: center; gap: 5px; }
-#royale-hud[hidden], body:not(.royale) #royale-hud { display: none; }
-body .royale-banner.banner {
-  position: relative; inset: auto; transform: none; min-width: 0; width: min(17%, 150px);
-  flex-direction: row; align-items: center; gap: 5px; padding: 6px; text-align: left;
-  border-width: 1px; border-radius: 6px; box-shadow: none;
-}
-#royale-hud .local { outline: 2px solid #ffdb72; outline-offset: 1px; }
-#royale-hud .down { opacity: .65; }
-#royale-hud .portrait { width: clamp(20px, 3cqw, 34px); height: auto; aspect-ratio: 1; }
-#royale-hud :is(.tape, .sk.ac, .gbar, .chips, .hcards, .skills-row .skill-icon) { display: none; }
-#royale-hud .skills-row { margin-top: 2px; justify-content: flex-start; }
-#royale-hud .sk.sp {
-  min-width: 0; padding: 1px 4px; border-width: 1px;
-  color: #382317; font: 800 clamp(9px, .82cqw, 11px)/1.15 var(--ui); font-variant-numeric: tabular-nums;
-}
-#royale-hud .down .skills-row { visibility: hidden; }
 #elimination-feed {
   position: absolute; right: 3%; bottom: clamp(48px, 9%, 78px);
   display: grid; justify-items: end; gap: 4px; max-width: 55%; margin: 0; padding: 0; list-style: none;
@@ -853,11 +836,6 @@ body:not(.royale) #elimination-feed { display: none; }
   padding: 4px 8px; border: 1px solid #d2886f; border-radius: 5px; background: #261911f5;
   color: #fff0dd; font: 800 clamp(11px, 1.15cqw, 16px)/1.15 var(--ui); overflow-wrap: anywhere;
 }
-#royale-hud :is(.name, .hpnum) { font-size: clamp(10px, 1.05cqw, 15px); }
-#royale-hud .title { display: block; margin: 0; font: 800 clamp(10px, .85cqw, 12px)/1 var(--ui); }
-#royale-hud .bar { border-width: 1px; height: 5px; }
-#royale-hud .bar .fill { background: var(--team-color); }
-body.royale .clock { top: 62px; }
 body.royale #callout { max-width: 90%; white-space: normal; text-align: center; line-height: 1.05; font-size: clamp(24px, 5.75cqw, 78px); }
 body.royale #callout.combat {
   top: clamp(155px, 24%, 230px);
@@ -875,12 +853,6 @@ body.royale .card-wide { width: min(95%, 760px); overflow: auto; max-height: 94%
 body.portrait .royale-desk { grid-template-columns: minmax(0, 1fr); grid-template-rows: max-content max-content; align-content: start; }
 body.portrait .royale-seats ol { display: flex; gap: 4px; flex-wrap: wrap; }
 body.portrait .royale-seats li { flex: 1 1 54px; flex-direction: column; gap: 2px; text-align: center; font-size: 11px; padding: 2px; }
-body.portrait #royale-hud { inset: 6px 3% auto; flex-wrap: wrap; }
-body.portrait .royale-banner.banner { width: 30%; }
-body.portrait #royale-hud .hpnum { display: none; }
-body.portrait #royale-hud .down .title { font-size: 0; }
-body.portrait #royale-hud .down .title::after { content: 'Eliminated'; font-size: 10px; }
-body.portrait.royale .clock { top: 115px; }
 
 #panel.wide:has(> :is(.pvp, .pvp-pick, .royale-lobby, .hero-index, .settings)) {
   background: #211b17;
@@ -1037,13 +1009,10 @@ body.portrait .hero-picker .mini-grid { grid-template-columns: repeat(auto-fill,
 body.portrait .banner .player-label { display: block; }
 .result-player { font: 800 .9em var(--ui); overflow-wrap: anywhere; }
 
-/* Manual Duel uses the match HUD at the top and keeps thumb controls off centre. */
-.manual-battle #controls { align-items: start; inset: 0 0 auto; z-index: 3; padding-block: 5px; }
+/* Manual fights keep the navigation and touch controls separate. */
+.manual-battle #controls { align-items: end; z-index: 3; padding-block: 5px; }
 .manual-battle #controls .fight-more,
 .manual-battle.pvp #controls .fight-group[aria-label='Playback'] { display: none; }
-body.portrait.manual-battle #hud, body.manual-battle.royale #hud { top: 44px; }
-body.portrait.manual-battle.royale .clock { top: 107px; }
-body.manual-battle.royale #elimination-feed { bottom: clamp(145px, 28%, 210px); }
 .manual-spectator { display: none; }
 #manual-controls.spectating { opacity: 1; }
 #manual-controls.spectating :is(.move-stick, .manual-actions) { display: none; }
@@ -1051,12 +1020,9 @@ body.manual-battle.royale #elimination-feed { bottom: clamp(145px, 28%, 210px); 
   display: block; padding: 5px 9px; border: 1px solid #a58964; border-radius: 6px;
   background: #2e2118ed; color: #fff0df; font: 800 13px var(--ui);
 }
-body:not(.portrait, .royale).manual-battle .banner { top: max(46px, calc(8 * var(--u))); }
-.manual-battle #hud :is(.skills-row, #seed) { display: none; }
-body.portrait.manual-battle .clock { top: max(116px, calc(17.5 * var(--u))); }
 body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
 .manual-battle #controls [data-act='share'],
-.manual-battle #controls [data-act='speed'],
+body:not(.offline-speed) #controls [data-act='speed'],
 .manual-battle #controls [data-act='buffs'],
 .manual-battle #controls [data-act='cutscene'] { display: none; }
 
@@ -1182,7 +1148,6 @@ body.manual-battle.pvp #controls [data-act='pause'] { display: none; }
 @container (max-width: 360px) {
   .manual-battle #controls { padding-inline: 5px; gap: 4px; }
   .manual-battle #controls button { padding-inline: 5px; }
-  body.portrait.manual-battle .clock { top: max(93px, calc(16 * var(--u))); }
 }
 
 

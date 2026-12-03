@@ -13,11 +13,11 @@ test('headless Gacha picks and replays once when the apply tick starts a cinemat
   try {
     const keeper = byId('zookeeper')!;
     const teams = [[keeper], [keeper]];
-    // With this seed the first Grand Parade starts at tick 1893, six combat seconds after the draft opens.
-    const opts = { draftRules: { schedule: [0, 0, 25.55], goldenPicks: [] } };
+    // With this seed the first Grand Parade starts at tick 1847, six combat seconds after the draft opens.
+    const opts = { draftRules: { schedule: [0, 0, 24.7833], goldenPicks: [] } };
     const { sim, log } = runGacha(teams, 2, undefined, opts);
     expect(log.filter(p => p.pick === 2)).toHaveLength(2);
-    const held = replayGacha(teams, 2, log, 1894, opts);
+    const held = replayGacha(teams, 2, log, 1848, opts);
     expect(held.cinematic?.frame).toBe(1);
     expect(held.pendingDraft?.pick).toBe(2);
     expect(replayGacha(teams, 2, log, Infinity, opts).checkpoint()).toBe(sim.checkpoint());
@@ -26,8 +26,8 @@ test('headless Gacha picks and replays once when the apply tick starts a cinemat
   }
 });
 
-test('all 65 jobs and seven roles have signatures, with paired tools and capped timers', () => {
-  expect([TOOLS.length, PERKS.length, EVOLUTIONS.length, SIGNATURES.length, BONUS.length]).toEqual([12, 18, 12, 72, 6]);
+test('all 75 jobs and seven roles have signatures, with paired tools and capped timers', () => {
+  expect([TOOLS.length, PERKS.length, EVOLUTIONS.length, SIGNATURES.length, BONUS.length]).toEqual([12, 18, 12, 82, 6]);
   expect(new Set(FAMILY_CARDS.map(c => c.id)).size).toBe(FAMILY_CARDS.length);
   expect(SIGNATURES.flatMap(c => c.job ?? []).sort()).toEqual(ROSTER.map(c => c.id).sort());
   expect(SIGNATURES.filter(c => c.role)).toHaveLength(7);

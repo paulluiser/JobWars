@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROSTER } from '../src/data/roster';
-import { ARENA_NAMES, DEFAULT_ARENA, homeArena, resolveArena, storyArena } from '../src/data/arenas';
+import { SELECTABLE_ARENAS, DEFAULT_ARENA, homeArena, resolveArena, storyArena } from '../src/data/arenas';
 import { LEVELS } from '../src/modes/story';
 
 describe('arena selection and calibration', () => {
@@ -27,10 +27,17 @@ describe('arena selection and calibration', () => {
   it('ships all selectable arena paintings with the same floor calibration as the source rigs', () => {
     const rigs = JSON.parse(readFileSync('art/rig.json', 'utf8'));
     const manifest = JSON.parse(readFileSync('public/art/manifest.json', 'utf8'));
-    expect(Object.keys(manifest.arenas).sort()).toEqual(Object.keys(ARENA_NAMES).sort());
-    for (const [id, arena] of Object.entries<{ src: string; floor: { x: number; y: number; w: number; h: number } }>(manifest.arenas)) {
+    expect(Object.keys(manifest.arenas).sort()).toEqual(SELECTABLE_ARENAS.map(([id]) => id).sort());
+    for (const [id, arena] of Object.entries<{ src: string; floor: { x: number; y: number; w: number; h: number }; variants: Record<string, { src: string; floor: { x: number; y: number; w: number; h: number } }> }>(manifest.arenas)) {
       expect(existsSync('public/art/' + arena.src)).toBe(true);
       expect(arena.floor).toEqual(rigs.arenas[id].floor);
+      expect(existsSync(`public/art/arena/${id}-cover.webp`)).toBe(true);
+      expect(Object.keys(arena.variants).sort()).toEqual(['landscape', 'portrait']);
+      for (const variant of Object.values(arena.variants)) {
+        expect(existsSync('public/art/' + variant.src)).toBe(true);
+        expect(variant.floor.x + variant.floor.w).toBeLessThanOrEqual(1);
+        expect(variant.floor.y + variant.floor.h).toBeLessThanOrEqual(1);
+      }
       const { x, y, w, h } = arena.floor;
       expect(x).toBeGreaterThan(0);
       expect(y).toBeGreaterThan(0);

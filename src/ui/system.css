@@ -358,7 +358,31 @@ body.portrait .mf-tag b { font-size: clamp(18px, 5cqw, 28px); }
 }
 
 /* ---------- 12. fight ---------- */
-body.portrait:not(.manual-battle) #controls { top: calc(var(--arena-bottom, 86%) + 8px); bottom: auto; }
+body.portrait #stage {
+  --mobile-controls-bottom: max(8px, env(safe-area-inset-bottom));
+}
+body.portrait #stage #controls {
+  top: auto;
+  bottom: var(--mobile-controls-bottom);
+  gap: 5px;
+}
+body.portrait #controls .fight-group { gap: 1px; }
+body.portrait #controls :is(button, .fight-more summary) { padding-inline: 4px; }
+body.portrait #controls .fight-utility .ui-icon { width: 14px; height: 14px; }
+body.manual-battle #stage #manual-controls { bottom: var(--fight-toolbar); }
+body.manual-battle #manual-controls .move-stick { width: var(--fight-thumb-size); }
+body.manual-battle #manual-controls .manual-actions {
+  --skill-size: clamp(44px, 12cqw, 57px);
+  --attack-size: clamp(55px, 15cqw, 70px);
+  display: flex; align-items: end; gap: 6px; width: auto; height: auto;
+}
+body.manual-battle #manual-controls .manual-actions button { position: static; }
+body.manual-battle #manual-controls.spectating .manual-actions { display: none; }
+body.manual-battle #stage.hud-short {
+  --fight-dock-bottom: max(var(--fight-toolbar), calc(var(--fight-thumb-size) + 14px));
+}
+body.manual-battle #stage.hud-short #manual-controls { bottom: 7px; }
+body.manual-battle #stage.hud-short #controls { justify-content: center; }
 #stage:has(> #panel.show:not(.wide)) #controls { visibility: hidden; }
 #seed:empty { display: none; }
 
@@ -366,11 +390,6 @@ body.portrait:not(.manual-battle) #controls { top: calc(var(--arena-bottom, 86%)
 body:not(.portrait) .cardface p { font-size: max(12px, calc(var(--u) * 0.95)); }
 body:not(.portrait) .cf-name { font-size: max(15px, calc(var(--u) * 1.7)); }
 .dr-sub { font-size: max(12px, calc(var(--u) * 0.9)); }
-
-/* Tag Team portrait: four ID cards share the top strip. Cooldowns already float over each
-   fighter, so the cards drop their skill row instead of overlapping the card below. */
-body.portrait.tag #hud .banner .skills-row { display: none; }
-body.portrait.tag #hud :is(#b2, #b3) { top: clamp(68px, 17.5cqw, 94px); }
 
 /* Tablets in portrait get the desktop picker: roster and spotlight side by side */
 @container (min-width: 611px) {
@@ -396,6 +415,14 @@ body.portrait #next-draft, body.portrait #overtime-indicator { max-width: 20cqw;
 .settings .desk-head { width: 100%; }
 #panel .picker-screen.select .sel-foot .setup-start { flex: none; width: auto; justify-content: flex-end; }
 #panel .picker-screen.select .sel-foot .setup-tools { flex: 1 1 auto; width: auto; }
+.picker-screen .arena-trait {
+  padding: 5px 8px;
+  border-bottom: 1px solid currentColor;
+  font: 600 12px/1.35 var(--ui);
+  color: var(--sys-muted);
+}
+.picker-screen .arena-trait strong { margin-inline-end: 4px; color: var(--ink); }
+.picker-screen .arena-trait .arena-roles { display: inline-block; margin-inline-start: 6px; font-weight: 800; }
 body.portrait .menu .m-cards, body.portrait .m-tools { width: 100%; max-width: 560px; justify-self: center; }
 .menu .m-card { align-content: center; }
 .bracket .b-board { justify-content: center; overflow: hidden; }
@@ -404,9 +431,8 @@ body.portrait .menu .m-cards, body.portrait .m-tools { width: 100%; max-width: 5
 @container (max-width: 560px) { .bracket .b-board { gap: 5px; padding: 3px; } .bracket .bround { font-size: 9px; letter-spacing: 0; } .bracket .bn { font-size: 11px; } .bracket .bm { padding: 2px 3px; } .bracket .bf { width: 14px; } }
 
 /* HUD ID cards: job and role wrap instead of ending in an ellipsis */
-#hud .banner :is(.title, .name) { white-space: normal; overflow: visible; text-overflow: clip; }
 /* the remaining legacy ellipses: wrap instead */
-.ent span, .bracket .bn, .banner .player-label, #pvp-chat-preview :is(strong, span) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.ent span, .bracket .bn, #pvp-chat-preview :is(strong, span) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
 #hud .banner .skill-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; }
 #hud .banner .skill-name { display: block; -webkit-line-clamp: unset; }
 @container (max-width: 610px) {

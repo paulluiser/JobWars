@@ -1,54 +1,192 @@
-/* Fight cards keep the paper-and-ink palette while leaving the stage unobstructed. */
-body #hud .banner:not(.royale-banner) {
-  display: block;
-  padding: clamp(6px, .85cqw, 15px);
-  border-width: 2px;
-  border-top: 4px solid var(--team-color);
-  border-radius: 10px;
-  text-align: left;
-  transform: none;
+/* Match HUD rails leave the ring and its overhead markers in the middle. */
+#stage {
+  --fight-gutter: max(9px, 1.5cqw);
+  --fight-toolbar: calc(var(--fight-toolbar-height, 58px) + 10px);
+  --fight-thumb-size: clamp(62px, 19cqw, 80px);
+  --fight-dock-bottom: var(--fight-toolbar);
 }
+body.portrait #stage {
+  --fight-toolbar: calc(var(--fight-toolbar-height, 58px) + 7px + var(--mobile-controls-bottom));
+}
+#hud { z-index: 2; }
+body.manual-battle #stage {
+  --fight-dock-bottom: calc(var(--fight-toolbar) + var(--fight-thumb-size) + 7px);
+}
+#hud .hud-north, #hud .hud-dock {
+  position: absolute; inset-inline: var(--fight-gutter);
+  width: min(calc(100% - 2 * var(--fight-gutter)), 900px); margin-inline: auto;
+}
+#hud .hud-north {
+  top: max(8px, env(safe-area-inset-top));
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(5px, 1cqw, 14px); align-items: start;
+}
+#hud .hud-dock {
+  bottom: var(--fight-dock-bottom); display: grid; justify-items: center; gap: 5px;
+}
+.hud-fighters {
+  display: flex; justify-content: center; gap: 7px; min-width: 0; width: 100%;
+}
+#hud .hud-north .clock {
+  position: static; translate: none; grid-column: 2; grid-row: 1;
+  width: clamp(62px, 7cqw, 106px); max-width: 100%;
+  border: 1px solid #967553; border-radius: 7px; padding: 2px;
+  background: #231a15e8; color: var(--paper); box-shadow: 0 3px 8px #24181170;
+}
+.clock-face {
+  display: grid; justify-items: center; gap: 1px; padding: 4px 2px;
+  border-radius: 4px; background: linear-gradient(#fff1d9, #dec8a3);
+}
+#hud .clock #timer {
+  font: 400 clamp(23px, 3.4cqw, 38px)/.98 var(--display);
+  font-variant-numeric: tabular-nums; letter-spacing: -.025em; color: #382113;
+}
+#hud .clock #timer.urgent { color: #a42d23; }
+#hud .clock:has(#overtime-indicator:not([hidden])) .clock-face { background: #f3c9b1; }
+#hud .clock:has(#timer.urgent) { border-color: #e98062; }
+#hud .clock:has(#timer.critical) .clock-face { background: #872d28; }
+#hud .clock #timer.critical { color: #ffe8bf; }
+#hud .clock :is(#next-draft, #overtime-indicator) {
+  width: auto; max-width: none; margin: 2px 0 0; padding: 2px 1px;
+  border: 0; text-align: center; white-space: nowrap; font: 900 clamp(9px, .78cqw, 12px)/1.12 var(--ui);
+}
+#hud .clock #overtime-indicator { color: #ffd6bf; background: #6e2d26; border-radius: 4px; }
+
+body:not(.portrait) #stage:not(.hud-short) .hud-north {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
+}
+body:not(.portrait) #stage:not(.hud-short) #hud .hud-north .clock { grid-column: 3; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals { display: contents; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner { grid-row: 1; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner:only-child { grid-column: 4 / span 2; max-width: 330px; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner:nth-last-child(2):first-child { grid-column: 1 / span 2; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner:nth-child(2):last-child { grid-column: 4 / span 2; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner:nth-child(3) { grid-column: 4; }
+body:not(.portrait) #stage:not(.hud-short) #hud-rivals > .banner:nth-child(4) { grid-column: 5; }
+
+body:not(.portrait) #stage #hud.hud-duel .hud-north { grid-template-columns: minmax(0, 1fr); }
+body:not(.portrait) #stage #hud.hud-duel .hud-north .clock { grid-column: 1; justify-self: center; }
+body:not(.portrait) #stage #hud.hud-duel .hud-dock {
+  grid-template-columns: repeat(2, minmax(0, 330px)); justify-content: center;
+  column-gap: clamp(10px, 3cqw, 40px); align-items: start;
+}
+body:not(.portrait) #stage #hud.hud-duel #hud-rivals { display: flex; }
+body:not(.portrait) #stage #hud.hud-duel .hud-loadouts { grid-column: 1; }
+body:not(.portrait) #stage #hud.hud-duel #hud-rivals .banner {
+  grid-template-areas: 'skills readout face';
+  border-inline-start-width: 1px; border-inline-end: 4px solid var(--team-color);
+}
+body.portrait #stage #hud.hud-duel .hud-north { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+body.portrait #stage #hud.hud-duel .hud-north .clock { grid-column: 1; }
+body.portrait #stage #hud.hud-duel #hud-rivals { grid-row: 2; }
+body.portrait #stage #hud.hud-duel .hud-north > .hud-inspector-rival { grid-row: 3; }
+
+#hud .banner, #hud .hud-rival-body {
+  --hud-pad: 5px;
+  --hud-face: clamp(30px, 3cqw, 38px);
+  --hud-button: 40px;
+  --hud-icon: 32px;
+}
+#hud .banner {
+  position: static; transform: none; flex: 0 1 330px; width: 100%; min-width: 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'face readout skills';
+  gap: 3px 6px; align-items: center; text-align: left;
+  background: var(--paper); color: var(--ink); border: 1px solid #654a36;
+  border-inline-start: 4px solid var(--team-color); border-radius: 7px;
+  padding: var(--hud-pad); box-shadow: 0 3px 9px #1b120f64;
+}
+#hud .banner.hud-local { background: #fff0d7; border-color: #b18a58; border-inline-start-color: var(--team-color); }
+#hud .banner.hud-royale-rival { flex-basis: 178px; }
 #hud .banner.low { animation: none; }
-.banner-header { display: flex; align-items: center; gap: clamp(5px, .8cqw, 12px); }
-#hud .banner .portrait { align-self: auto; width: clamp(26px, 4.5cqw, 72px); height: auto; aspect-ratio: 1; font-size: clamp(14px, 2.5cqw, 40px); }
-.banner .identity { flex: 1; min-width: 0; }
-#hud .banner .name, #hud .banner .title {
-  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+#hud .banner .portrait {
+  grid-area: face; justify-self: start; width: var(--hud-face); height: auto; aspect-ratio: 1;
+  align-self: center; font-size: 19px; border-radius: 5px;
 }
-#hud .banner .name { font-size: clamp(14px, 2.2cqw, 38px); line-height: 1; letter-spacing: 0; }
-#hud .banner .title { margin: 4px 0 0; font: 750 clamp(9px, .9cqw, 15px)/1.15 var(--ui); }
-#hud .banner .health-label {
-  display: flex; justify-content: space-between; align-items: center; gap: 3px;
-  margin-top: clamp(5px, .7cqw, 12px);
-  color: #594b3a; font: 800 clamp(9px, .78cqw, 14px)/1 var(--ui);
+.hud-readout {
+  grid-area: readout; display: grid; gap: 2px; align-content: center; min-width: 0;
 }
-#hud .banner .hpnum { color: var(--ink); font-size: clamp(9px, 1.06cqw, 18px); }
-#hud .banner .bar { margin-top: 3px; border-width: 1px; height: clamp(5px, .7cqw, 11px); }
-#hud .banner .gbar { margin-top: 3px; border-width: 1px; height: 4px; }
+#hud .identity { min-width: 0; }
+.hud-name-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+#hud .identity :is(.name, .title, .player-label) {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0;
+}
+#hud .identity .name { font-size: clamp(13px, 1.3cqw, 19px); line-height: 1.02; letter-spacing: 0; }
+#hud .identity .title, #hud .identity .player-label {
+  font: 800 clamp(10px, .83cqw, 12px)/1.13 var(--ui); opacity: 1; color: #5d4736;
+}
+#hud .identity .player-label { flex: 0 1 auto; max-width: 42%; text-align: right; margin-inline-start: auto; }
+#hud .identity .player-label:empty { display: none; }
+.hud-health { min-width: 0; display: grid; grid-template-columns: minmax(18px, 1fr) auto; align-items: center; gap: 4px; }
+.hud-health-tracks { display: grid; gap: 2px; min-width: 0; }
+#hud .banner .hpnum { color: #493325; font: 900 10px/1 var(--ui); font-variant-numeric: tabular-nums; }
+#hud .banner .bar { margin: 0; border-width: 1px; height: 6px; }
+#hud .banner .gbar { margin: 0; border-width: 1px; height: 3px; }
 #hud .banner .skills-row {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(2px, .5cqw, 8px);
-  margin-top: clamp(5px, .68cqw, 11px); align-items: start;
+  display: flex; grid-area: skills; align-items: center; gap: 2px; margin: 0;
 }
-.skill-slot { min-width: 0; display: grid; justify-items: center; gap: 3px; }
-.skill-name {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  text-align: center; font: 800 clamp(9px, .8cqw, 13px)/1.1 var(--ui);
+#hud .skill-slot {
+  pointer-events: auto; cursor: pointer; display: grid; place-items: center;
+  width: var(--hud-button); height: var(--hud-button); min-height: 0; padding: 2px; border-radius: 5px; margin: 0;
+  border: 1px solid #b69974; background: #e6d4b6; box-shadow: none;
 }
+#hud .skill-slot:hover { background: #ffeac3; }
+#hud .skill-slot[aria-expanded=true], #hud .skill-slot:focus-visible { outline: 2px solid #7c491b; outline-offset: 1px; }
 .skill-meter { position: relative; display: block; width: var(--skill-size); height: var(--skill-size); border-radius: 5px; }
 .skill-meter .skill-icon { width: 100%; height: 100%; }
-#hud .banner .skill-meter { --skill-size: clamp(18px, 2.8cqw, 45px); }
+#hud .banner .skill-meter { --skill-size: var(--hud-icon); }
 .skill-meter .meter-value {
   position: absolute; inset: auto 1px 1px; display: grid; place-items: center;
   min-height: 38%; border-radius: 0 0 4px 4px; background: #180f0beb; color: #fff4df;
-  font: 900 clamp(11px, .95cqw, 17px)/1 var(--ui);
+  font: 900 clamp(10px, .95cqw, 15px)/1 var(--ui);
   font-variant-numeric: tabular-nums; letter-spacing: -.04em;
 }
 .skill-meter .meter-value[hidden] { display: none; }
 .skill-meter.special.ready { outline: 1px solid #f3c85c; outline-offset: 1px; }
-#hud .banner .chips {
-  display: flex; gap: 3px; margin-top: 5px; min-height: 0;
+.hud-status {
+  display: flex; align-items: center; gap: 3px; min-width: 0;
 }
+.hud-status:not(:has(> :not([hidden]))) { display: none; }
+#hud .banner .chips { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; min-height: 0; justify-content: start; }
 #hud .banner .chips[hidden] { display: none; }
+#hud .sr-readout {
+  color: #593579; font: 800 10px/1.1 var(--ui);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0;
+}
+#hud .sr-readout:not([hidden]) + .chips:not([hidden]) { flex: 0 1 auto; }
+
+.hud-loadouts { min-width: 0; width: max-content; max-width: 100%; }
+.hud-picked {
+  display: flex; align-items: center; gap: 8px; color: #fff0d9; background: #2a1d15ed;
+  border: 1px solid #a78251; border-radius: 7px; padding: 4px 7px;
+}
+.hud-picked[hidden], .hud-loadouts[hidden] { display: none; }
+.hud-picked-label { font: 800 11px/1.1 var(--ui); white-space: nowrap; }
+#hud .hud-picked .hcards {
+  display: flex; flex-flow: row nowrap; justify-content: start; overflow-x: auto; scrollbar-width: thin;
+  min-width: 0; margin: 0; pointer-events: auto; gap: 4px;
+}
+#hud .hud-picked .hcards > span { flex: none; }
+#hud .hud-picked .cicon { width: 25px; height: 25px; }
+
+#hud .hud-inspector {
+  position: absolute; z-index: 1; inset: auto var(--fight-gutter) calc(var(--hud-dock-edge, 32%) + 8px);
+  margin-inline: auto; width: min(calc(100% - 2 * var(--fight-gutter)), 420px); max-height: min(38%, 250px);
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 9px; overflow: auto;
+  pointer-events: auto; color: var(--paper); background: #281e17f7;
+  border: 1px solid #b18851; border-radius: 9px; padding: 12px 43px 12px 12px; box-shadow: 0 6px 18px #190f0cb3;
+}
+#hud .hud-north > .hud-inspector-rival {
+  position: relative; inset: auto; grid-column: 1 / -1; grid-row: 2;
+  max-height: min(17dvh, 125px);
+}
+#hud .hud-inspector[hidden] { display: none; }
+.hud-inspect-icon .skill-icon { width: 36px; height: 36px; }
+.hud-inspect-meta { font: 800 11px/1.25 var(--ui); color: #ffd78d; text-transform: capitalize; }
+#hud-skill-title { margin: 2px 0 4px; font: 400 19px/1.1 var(--display); }
+.hud-inspector p { margin: 0; font: 700 13px/1.4 var(--ui); }
+#hud .hud-inspect-close { position: absolute; top: 3px; right: 3px; width: 36px; height: 36px; min-height: 0; padding: 0; }
+
+#hud #elimination-feed { bottom: calc(var(--hud-dock-edge, 27%) + 8px); }
 .status-badge, .status-more {
   display: inline-flex; align-items: center; justify-content: center; gap: 1px;
   min-width: 14px; border: 1px solid #473522; border-radius: 4px;
@@ -60,12 +198,8 @@ body #hud .banner:not(.royale-banner) {
 .status-more { background: #30231b; color: #fff2d9; }
 
 #fighter-markers { position: absolute; inset: 0; pointer-events: none; }
-#fighter-markers[hidden], .fighter-marker[hidden], .marker-status[hidden] { display: none; }
-.fighter-marker {
-  position: absolute; top: 0; left: 0; display: grid; justify-items: center; gap: 2px;
-  --skill-size: 20px;
-}
-#fighter-markers.compact .fighter-marker { --skill-size: 18px; }
+#fighter-markers[hidden], .fighter-marker[hidden] { display: none; }
+.fighter-marker { position: absolute; top: 0; left: 0; }
 .marker-health {
   width: 55px; height: 6px; border: 1px solid #21180f; border-left: 3px solid var(--team-color);
   border-radius: 4px; background: #302920; overflow: hidden;
@@ -73,50 +207,119 @@ body #hud .banner:not(.royale-banner) {
 .compact .marker-health { width: 42px; height: 5px; }
 .marker-health i { display: block; width: 100%; height: 100%; background: #79d47c; transform-origin: left; }
 .low-hp .marker-health i { background: #f47364; }
-.marker-skills, .marker-status { display: flex; align-items: center; gap: 2px; }
-.marker-skills .skill-meter .meter-value { font-size: 9px; }
-.compact .marker-skills .skill-meter .meter-value { font-size: 7px; }
-.marker-status .status-badge svg { width: 10px; height: 10px; }
 
-body.portrait #hud .banner:not(.royale-banner) { width: 39%; }
-body.portrait.tag #hud .banner:not(.royale-banner) { width: 36%; padding: 4px 5px; }
-body.portrait.tag #hud .banner .portrait { width: 23px; }
-body.portrait.tag #hud .banner .health-label { margin-top: 3px; }
-body.portrait.tag #hud .banner :is(.skill-name, .gbar, .chips) { display: none; }
-body.portrait #hud .banner .skill-name { display: none; }
 
-#hud #royale-hud .banner { display: block; border-top: 3px solid var(--team-color); }
-#hud #royale-hud .banner .portrait { display: block; width: clamp(18px, 2.6cqw, 34px); }
-#hud #royale-hud .banner .name { font-size: clamp(11px, 1.25cqw, 16px); }
-#hud #royale-hud .banner .title { font-size: clamp(8px, .82cqw, 12px); margin-top: 2px; }
-#hud #royale-hud .banner .health-label { margin-top: 3px; }
-#hud #royale-hud .banner .skills-row { gap: 2px; margin-top: 4px; }
-#hud #royale-hud .banner :is(.skill-name, .gbar, .chips, .hcards) { display: none; }
-#hud #royale-hud .banner .skills-row .skill-icon { display: block; }
-#hud #royale-hud .banner .skill-meter { --skill-size: clamp(13px, 1.7cqw, 21px); }
-#hud #royale-hud .meter-value { font-size: 8px; }
-body.royale #hud .clock { top: 88px; }
-body.portrait.royale #hud .clock { top: 170px; }
-body.portrait #hud .banner .meter-value { font-size: 9px; }
 body:is(.selecting, .drafting, .replaying, .titled) #fighter-markers { visibility: hidden; }
-body.portrait.tag #hud :is(#b2, #b3) { top: clamp(78px, 19cqw, 102px); }
 
-#overtime-indicator {
-  width: max-content; margin: 4px auto 0; padding: 3px 7px;
-  border: 1px solid #f0a88a; border-radius: 5px;
-  background: #55271c; color: #ffeddb;
-  font: 800 clamp(10px, 1.1cqw, 15px)/1.15 var(--ui);
+#overtime-bleed {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(ellipse at 1% 105%, #991f3480 0%, transparent 39%),
+    radial-gradient(ellipse at 98% 101%, #94263876 0%, transparent 35%),
+    radial-gradient(ellipse at center, transparent 58%, #8e263b32 100%);
+  transition: opacity .18s linear;
 }
-body.tag.portrait #overtime-indicator { width: min-content; min-width: 76px; }
+#overtime-bleed.active { opacity: var(--bleed-strength, .4); }
+@media (prefers-reduced-motion: reduce) {
+  #overtime-bleed { transition: none; }
+  #overtime-bleed.active { opacity: .4; }
+}
 .rage-track { position: absolute; inset: auto 2px 1px; height: 2px; border-radius: 2px; background: #241914; }
 .rage-track i { display: block; height: 100%; border-radius: inherit; background: #ffd166; }
 .skill-meter.special .meter-value { bottom: 3px; }
 
-
-#hud .sr-readout {
-  margin-top: 4px; color: #593579;
-  font: 800 clamp(8px, .8cqw, 13px)/1.15 var(--ui);
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+/* Desktop Royale keeps full rival cards. Portrait uses a single strip with details on demand. */
+#hud .hud-royale-rival {
+  --hud-face: 28px; --hud-button: 32px; --hud-icon: 25px;
+  grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face readout' 'skills skills';
 }
+#hud .hud-royale-rival .skills-row { justify-content: start; }
+.hud-rival-body { display: contents; }
+#hud .hud-rival-summary { display: none; }
 
-body.royale:not(.portrait) #hud:has(.sr-readout:not([hidden])) .clock { top: 108px; }
+body.portrait #hud .hud-dock .hud-fighters { width: min(100%, 540px); }
+body.portrait #hud .banner { --hud-pad: 4px; --hud-face: 29px; --hud-button: 36px; --hud-icon: 29px; }
+body.portrait #hud .meter-value { font-size: 9px; }
+body.portrait #hud .hud-local:only-child { --hud-button: 40px; --hud-icon: 32px; }
+body.portrait #hud .hud-fighters:has(.banner:nth-child(2)) .banner {
+  --hud-face: 24px; --hud-button: 30px; --hud-icon: 24px;
+  grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'face readout' 'skills skills';
+}
+body.portrait #hud .hud-fighters:has(.banner:nth-child(2)) .skills-row { justify-content: start; }
+body.portrait #hud .hud-fighters:has(.banner:nth-child(2)) .hpnum { font-size: 9px; }
+
+:is(body.portrait #stage, #stage.hud-short) #hud #hud-rivals:has(.hud-royale-rival) {
+  display: grid; grid-template-columns: repeat(var(--rival-count), minmax(0, 1fr));
+  grid-column: 1; grid-row: 1; gap: 4px;
+}
+:is(body.portrait #stage, #stage.hud-short) #hud #hud-rivals > .hud-royale-rival {
+  display: contents; padding: 0; border: 0; border-radius: 6px;
+  background: none; box-shadow: none; filter: none; opacity: 1;
+}
+:is(body.portrait #stage, #stage.hud-short) #hud .hud-rival-summary {
+  display: grid; grid-row: 1; grid-template: 'portrait' 25px 'name' auto 'health' 5px / minmax(0, 1fr);
+  justify-items: center; align-content: center; gap: 3px; width: 100%; min-width: 0; margin: 0;
+  border: 1px solid #9c7853; border-top: 3px solid var(--team-color); border-radius: 6px;
+  background: var(--paper); box-shadow: 0 2px 5px #2c1b1450; padding: 4px 3px; color: var(--ink);
+  pointer-events: auto; min-height: 56px; text-align: center;
+}
+:is(body.portrait #stage, #stage.hud-short) #hud .hud-rival-summary[aria-expanded=true] { outline: 2px solid #e8ae49; outline-offset: -2px; background: #fff0d7; }
+#hud .hud-rival-summary:focus-visible { outline: 2px solid #ffdf99; outline-offset: 2px; }
+.hud-rival-portrait {
+  grid-area: portrait; width: 25px; height: 25px; overflow: hidden;
+  border: 1px solid #503926; border-radius: 5px;
+}
+.hud-rival-portrait :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hud-rival-name {
+  grid-area: name; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 800 11px/1 var(--ui);
+}
+.hud-rival-health { grid-area: health; width: 100%; height: 5px; border-radius: 3px; overflow: hidden; background: #514033; }
+.hud-rival-health i { display: block; width: 100%; height: 100%; transform-origin: left; background: #8ed28a; }
+.hud-royale-rival.low .hud-rival-health i { background: #fa7b6a; }
+#hud .banner.down { opacity: 1; filter: none; }
+#hud .banner.down:not(:has(.hud-rival-summary)), #hud .banner.down .hud-rival-summary,
+#hud .banner.down .hud-rival-body { background-color: #e2d8c8; }
+#hud .banner.down .hud-face, #hud .banner.down .hud-rival-portrait { position: relative; }
+#hud .banner.down :is(.hud-face, .hud-rival-portrait, .skills-row) :is(img, svg) {
+  filter: grayscale(.85); opacity: .58;
+}
+#hud .banner.down :is(.hud-face, .hud-rival-portrait)::after {
+  content: 'KO'; position: absolute; inset: auto 0 0; padding: 1px 0;
+  text-align: center; background: #602c27; color: #fff1d9; font: 400 9px/1.1 var(--display);
+}
+#hud .banner.down .hpnum { color: #842e25; }
+:is(body.portrait #stage, #stage.hud-short) #hud .hud-rival-body { display: none; }
+:is(body.portrait #stage, #stage.hud-short) #hud .hud-rival-expanded .hud-rival-body {
+  grid-column: 1 / -1; grid-row: 2; margin-inline: auto;
+  --hud-face: 26px; --hud-button: 34px; --hud-icon: 27px;
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: 'face readout skills';
+  width: min(100%, 325px); gap: 3px 5px; align-items: center; padding: 4px;
+  background: var(--paper); border: 1px solid #b18a58; border-inline-start: 4px solid var(--team-color);
+  border-radius: 8px; box-shadow: 0 5px 15px #1b120f90; pointer-events: auto;
+}
+:is(body.portrait #stage, #stage.hud-short) #hud:has(.hud-inspector-rival:not([hidden])) .hud-rival-expanded .hud-rival-body { display: none; }
+
+@container (max-width: 350px) {
+  body.portrait #hud .hud-north { gap: 4px; }
+  body.portrait #hud .hud-fighters:has(.banner:nth-child(2)) { gap: 4px; }
+  body.portrait:not(.royale) #hud #hud-rivals:has(.banner:nth-child(2)) .banner {
+    --hud-button: 27px; --hud-icon: 21px;
+  }
+  body.portrait #hud .hud-rival-expanded .hud-rival-body { --hud-button: 31px; --hud-icon: 25px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #stage { --fight-thumb-size: 70px; }
+  #stage.hud-short:has(.hud-rival-expanded):not(:has(.hud-inspector-rival:not([hidden]))) #hud #hud-rivals:has(.hud-royale-rival) {
+    grid-template-columns: repeat(var(--rival-count), minmax(0, 1fr)) minmax(178px, 1.4fr);
+  }
+  #stage.hud-short #hud #hud-rivals .hud-rival-expanded .hud-rival-body { grid-column: -2 / -1; grid-row: 1; }
+  #stage.hud-short #hud #hud-rivals .hud-rival-body { --hud-face: 23px; --hud-button: 30px; --hud-icon: 24px; }
+  #stage.hud-short #hud .hud-north:has(.hud-royale-rival):has(.hud-inspector-rival:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto minmax(160px, 36%);
+  }
+  #stage.hud-short #hud .hud-north:has(.hud-royale-rival) > .hud-inspector-rival {
+    grid-column: 3; grid-row: 1; width: 100%; max-height: 88px;
+  }
+  #hud .banner { --hud-pad: 4px; --hud-face: 25px; --hud-button: 34px; --hud-icon: 27px; }
+}

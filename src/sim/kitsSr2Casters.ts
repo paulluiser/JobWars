@@ -4,6 +4,7 @@ import { datan2, dcos, dhypot, dsin } from './dmath';
 import type { Kit } from './kits';
 import { triggerPassive } from './passive';
 import type { Sim } from './sim';
+import { cancelCue, targetLost } from './srShared';
 import { DEBUFFS, type Fighter, type Hazard } from './types';
 
 interface Point { x: number; y: number }
@@ -76,16 +77,37 @@ function scanned(sim: Sim, f: Fighter, rival: Fighter) {
   return (f.kit[`xrayScanUntil${rival.idx}`] ?? 0) > sim.t;
 }
 
-function scan(sim: Sim, f: Fighter, lane: Lane, extra = 0) {
+function fractured(sim: Sim, f: Fighter, rival: Fighter) {
+  return (f.kit[`xrayFracture${rival.idx}`] ?? 0) > sim.t;
+}
+
+/** Fracture: a full scan reveals a fracture point on the rival; Sana's next hit there is a guaranteed crit. */
+function revealFracture(sim: Sim, f: Fighter, rival: Fighter) {
+  const until = Math.max(sim.t + SCAN_DURATION, f.kit[`xrayScanUntil${rival.idx}`] ?? 0);
+  f.kit[`xrayFracture${rival.idx}`] = until;
+  cue(sim, f, rival, 'sr-xray-fracture', until - sim.t);
+  sim.note(rival, 'FRACTURE', f.def.accent);
+}
+
+function scan(sim: Sim, f: Fighter, lane: Lane, extra = 0, full = false) {
   for (const rival of sim.enemiesOf(f)) {
     if (!inLine(lane, rival) || sim.untargetable(rival)) continue;
+    const rescan = scanned(sim, f, rival);
     f.kit[`xrayScanUntil${rival.idx}`] = sim.t + SCAN_DURATION + extra;
+    if (full || rescan) revealFracture(sim, f, rival);
     rival.kit.srXrayUntil = sim.t + SCAN_DURATION + extra;
     cue(sim, f, rival, 'sr-xray-skeleton', SCAN_DURATION + extra);
   }
 }
 
 const xRayTechnician: Kit = {
+  forceCrit(sim, f) {
+    const target = sim.foeOf(f);
+    return !!target && fractured(sim, f, target);
+  },
+  onCrit(_sim, f, rival) {
+    f.kit[`xrayFracture${rival.idx}`] = 0;
+  },
   tick(sim, f) {
     const target = sim.foeOf(f);
     if (!sim.actionable(f) || !target || sim.untargetable(target) || !inArea(f, target, SCAN_RANGE)) return;
@@ -112,9 +134,14 @@ const xRayTechnician: Kit = {
         showLane(sim, f, lane, .18, true);
         laneCue(sim, f, target, lane, 'sr-xray-shot', .23);
         for (const rival of sim.enemiesOf(f)) {
-          if (inLine(lane, rival)) {
-            sim.skillHit(f, rival, scanned(sim, f, rival) ? 2.05 : 1.45, { dodgeable: true, knock: 110 });
-          }
+          if (!inLine(lane, rival)) continue;
+          const wasScanned = scanned(sim, f, rival);
+          const crack = fractured(sim, f, rival);
+          const hit = sim.skillHit(f, rival, wasScanned ? 2.05 : 1.45, { dodgeable: true, knock: 110, crit: crack });
+          if (!hit) continue;
+          // the plate on a scanned rival completes the scan; a revealed fracture is spent by the guaranteed crit
+          if (crack) f.kit[`xrayFracture${rival.idx}`] = 0;
+          else if (wasScanned && sim.alive(rival)) revealFracture(sim, f, rival);
         }
       });
     },
@@ -131,11 +158,17 @@ const xRayTechnician: Kit = {
       sim.afterCast(f, .26, () => {
         if (!sim.alive(f)) return;
         showLane(sim, f, wide, .22, true);
-        scan(sim, f, wide, hasSig(f, 'contrast-dye') ? 1.5 : 0);
+        scan(sim, f, wide, hasSig(f, 'contrast-dye') ? 1.5 : 0, true);
         showLane(sim, f, beam, .52);
       });
       sim.afterCast(f, .78, () => {
         if (!sim.alive(f)) return;
+        // cancel state: the target left the plate and no other rival is in the beam, so the exposure is saved
+        if (targetLost(sim, f, target) && !sim.enemiesOf(f).some(rival => !sim.untargetable(rival) && inLine(beam, rival))) {
+          f.activeCd = 0;
+          cancelCue(sim, f, 'PLATE SAVED');
+          return;
+        }
         showLane(sim, f, beam, .24, true);
         laneCue(sim, f, target, beam, 'sr-xray-beam', .32);
         for (const rival of sim.enemiesOf(f)) {
@@ -166,6 +199,25 @@ function bless(sim: Sim, f: Fighter, ally: Fighter, amount: number) {
     : f.kit.priestResolveProgress - gained * RESOLVE_PER;
 }
 
+const TOLLS = 3;
+const BELL_RADIUS = 225;
+
+/** Bell Tolls: each heal Lucian casts rings the bell once. */
+function toll(sim: Sim, f: Fighter) {
+  if (f.kit.priestTolls >= TOLLS) return;
+  f.kit.priestTolls++;
+  if (f.kit.priestTolls === TOLLS) sim.note(f, 'THE BELL TOLLS', f.def.accent);
+}
+
+function vigilBroken(sim: Sim, f: Fighter) {
+  if (f.kit.vigilDone || f.kit.sanctuaryPulse >= 3) return;
+  f.kit.vigilDone = 1;
+  // cancel state: a broken Vigil gives back its unspent Resolve and still rings the bell
+  f.kit.priestResolve = Math.min(RESOLVE_CAP, f.kit.priestResolve + (f.kit.vigilResolve ?? 0));
+  toll(sim, f);
+  cancelCue(sim, f, 'THE BELL STILL RINGS');
+}
+
 function blessingTarget(sim: Sim, f: Fighter) {
   return sim.alliesOf(f)
     .filter(ally => inArea(f, ally, 225) && (ally.hp < ally.maxHp || hasDebuff(ally)))
@@ -176,6 +228,7 @@ const priest: Kit = {
   init(_sim, f) {
     f.kit.priestResolve = 0;
     f.kit.priestResolveProgress = 0;
+    f.kit.priestTolls = 0;
   },
 
   speedMul(_sim, f) {
@@ -185,7 +238,10 @@ const priest: Kit = {
   onDamaged(sim, f, damage) {
     if (f.casting !== 'special' || damage < f.maxHp * .07) return;
     sim.stagger(f, .28);
-    if (f.casting !== 'special') sim.note(f, 'SANCTUARY INTERRUPTED', f.def.accent);
+    if (f.casting !== 'special') {
+      sim.note(f, 'SANCTUARY INTERRUPTED', f.def.accent);
+      vigilBroken(sim, f);
+    }
   },
 
   active: {
@@ -195,8 +251,14 @@ const priest: Kit = {
       const ally = blessingTarget(sim, f);
       if (!ally) return;
       cue(sim, f, ally, 'sr-priest-blessing', .4);
-      bless(sim, f, ally, .11);
+      bless(sim, f, ally, .07);
       cleanseOne(sim, ally);
+      if (f.kit.priestTolls >= TOLLS) {
+        // the third toll: this Benediction also cleanses everyone nearby
+        f.kit.priestTolls = 0;
+        cue(sim, f, f, 'sr-priest-bell', .5);
+        for (const other of sim.alliesOf(f)) if (inArea(f, other, BELL_RADIUS)) sim.cleanse(other);
+      } else toll(sim, f);
     },
   },
 
@@ -207,12 +269,14 @@ const priest: Kit = {
       f.kit.sanctuaryX = f.x;
       f.kit.sanctuaryY = f.y;
       f.kit.sanctuaryPulse = 0;
-      f.kit.sanctuaryHeal = (.035 + .005 * f.kit.priestResolve) * (hasSig(f, 'sanctuary') ? 1.2 : 1);
+      f.kit.sanctuaryHeal = (.0275 + .005 * f.kit.priestResolve) * (hasSig(f, 'sanctuary') ? 1.2 : 1);
+      f.kit.vigilResolve = f.kit.priestResolve;
+      f.kit.vigilDone = 0;
       f.kit.priestResolve = 0;
       sim.warnArea(f, f.x, f.y, SANCTUARY_RADIUS, .5);
       cue(sim, f, f, 'sr-priest-sanctuary', 1.6);
       for (const rival of sim.enemiesOf(f)) {
-        if (inArea(f, rival, 120)) sim.skillHit(f, rival, .62, { canCrit: false, knock: 350 });
+        if (inArea(f, rival, 120)) sim.skillHit(f, rival, 1.1, { canCrit: false, knock: 350 });
       }
     },
   },
@@ -222,11 +286,13 @@ const priest: Kit = {
     if (sim.has(f, 'silence') || f.kit.sanctuaryBattlefield !== sim.battlefield(f)) {
       sim.setState(f, 'move');
       sim.note(f, 'SANCTUARY INTERRUPTED', f.def.accent);
+      vigilBroken(sim, f);
       return;
     }
     const pulse = Math.floor((f.stateT + 1e-9) / PULSE_INTERVAL);
     if (pulse <= f.kit.sanctuaryPulse || pulse > 3) return;
     f.kit.sanctuaryPulse = pulse;
+    toll(sim, f);
     const point = { x: f.kit.sanctuaryX, y: f.kit.sanctuaryY };
     cue(sim, f, f, 'sr-priest-pulse', .45, point);
     for (const ally of sim.alliesOf(f)) {
@@ -242,6 +308,27 @@ const PATCH_RADIUS = 78;
 const PATCH_DELAY = .56;
 const PATCH_INTERVAL = .64;
 const PATCH_LIFE = 2.52;
+
+function antidoteTarget(sim: Sim, f: Fighter) {
+  return sim.alliesOf(f)
+    .filter(ally => inArea(f, ally, 225) && (ally.hp < ally.maxHp || hasDebuff(ally)))
+    .sort((a, b) => Number(hasDebuff(b)) - Number(hasDebuff(a)) || a.hp / a.maxHp - b.hp / b.maxHp || a.idx - b.idx)[0];
+}
+
+/** Prescription: the antidote clears one debuff from the ally and sends it back to the rival who applied it. */
+function prescribe(sim: Sim, f: Fighter, ally: Fighter) {
+  const index = ally.statuses.findIndex(s => DEBUFFS.includes(s.kind));
+  if (index < 0) return;
+  const status = ally.statuses[index];
+  cleanseOne(sim, ally);
+  const source = sim.fighters[status.sourceIdx];
+  if (!source || source.team === ally.team || targetLost(sim, f, source)) return;
+  cue(sim, f, source, 'sr-pharmacist-return', .4);
+  sim.note(source, 'RETURN TO SENDER', f.def.accent);
+  sim.applyStatus(source, {
+    kind: status.kind, duration: Math.min(2, Math.max(1, status.remaining)), value: status.value, stacks: status.stacks,
+  }, f.idx);
+}
 
 function closePatch(sim: Sim, h: Hazard) {
   h.dead = true;
@@ -266,16 +353,15 @@ const pharmacist: Kit = {
 
   active: {
     castTime: .34,
-    canCast: (sim, f, target) => f.kit.pharmacistAntidote === ANTIDOTE_CAP &&
-      (f.hp < f.maxHp || hasDebuff(f)) ||
+    canCast: (sim, f, target) => f.kit.pharmacistAntidote === ANTIDOTE_CAP && !!antidoteTarget(sim, f) ||
       !!target && !sim.untargetable(target) && inArea(f, target, 300),
     cast(sim, f, target) {
-      if (f.kit.pharmacistAntidote === ANTIDOTE_CAP &&
-          (f.hp < f.maxHp || hasDebuff(f))) {
+      const ally = f.kit.pharmacistAntidote === ANTIDOTE_CAP ? antidoteTarget(sim, f) : undefined;
+      if (ally) {
         f.kit.pharmacistAntidote = 0;
-        cue(sim, f, f, 'sr-pharmacist-antidote', .48);
-        sim.heal(f, f.maxHp * .09);
-        cleanseOne(sim, f);
+        cue(sim, f, ally, 'sr-pharmacist-antidote', .48);
+        sim.heal(ally, ally.maxHp * .09);
+        prescribe(sim, f, ally);
       }
       if (!target || !inArea(f, target, 300)) return;
       cue(sim, f, target, 'sr-pharmacist-vial', .35);
@@ -304,6 +390,7 @@ const pharmacist: Kit = {
         vx: 0, vy: 0, r: PATCH_RADIUS, life: PATCH_LIFE, data: { patch: 1 },
       });
       first.data.partner = second.id;
+      first.data.primary = target.idx;
       for (const h of [first, second]) sim.warnArea(f, h.x, h.y, h.r, PATCH_DELAY);
     },
   },
@@ -320,6 +407,15 @@ const pharmacist: Kit = {
     if (pulse <= h.data.pulse || pulse >= 4) return;
     h.data.pulse = pulse;
     const other = sim.hazards.find(candidate => candidate.id === h.data.partner && !candidate.dead);
+    // cancel state: the target is lost before the first pulse and no rival stands in a patch, so Hana corks the vials
+    if (pulse === 0 && targetLost(sim, f, sim.fighters[h.data.primary]) &&
+      !sim.enemiesOf(f).some(rival => !sim.untargetable(rival) && (inArea(h, rival, h.r) || !!other && inArea(other, rival, other.r)))) {
+      closePatch(sim, h);
+      if (other) closePatch(sim, other);
+      f.kit.pharmacistAntidote = Math.min(ANTIDOTE_CAP, f.kit.pharmacistAntidote + 2);
+      cancelCue(sim, f, 'CORKED');
+      return;
+    }
     for (const rival of sim.enemiesOf(f)) {
       const first = inArea(h, rival, h.r);
       const second = !!other && inArea(other, rival, other.r);
@@ -339,12 +435,21 @@ const pharmacist: Kit = {
 
 const PAGE_CAP = 6;
 const PAGE_TIME = 1.05;
+const TRAGEDY = 0, COMEDY = 1, EPIC = 2;
+export const GENRE_NAMES = ['TRAGEDY', 'COMEDY', 'EPIC'];
+
+/** Genre: each new manuscript is written in the next genre, shown over Idris. */
+function nextGenre(sim: Sim, f: Fighter) {
+  f.kit.authorGenre = (f.kit.authorGenre + 1) % GENRE_NAMES.length;
+  sim.note(f, GENRE_NAMES[f.kit.authorGenre], f.def.accent);
+}
 
 const author: Kit = {
   init(_sim, f) {
     f.kit.authorPages = 0;
     f.kit.authorProgress = 0;
     f.kit.authorPausedUntil = 0;
+    f.kit.authorGenre = TRAGEDY;
   },
 
   tick(sim, f) {
@@ -373,6 +478,7 @@ const author: Kit = {
       if (full) {
         f.kit.authorPages = 0;
         f.kit.authorProgress = 0;
+        nextGenre(sim, f);
       }
       const powers = full ? [.68, .76, .86] : [1.15];
       showLane(sim, f, lane, .15);
@@ -395,28 +501,42 @@ const author: Kit = {
     castTime: .59,
     cast(sim, f, target) {
       if (!target) return;
+      const genre = f.kit.authorGenre;
       f.kit.authorPages = 0;
       f.kit.authorProgress = 0;
-      for (const [i, power] of [1.55, 1.75].entries()) {
+      nextGenre(sim, f);
+      // Genre: Tragedy writes bigger bursts, Comedy makes rivals stumble, Epic adds a third burst
+      const powers = genre === EPIC ? [1.55, 1.75, .8] : [1.55, 1.75];
+      const scale = (genre === TRAGEDY ? 1.15 : 1) * (hasSig(f, 'plot-twist') ? 1.15 : 1);
+      let cancelled = false;
+      for (const [i, power] of powers.entries()) {
         const warn = () => {
-          if (!sim.alive(f)) return;
-          const aim = sim.alive(target) ? target : sim.foeOf(f);
-          if (!aim) return;
-          const point = { x: aim.x, y: aim.y };
+          if (!sim.alive(f) || cancelled) return;
+          // cancel state: the target is lost between bursts, so the unwritten chapters go back to the manuscript
+          if (i > 0 && targetLost(sim, f, target)) {
+            cancelled = true;
+            f.kit.authorPages = Math.min(PAGE_CAP, f.kit.authorPages + 3);
+            cancelCue(sim, f, 'TO BE CONTINUED');
+            return;
+          }
+          const point = { x: target.x, y: target.y };
           const radius = i === 0 ? 90 : 108;
           sim.warnArea(f, point.x, point.y, radius, .39);
           sim.afterCast(f, .39, () => {
             if (!sim.alive(f)) return;
-            cue(sim, f, aim, 'sr-author-finale', .43, point);
+            cue(sim, f, target, genre === COMEDY ? 'sr-author-comedy' : genre === EPIC ? 'sr-author-epic' : 'sr-author-finale', .43, point);
             for (const rival of sim.enemiesOf(f)) {
-              if (inArea(point, rival, radius)) {
-                sim.skillHit(f, rival, power * (hasSig(f, 'plot-twist') ? 1.15 : 1), { canCrit: false, knock: i === 0 ? 90 : 230 });
+              if (!inArea(point, rival, radius)) continue;
+              const hit = sim.skillHit(f, rival, power * scale, { canCrit: false, knock: i === 0 ? 90 : 230 });
+              if (hit && genre === COMEDY && sim.alive(rival)) {
+                sim.stagger(rival, .45, f.idx);
+                sim.applyStatus(rival, { kind: 'slow', value: .3, duration: 1.2 }, f.idx);
               }
             }
           });
         };
         if (i === 0) warn();
-        else sim.afterCast(f, .51, warn);
+        else sim.afterCast(f, .51 * i, warn);
       }
     },
   },

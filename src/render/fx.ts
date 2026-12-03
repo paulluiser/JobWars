@@ -1,3 +1,4 @@
+import { stripFrameIndex } from './playback';
 import type { MotifShape } from './skillMotifs';
 import { IMPACT_COLORS, type ImpactKind } from './feel';
 import { Container, Graphics, Sprite, Text, Texture, type Renderer } from 'pixi.js';
@@ -635,6 +636,27 @@ export class Fx {
   // ---------------- painted props (from the props sheet) ----------------
 
   /** A painted prop that pops in, holds and fades. Returns false when there's no art (caller draws a fallback). */
+  /** Play a drawn strip on one sprite so neighbouring frames never stack or repop. */
+  propStrip(names: string[], x: number, y: number, size: number, duration: number, flip: number, layer: 'over' | 'under' = 'over', simulationTimed = false) {
+    const frames = names.map(propTex);
+    const available = frames.filter(texture => texture !== undefined);
+    if (!available.length || duration <= 0) return false;
+    const slots = frames.map(Boolean);
+    const sprite = new Sprite(available[0]);
+    const scale = size / Math.max(...available.map(texture => Math.max(texture.width, texture.height)));
+    sprite.anchor.set(.5);
+    sprite.position.set(x, y);
+    sprite.scale.set(scale * flip, scale / DEPTH.k);
+    (layer === 'under' ? this.under : this.over).addChild(sprite);
+    this.timed.push({
+      obj: sprite, life: duration, max: duration, simulationTimed,
+      update: (progress) => {
+        sprite.texture = frames[stripFrameIndex(slots, progress)] ?? available[0];
+      },
+    });
+    return true;
+  }
+
   propPop(name: string | undefined, x: number, y: number, size: number, dur: number, opts: { rise?: number; spin?: number; flip?: number; angle?: number; alpha?: number; delay?: number; visibleWhile?: () => boolean; layer?: 'over' | 'under'; additive?: boolean } = {}) {
     const tex = propTex(name);
     if (!tex) return false;

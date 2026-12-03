@@ -11,6 +11,8 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 const cooldown = (seconds: number) => `${Math.ceil(seconds)}s`;
+const SKILL_KINDS = ['passive', 'active', 'special'] as const;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function skillMeter(f: Fighter, kind: SkillKind) {
   return `<span class="skill-meter ${kind}" role="img">${skillIcon(f.def.id, kind)}<span class="meter-value" aria-hidden="true"></span>${kind === 'special' ? '<span class="rage-track" aria-hidden="true"><i></i></span>' : ''}</span>`;
@@ -44,31 +46,28 @@ class SkillMeter {
     this.el.classList.toggle('ready', ready);
     if (this.rageFill) this.rageFill.style.width = `${rage}%`;
     const description = `${f.def[kind].name}${label ? ` · ${label}` : ''}`;
-    this.el.setAttribute('aria-label', description);
-    this.el.parentElement!.title = description;
+    const parent = this.el.parentElement!;
+    if (parent instanceof HTMLButtonElement) {
+      parent.setAttribute('aria-label', description);
+      this.el.setAttribute('aria-hidden', 'true');
+    }
+    else this.el.setAttribute('aria-label', description);
   }
 }
 
 class FighterMarker {
   readonly el = document.createElement('div');
   private bar: HTMLElement;
-  private statuses: HTMLElement;
-  private meters: SkillMeter[];
   private lastHp = -1;
-  private lastStatus = '';
 
   constructor(readonly f: Fighter, color: string) {
     this.el.className = 'fighter-marker';
     this.el.style.setProperty('--team-color', color);
-    this.el.innerHTML = `<div class="marker-health"><i></i></div>
-      <div class="marker-skills"><span>${skillMeter(f, 'active')}</span><span>${skillMeter(f, 'special')}</span></div>
-      <div class="marker-status"></div>`;
+    this.el.innerHTML = '<div class="marker-health"><i></i></div>';
     this.bar = this.el.querySelector('.marker-health i')!;
-    this.statuses = this.el.querySelector('.marker-status')!;
-    this.meters = [...this.el.querySelectorAll<HTMLElement>('.skill-meter')].map((el, i) => new SkillMeter(el, f, i === 0 ? 'active' : 'special'));
   }
 
-  update(limit: number) {
+  update() {
     const f = this.f;
     const health = Math.max(0, Math.min(1, f.hp / f.maxHp));
     if (health !== this.lastHp) {
@@ -76,13 +75,6 @@ class FighterMarker {
       this.bar.style.transform = `scaleX(${health})`;
       this.el.classList.toggle('low-hp', health <= .3);
     }
-    for (const meter of this.meters) meter.update();
-    const { html } = statusBadges(f, limit);
-    if (html !== this.lastStatus) {
-      this.statuses.innerHTML = this.lastStatus = html;
-      this.statuses.hidden = !html;
-    }
-    return !!html;
   }
 }
 
@@ -98,34 +90,61 @@ class Banner {
   private chips: HTMLElement;
   private kitReadout: HTMLElement;
   private lastChips = '';
-  private cardsEl: HTMLElement;
+  private cardsEl: HTMLElement | null;
   private lastCards: number | string = -1;
   private meters: SkillMeter[];
+  private summaryHealth?: HTMLElement;
+  private down: boolean;
 
-  constructor(readonly el: HTMLElement, readonly f: Fighter, teamColor: string, playerLabel?: string) {
+  constructor(readonly el: HTMLElement, readonly f: Fighter, teamColor: string, playerLabel: string | undefined,
+    inspect: (f: Fighter, kind: SkillKind, button: HTMLButtonElement) => void, loadout?: HTMLElement) {
     const d = f.def;
     el.style.setProperty('--team-color', teamColor);
-    el.innerHTML = `
-      <div class="banner-header">
-        <div class="portrait" style="background:${hex(d.color)}">${face(d, 'icon')}</div>
-        <div class="identity"><span class="name">${d.displayName}</span><span class="title">${d.name} · ${d.role}</span></div>
+    const compact = el.classList.contains('hud-royale-rival');
+    const body = compact ? document.createElement('div') : el;
+    if (compact) {
+      body.className = 'hud-rival-body';
+      body.id = `hud-rival-${f.idx}`;
+      el.innerHTML = `<button type="button" class="hud-rival-summary" aria-controls="${body.id}" aria-expanded="false">
+        <span class="hud-rival-portrait" style="background:${hex(d.color)}">${face(d, 'icon')}</span>
+        <span class="hud-rival-name">${d.displayName}</span>
+        <span class="hud-rival-health"><i></i></span>
+      </button>`;
+      this.summaryHealth = el.querySelector('.hud-rival-health i')!;
+      el.append(body);
+    }
+    body.innerHTML = `
+      <div class="portrait hud-face" style="background:${hex(d.color)}">${face(d, 'icon')}</div>
+      <div class="hud-readout">
+        <div class="identity">
+          <div class="hud-name-line"><span class="name">${d.displayName}</span><span class="player-label"></span></div>
+          <span class="title" title="${d.name} · ${d.role}">${d.name} · ${d.role}</span>
+        </div>
+        <div class="hud-health" role="group" aria-label="Health and guard">
+          <div class="hud-health-tracks">
+            <div class="bar"><div class="ghost"></div><div class="fill"></div></div>
+            <div class="gbar" role="img" aria-label="Guard"><div></div></div>
+          </div>
+          <span class="hpnum"></span>
+        </div>
+        <div class="hud-status">
+          <div class="sr-readout" hidden></div>
+          <div class="chips" hidden></div>
+        </div>
       </div>
-      <div class="info">
-        <div class="health-label"><span>HP</span><span class="hpnum"></span></div>
-        <div class="bar"><div class="ghost"></div><div class="fill"></div></div>
-        <div class="gbar" role="img" aria-label="Guard"><div></div></div>
-        <div class="skills-row">${(['passive', 'active', 'special'] as const).map(kind =>
-          `<span class="skill-slot ${kind}">${skillMeter(f, kind)}<span class="skill-name">${d[kind].name}</span></span>`).join('')}</div>
-        <div class="sr-readout" hidden></div>
-        <div class="chips" hidden></div>
-        <div class="hcards"></div>
-      </div>`;
+      <div class="skills-row" role="group" aria-label="Skills">${SKILL_KINDS.map(kind =>
+        `<button type="button" class="skill-slot" data-skill-info="${kind}" aria-controls="hud-inspector" aria-expanded="false" aria-label="${kind}">${skillMeter(f, kind)}</button>`).join('')}</div>`;
+    el.setAttribute('aria-label', d.displayName);
     if (playerLabel) {
-      const title = el.querySelector<HTMLElement>('.title')!;
+      const title = el.querySelector<HTMLElement>('.player-label')!;
       title.textContent = playerLabel;
       title.title = playerLabel;
     }
-    this.meters = (['passive', 'active', 'special'] as const).map(kind => new SkillMeter(el.querySelector(`.skill-meter.${kind}`)!, f, kind));
+    this.meters = SKILL_KINDS.map(kind => {
+      const button = el.querySelector<HTMLButtonElement>(`[data-skill-info="${kind}"]`)!;
+      button.onclick = () => inspect(f, kind, button);
+      return new SkillMeter(button.querySelector('.skill-meter')!, f, kind);
+    });
     this.fill = el.querySelector('.fill')!;
     this.ghostEl = el.querySelector('.ghost')!;
     this.bar = el.querySelector('.bar')!;
@@ -133,9 +152,10 @@ class Banner {
     this.guard = el.querySelector('.gbar > div')!;
     this.chips = el.querySelector('.chips')!;
     this.kitReadout = el.querySelector('.sr-readout')!;
-    this.cardsEl = el.querySelector('.hcards')!;
+    this.cardsEl = loadout?.querySelector('.hcards') ?? null;
     this.ghost = f.hp;
     this.lastHp = f.hp;
+    this.down = f.state === 'ko';
     el.classList.remove('low', 'down');
   }
 
@@ -151,7 +171,7 @@ class Banner {
       } else if (f.def.id === 'blacksmith') {
         label = `Next: ${['Cleaver', 'Rapier', 'Greatblade'][(f.kit.srLastBlade ?? 0) % 3]}`;
       } else if (f.def.id === 'observatory-keeper') {
-        label = `${f.kit.vesperStars ?? 0}/3 stars`;
+        label = `${f.kit.vesperStars ?? 0}/3 stars${f.kit.vesperConstellation ? ' · Constellation' : ''}`;
       } else if (f.def.id === 'drone-operator' || f.def.id === 'puppeteer') {
         const drones = f.def.id === 'drone-operator';
         const kind = drones ? 'pursuit-drone' : 'puppet';
@@ -160,20 +180,30 @@ class Banner {
       } else {
         const state = f.kit;
         switch (f.def.id) {
-          case 'paleontologist': label = `${['Jaw', 'Tail', 'Claw'][state.srFossilShape]} · ${state.srFieldNotes}/3`; break;
-          case 'meteorologist': label = `Next: ${['Wind', 'Rain', 'Lightning'][state.srForecast - 1]}`; break;
+          case 'paleontologist': label = state.srBones === 7 ? 'Full skeleton ready' : `${['Jaw', 'Tail', 'Claw'][state.srFossilShape]} · ${state.srFieldNotes}/3`; break;
+          case 'meteorologist': label = `Next: ${['Wind', 'Rain', 'Lightning'][state.srForecast - 1]}${state.srForecast !== 1 && sim.t - (state.srLastWeatherAt ?? -99) <= 4 ? ' · Front' : ''}`; break;
           case 'royal-guard': label = 'On foot'; break;
           case 'astronaut': label = state.srOrbit ? 'Moon · +25% damage' : 'Thrusters'; break;
-          case 'boxer': label = state.srStandingEightUsed ? 'Beat the Count used' : 'Beat the Count ready'; break;
-          case 'animal-trainer': label = state.srBulldogLost ? 'Solo · powered up' : 'Bulldog · enraged'; break;
-          case 'priest': label = `${state.priestResolve}/3 Resolve`; break;
+          case 'boxer': label = `Crowd ${state.srCrowd ?? 0}/4 · ${state.srStandingEightUsed ? 'Count used' : 'Count ready'}`; break;
+          case 'animal-trainer': label = state.srBulldogLost ? 'Solo · powered up' : (state.srBites ?? 0) >= 3 ? 'Bulldog · trick ready' : `Bulldog · ${state.srBites ?? 0}/3 bites`; break;
+          case 'priest': label = `${state.priestResolve}/3 Resolve · ${state.priestTolls ?? 0}/3 tolls`; break;
           case 'pharmacist': label = `${state.pharmacistAntidote}/3 Antidote`; break;
-          case 'author': label = state.authorPages >= 6 ? 'Manuscript ready' : `${state.authorPages}/6 pages`; break;
+          case 'author': label = `${['Tragedy', 'Comedy', 'Epic'][state.authorGenre ?? 0]} · ${state.authorPages >= 6 ? 'manuscript ready' : `${state.authorPages}/6 pages`}`; break;
           case 'deep-sea-diver': label = state.ssrSubmerged ? 'Submerged' : (state.ssrBallastAt ?? 0) > sim.t ? 'Ballast recharging' : 'Ballast ready'; break;
           case 'beekeeper': label = `${state.ssrHoney ?? 0}/3 Honey`; break;
-          case 'butcher': label = state.ssrCatch ? 'Clean Catch ready' : ''; break;
-          case 'zookeeper': label = state.ssrFeeding ? 'Next: Gorilla Slam' : 'Next: Rhino Charge'; break;
-          case 'mentalist': label = state.ssrMarkedUntil > sim.t ? `Suggestion · ${Math.ceil(state.ssrMarkedUntil - sim.t)}s` : ''; break;
+          case 'butcher': label = state.ssrBlock ? "Butcher's Block ready" : state.ssrCatch ? 'Clean Catch ready' : ''; break;
+          case 'zookeeper': label = state.ssrFeeding ? 'Due: Gorilla (call up close)' : 'Due: Rhino (call at range)'; break;
+          case 'hunter': label = state.s2Prey ? 'Prey marked · sure crit' : `Tracks ${state.s2Tracks ?? 0}/3${(state.s2MacheteUntil ?? 0) > sim.t ? ' · Machete' : ' · Crossbow'}`; break;
+          case 'sculptor': label = (state.s2StatueUntil ?? 0) > sim.t ? 'Living Statue' : `Patina ${state.s2Stone ?? 0}/3`; break;
+          case 'inventor': label = `Next: ${['Boxing glove', 'Net', 'Rocket boots', 'Tesla coil'][(state.s2Gadget ?? 0) % 4]} · ${state.s2Ready ? 'blueprint ready' : `${state.s2Parts ?? 0}/4 parts`}`; break;
+          case 'robotics-engineer': label = (state.s2SuitUntil ?? 0) > sim.t ? 'Suited up' : `Energy ${state.s2Energy ?? 0}/5${state.s2BoltDownAt ? ' · Bolt down' : ''}`; break;
+          case 'gunsmith': label = `${['Revolver', 'Shotgun', 'Rifle'][(state.s2Gun ?? 0) % 3]} next · ${state.s2Loaded ? ['Incendiary', 'Armour-piercing', 'Ricochet'][((state.s2Round ?? 1) - 1) % 3] + ' loaded' : `${4 - (state.s2Shots ?? 0)} shots`}`; break;
+          case 'epidemiologist': label = state.s2Spores ? `Outbreak · ${state.s2Spores} spores` : ''; break;
+          case 'tattoo-artist': label = `${(state.s2Next ?? 0) % 2 ? 'Dragon' : 'Serpent'} next · Ink ${state.s2Ink ?? 0}/5`; break;
+          case 'botanist': label = `${state.s2Specimens ?? 0}/3 specimens grown`; break;
+          case 'gambler': label = `Pot ${state.s2Chips ?? 0}/5 · ${state.s2Foot ? 'Foot used' : "Rabbit's foot"}`; break;
+          case 'quantum-physicist': label = [(state.passiveReadyAt ?? 0) <= sim.t ? 'Superposed' : '', state.s2LinkOn && (state.s2LinkUntil ?? 0) > sim.t ? 'Entangled' : ''].filter(Boolean).join(' · '); break;
+          case 'mentalist': label = [state.ssrMarkedUntil > sim.t ? `Suggestion · ${Math.ceil(state.ssrMarkedUntil - sim.t)}s` : '', state.ssrStrings ? `Strings ${state.ssrStrings}/2` : ''].filter(Boolean).join(' · '); break;
         }
       }
       if ((f.kit.srXrayUntil ?? 0) > sim.t) label = 'Exposed · +12% damage';
@@ -194,22 +224,37 @@ class Banner {
     if (this.hold > 0) this.hold -= dt;
     else this.ghost += (f.hp - this.ghost) * Math.min(1, dt * 6);
     if (this.ghost < f.hp) this.ghost = f.hp;
-    const pct = f.hp / f.maxHp;
+    const down = f.state === 'ko';
+    const pct = down ? 0 : f.hp / f.maxHp;
+    if (down) this.ghost = 0;
     this.fill.style.width = `${pct * 100}%`;
     this.ghostEl.style.width = `${(this.ghost / f.maxHp) * 100}%`;
     this.bar.classList.toggle('low', pct < 0.3);
-    this.el.classList.toggle('low', pct < 0.3 && f.state !== 'ko');
-    this.el.classList.toggle('down', f.state === 'ko');
-    this.num.textContent = this.el.classList.contains('royale-banner')
-      ? f.state === 'ko' ? 'Eliminated' : `${Math.ceil(pct * 100)}%`
-      : `${Math.ceil(f.hp)} / ${f.maxHp}`;
-    this.guard.style.width = `${f.guard}%`;
+    this.el.classList.toggle('low', pct < 0.3 && !down);
+    this.el.classList.toggle('down', down);
+    if (down && !this.down && !reducedMotion()) {
+      const frames = [{ transform: 'translateY(0)' }, { transform: 'translateY(2px)' }, { transform: 'translateY(0)' }];
+      for (const target of [this.el, ...this.el.querySelectorAll('.hud-rival-summary, .hud-rival-body')]) {
+        if (target.getClientRects().length) target.animate(frames, { duration: 260, easing: 'ease-out' });
+      }
+    }
+    this.down = down;
+    if (this.summaryHealth) {
+      this.summaryHealth.style.transform = `scaleX(${Math.max(0, pct)})`;
+      const summary = this.summaryHealth.closest('button')!;
+      const label = `${f.def.displayName} · ${f.state === 'ko' ? 'Eliminated' : `${Math.ceil(pct * 100)}% HP`}`;
+      if (summary.getAttribute('aria-label') !== label) summary.setAttribute('aria-label', label);
+    }
+    const hp = down ? 'KO' : this.el.classList.contains('hud-royale-rival')
+      ? `${Math.ceil(pct * 100)}%` : `${Math.ceil(f.hp)} / ${f.maxHp}`;
+    if (this.num.textContent !== hp) this.num.textContent = hp;
+    this.guard.style.width = `${down ? 0 : f.guard}%`;
     this.guard.style.background = f.guard > 50 ? '#8fd3ff' : f.guard > 25 ? '#ffd25a' : '#ff5a46';
     for (const meter of this.meters) meter.update();
 
     // gacha cards held (newest last); the Cards panel (B) has the details
     const cardKey = f.loadout ? JSON.stringify(f.loadout) : f.cards.length;
-    if (cardKey !== this.lastCards) {
+    if (this.cardsEl && cardKey !== this.lastCards) {
       this.lastCards = cardKey;
       // new Gacha: one icon per slot with its level; legacy: one icon per card
       this.cardsEl.innerHTML = f.loadout
@@ -221,6 +266,7 @@ class Banner {
           return [`<span class="hcard" title="${c.name}${family === 'tool' || family === 'perk' ? ` · level ${level}` : ''}: ${c.simple}">${cardIcon(c, 'cicon', look)}${family === 'tool' || family === 'perk' ? stars(level) : ''}</span>`];
         }).join('')
         : f.cards.map(cardOf).filter(Boolean).map((c) => `<span title="${c!.name}: ${c!.simple}">${cardIcon(c!)}</span>`).join('');
+      this.cardsEl.parentElement!.hidden = !this.cardsEl.childElementCount;
     }
 
     const { html } = statusBadges(f, 4);
@@ -237,10 +283,22 @@ export class Hud {
   private markerLayer = $('#fighter-markers');
   private stageWidth = 0;
   private stageHeight = 0;
-  private royale = $('#royale-hud');
+  private allies = $('#hud-allies');
+  private rivals = $('#hud-rivals');
+  private loadouts = $('.hud-loadouts');
+  private inspector = $('#hud-inspector');
+  private inspected?: { button: HTMLButtonElement; kind: SkillKind; f: Fighter; label: string };
+  private rivalCard?: HTMLButtonElement;
+  private north = $('.hud-north');
+  private dock = $('.hud-dock');
+  private root = $('#hud');
+  arenaInsets = { top: 0, bottom: 0 };
+  private toolbar = $('#controls');
   private timer = $('#timer');
-  private seedEl = $('#seed');
+  private timerPulse?: Animation;
   private overtime = $('#overtime-indicator');
+  private bleed = $('#overtime-bleed');
+  private ownSide?: BattleSide;
   private nextDraft = $('#next-draft');
   private draftAlert = $('#draft-alert');
   private eliminationFeed = $('#elimination-feed');
@@ -255,38 +313,86 @@ export class Hud {
     const stage = $('#stage');
     this.stageWidth = stage.clientWidth;
     this.stageHeight = stage.clientHeight;
-    new ResizeObserver(([entry]) => {
-      this.stageWidth = entry.contentRect.width;
-      this.stageHeight = entry.contentRect.height;
-    }).observe(stage);
+    const measure = () => {
+      this.layoutDuel();
+      const frame = stage.getBoundingClientRect();
+      this.stageWidth = frame.width;
+      this.stageHeight = frame.height;
+      if (!frame.height) return;
+      stage.classList.toggle('hud-short', frame.width > frame.height && frame.height <= 480);
+      const toolbarHeight = this.toolbar.getBoundingClientRect().height;
+      stage.style.setProperty('--fight-toolbar-height', `${toolbarHeight}px`);
+      this.arenaInsets.top = (this.north.getBoundingClientRect().bottom - frame.top) / frame.height;
+      this.arenaInsets.bottom = (frame.bottom - this.dock.getBoundingClientRect().top) / frame.height;
+      stage.style.setProperty('--hud-dock-edge', `${this.arenaInsets.bottom * 100}%`);
+    };
+    const observer = new ResizeObserver(measure);
+    for (const el of [stage, this.north, this.dock, this.toolbar]) observer.observe(el);
+    this.inspector.querySelector('button')!.onclick = () => this.closeSkillInfo(true);
+    stage.addEventListener('pointerdown', event => {
+      const target = event.target as Element;
+      if (!target.closest('#hud-inspector, [data-skill-info]')) this.closeSkillInfo();
+      if (!target.closest('#hud-inspector, .hud-royale-rival')) this.closeRivalCard();
+    });
   }
 
   setup(sim: Sim, teamColors: string[], yours?: BattleSide, playerNames?: string[]) {
+    this.closeSkillInfo();
+    this.closeRivalCard();
+    this.timerPulse?.cancel();
+    this.timer.textContent = String(Math.max(0, Math.ceil(sim.timeLimit - sim.t)));
+    this.root.classList.toggle('hud-duel', !sim.opts.royale && sim.fighters.length === 2);
+    this.layoutDuel();
     this.markers = sim.fighters.map(f => new FighterMarker(f, teamColors[f.team]));
     this.markerLayer.replaceChildren(...this.markers.map(marker => marker.el));
     this.markerLayer.hidden = true;
-    this.royale.hidden = !sim.opts.royale;
-    this.royale.replaceChildren();
+    this.allies.replaceChildren();
+    this.rivals.replaceChildren();
+    this.loadouts.replaceChildren();
+    this.loadouts.hidden = true;
+    const ownSide = yours ?? sim.fighters[0]?.team;
+    this.ownSide = ownSide;
+    this.rivals.style.setProperty('--rival-count', String(Math.max(1, sim.fighters.filter(f => f.team !== ownSide).length)));
+    this.allies.setAttribute('aria-label', yours === undefined && !playerNames ? 'Blue team' : 'Your fighters');
+    this.rivals.setAttribute('aria-label', sim.opts.royale ? 'Battle Royale opponents' : 'Opposing fighters');
+    const hasLoadout = !!sim.opts.draftRules || sim.fighters.some(f => f.cards.length > 0);
     const label = (side: BattleSide) => {
       const name = playerNames?.[side] || (sim.opts.royale ? `Player ${side + 1}` : '');
-      return name && side === yours ? `${name} (you)` : name;
+      return side === yours ? (name && name !== 'You' ? `${name} (you)` : 'You') : name;
     };
-    if (sim.opts.royale) {
-      this.banners = sim.fighters.map((f) => {
-        const el = document.createElement('div');
-        el.className = f.team === yours ? 'banner royale-banner local' : 'banner royale-banner';
-        this.royale.append(el);
-        return new Banner(el, f, teamColors[f.team], label(f.team));
-      });
-    } else {
-      // Blue takes #b0, #b2 (left). Red takes #b1, #b3 (right).
-      const seen = [0, 0];
-      this.banners = sim.fighters.map((f) => new Banner($(`#b${f.team + 2 * seen[f.team]++}`), f, teamColors[f.team], label(f.team)));
-    }
-    for (let i = 0; i < 4; i++) $(`#b${i}`).hidden = !this.banners.some((b) => b.el.id === `b${i}`);
-    this.seedEl.textContent = ''; // seeds stay internal (replays, share links)
+    this.banners = sim.fighters.map(f => {
+      const local = f.team === ownSide;
+      const el = document.createElement('article');
+      el.className = `banner${local ? ' hud-local' : sim.opts.royale ? ' hud-royale-rival' : ''}`;
+      (local ? this.allies : this.rivals).append(el);
+      let loadout: HTMLElement | undefined;
+      if (local && hasLoadout && !this.loadouts.childElementCount) {
+        loadout = document.createElement('div');
+        loadout.className = 'hud-picked';
+        loadout.hidden = true;
+        loadout.innerHTML = '<span class="hud-picked-label">Picked cards</span><div class="hcards"></div>';
+        this.loadouts.append(loadout);
+      }
+      const banner = new Banner(el, f, teamColors[f.team], label(f.team), (fighter, kind, button) => {
+        this.openSkillInfo(fighter, kind, button);
+      }, loadout);
+      const summary = el.querySelector<HTMLButtonElement>('.hud-rival-summary');
+      if (summary) summary.onclick = () => {
+        const wasOpen = this.rivalCard === summary;
+        this.closeSkillInfo();
+        this.closeRivalCard();
+        if (wasOpen) return;
+        this.rivalCard = summary;
+        el.classList.add('hud-rival-expanded');
+        summary.setAttribute('aria-expanded', 'true');
+      };
+      return banner;
+    });
     this.overtime.hidden = true;
-    this.overtime.textContent = `Overtime · −${OVERTIME_HP_DRAIN * 100}% max HP/s`;
+    this.overtime.textContent = 'Overtime';
+    this.overtime.title = `Losing ${OVERTIME_HP_DRAIN * 100}% max HP per second`;
+    this.overtime.setAttribute('aria-label', `Overtime. ${this.overtime.title}`);
+    this.bleed.classList.remove('active');
     this.nextDraft.hidden = true;
     this.draftAlert.textContent = '';
     this.eliminationFeed.replaceChildren();
@@ -295,11 +401,80 @@ export class Hud {
     this.announcement = 0;
   }
 
+  private layoutDuel() {
+    const paired = this.root.classList.contains('hud-duel') && !document.body.classList.contains('portrait');
+    const parent = paired ? this.dock : this.north;
+    if (this.rivals.parentElement === parent) return;
+    this.closeSkillInfo();
+    if (paired) this.allies.after(this.rivals);
+    else this.north.prepend(this.rivals);
+  }
+
+  private openSkillInfo(f: Fighter, kind: SkillKind, button: HTMLButtonElement) {
+    if (this.inspected?.button === button) return void this.closeSkillInfo();
+    this.closeSkillInfo();
+    this.inspected = { f, kind, button, label: '' };
+    button.setAttribute('aria-expanded', 'true');
+    const rival = this.rivals.contains(button) && this.north.contains(button);
+    this.inspector.classList.toggle('hud-inspector-rival', rival);
+    (rival ? this.north : this.north.parentElement!).append(this.inspector);
+    this.inspector.querySelector('.hud-inspect-icon')!.innerHTML = skillIcon(f.def.id, kind);
+    this.inspector.querySelector('h2')!.textContent = f.def[kind].name;
+    this.inspector.querySelector('p')!.textContent = f.def[kind].detailed || f.def[kind].simple;
+    this.inspector.hidden = false;
+    this.updateSkillInfo();
+    if (button.matches(':focus-visible')) this.inspector.querySelector('h2')!.focus({ preventScroll: true });
+  }
+
+  closeSkillInfo(restoreFocus = false) {
+    if (!this.inspected) return false;
+    const { button } = this.inspected;
+    this.inspected = undefined;
+    this.inspector.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) button.focus({ preventScroll: true });
+    return true;
+  }
+
+  dismissDetails() {
+    return this.closeSkillInfo(true) || this.closeRivalCard(true);
+  }
+
+  private closeRivalCard(restoreFocus = false) {
+    const button = this.rivalCard;
+    if (!button) return false;
+    button.setAttribute('aria-expanded', 'false');
+    button.parentElement!.classList.remove('hud-rival-expanded');
+    this.rivalCard = undefined;
+    if (restoreFocus) button.focus({ preventScroll: true });
+    return true;
+  }
+
+  private updateSkillInfo() {
+    if (!this.inspected) return;
+    const { f, kind, button } = this.inspected;
+    const rule = kind === 'special' ? 'Ready at full rage' : kind === 'active' ? `${f.def.active.cooldown}s base cooldown`
+      : f.def.passive.cooldown === undefined ? '' : `${f.def.passive.cooldown}s passive timer`;
+    const state = button.getAttribute('aria-label')?.slice(f.def[kind].name.length + 3);
+    const label = [f.def.displayName, kind, rule, f.state === 'ko' ? 'Knocked out' : state].filter(Boolean).join(' · ');
+    if (this.inspected.label === label) return;
+    this.inspected.label = label;
+    this.inspector.querySelector('.hud-inspect-meta')!.textContent = label;
+  }
+
   update(sim: Sim, dt: number, showDraft: boolean) {
     this.announcement = Math.max(0, this.announcement - dt);
-    this.overtime.hidden = !sim.overtime || sim.over;
+    const overtime = sim.overtime && !sim.over;
+    this.overtime.hidden = !overtime;
+    const bleeding = overtime && sim.fighters.some(f => f.team === this.ownSide && f.hp > 0);
+    this.bleed.classList.toggle('active', bleeding);
+    if (bleeding) {
+      const elapsed = Math.max(0, sim.t - (sim.overtimeAt ?? sim.t));
+      const pulse = elapsed < 1 ? 0 : Math.exp(-5 * (elapsed % 1));
+      this.bleed.style.setProperty('--bleed-strength', (.4 + pulse * .32).toFixed(2));
+    }
     const draftIn = showDraft ? sim.nextDraftIn : null;
-    const draftLabel = draftIn === null ? '' : `Next draft in ${Math.max(1, Math.ceil(draftIn))}s`;
+    const draftLabel = draftIn === null ? '' : `Draft · ${Math.max(1, Math.ceil(draftIn))}s`;
     const soon = draftIn !== null && draftIn <= 5;
     this.nextDraft.hidden = !draftLabel;
     this.nextDraft.classList.toggle('approaching', soon);
@@ -307,17 +482,28 @@ export class Hud {
     this.nextDraft.classList.toggle('reroll-soon', rerollSoon);
     const alert = rerollSoon ? 'Card draft in three seconds' : soon ? 'Card draft approaching' : '';
     if (this.draftAlert.textContent !== alert) this.draftAlert.textContent = alert;
-    // the last three seconds count down to the pause: the draft never arrives unannounced
-    const label = rerollSoon ? `Card draft in ${Math.max(1, Math.ceil(draftIn))}…` : draftLabel;
-    this.nextDraft.classList.toggle('imminent', rerollSoon);
-    if (this.nextDraft.textContent !== label) this.nextDraft.textContent = label;
+    if (this.nextDraft.textContent !== draftLabel) this.nextDraft.textContent = draftLabel;
     for (const entry of this.eliminations) entry.remaining -= dt;
     while (this.eliminations[0]?.remaining <= 0) this.eliminations.shift()!.item.remove();
     for (const b of this.banners) b.update(dt, sim);
+    const noLoadout = !this.loadouts.firstElementChild || (this.loadouts.firstElementChild as HTMLElement).hidden;
+    if (this.loadouts.hidden !== noLoadout) this.loadouts.hidden = noLoadout;
+    this.updateSkillInfo();
     const left = Math.max(0, Math.ceil(sim.timeLimit - sim.t));
-    this.timer.textContent = String(left);
+    const time = String(left);
     this.timer.classList.toggle('urgent', left <= 10);
-    [0, 1].forEach((team) => this.vig[team].classList.toggle('on', !sim.opts.royale && sim.fighters.some((f) => f.team === team && f.state !== 'ko' && f.hp / f.maxHp < 0.3)));
+    this.timer.classList.toggle('critical', left <= 3);
+    if (this.timer.textContent !== time) {
+      this.timer.textContent = time;
+      this.timerPulse?.cancel();
+      if (left <= 10 && left > 0 && !sim.over && !reducedMotion()) {
+        this.timerPulse = this.timer.animate([
+          { transform: `scale(${left <= 3 ? 1.19 : 1.1})` },
+          { transform: 'scale(1)' },
+        ], { duration: 360, easing: 'cubic-bezier(.18,.72,.3,1)' });
+      }
+    }
+    [0, 1].forEach((team) => this.vig[team].classList.toggle('on', !overtime && !sim.opts.royale && sim.fighters.some((f) => f.team === team && f.state !== 'ko' && f.hp / f.maxHp < 0.3)));
   }
 
   elimination(victim: string, attacker?: string) {
@@ -345,8 +531,8 @@ export class Hud {
       const p = marker.f.state === 'ko' ? undefined : anchor(marker.f.idx);
       marker.el.hidden = !p;
       if (!p) return [];
-      const status = marker.update(compact ? 2 : 3);
-      return [{ marker, x: clampX(p.x * sx), y: p.y * sy - 5, height: (compact ? 25 : 29) + (status ? 16 : 0) }];
+      marker.update();
+      return [{ marker, x: clampX(p.x * sx), y: p.y * sy - 5, height: compact ? 5 : 6 }];
     }).sort((a, b) => b.y - a.y);
     const placed: typeof placements = [];
     for (const placement of placements) {
@@ -374,13 +560,8 @@ export class Hud {
   }
 
   skillFired(idx: number, kind: 'active' | 'special') {
-    const selector = `.skill-meter.${kind}`;
-    const card = this.banners.find(b => b.f.idx === idx)?.el.querySelector(selector);
-    const overhead = this.markers[idx]?.el.querySelector(selector);
-    for (const meter of [card, overhead]) {
-      if (!meter) continue;
-      meter.animate([{ boxShadow: '0 0 0 2px #ffd166' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 360 });
-    }
+    const meter = this.banners.find(b => b.f.idx === idx)?.el.querySelector(`.skill-meter.${kind}`);
+    meter?.animate([{ boxShadow: '0 0 0 2px #ffd166' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 360 });
   }
 
   flash(opacity = 0.8, ms = 180) {

@@ -10,8 +10,12 @@ export const SSR_ACTOR = { hive: 1, swarm: 2, queen: 3, knife: 4, cleaver: 5, rh
 type Actor = typeof SSR_ACTOR[keyof typeof SSR_ACTOR];
 export const GORILLA_SLAM_TIME = .48;
 const GORILLA_SLAM_RADIUS = 88;
+const GORILLA_CALL_RANGE = 230;
+const STAMPEDE_SCALE = .6;
 
 const cleanHit = { sure: true, canCrit: false, knock: 0 };
+const BLOCK_WINDOW = 1;
+const ABYSS_WINDOW = 4;
 const distance = (a: Point, b: Point) => dhypot(a.x - b.x, a.y - b.y);
 const heading = (a: Point, b: Point) => datan2(b.y - a.y, b.x - a.x);
 const copy = ({ x, y }: Point) => ({ x, y });
@@ -94,11 +98,22 @@ function actorTick(sim: Sim, h: Hazard) {
     else if (hit && (actor === SSR_ACTOR.swarm || actor === SSR_ACTOR.queen)) {
       paint(sim, owner, 'smoke-sting', rival, 55, .23);
       sim.applyStatus(rival, { kind: 'slow', duration: 1.0, value: .18 }, owner.idx);
+      // Royal Jelly: each sting of a jelly-fed procession heals Elspeth
+      if (h.data.jelly) sim.heal(owner, owner.maxHp * .025);
     }
   }
   if (blade && returning && distance(h, owner) <= 17) {
     if (!h.data.cinema) {
       owner.kit.ssrCatch = 1;
+      // Butcher's Block: catching both returning blades within 1 s readies a three-cut finish
+      const mine = actor === SSR_ACTOR.knife ? 'ssrCaughtKnife' : 'ssrCaughtCleaver';
+      const other = actor === SSR_ACTOR.knife ? 'ssrCaughtCleaver' : 'ssrCaughtKnife';
+      owner.kit[mine] = sim.t;
+      if (sim.t - (owner.kit[other] ?? -99) <= BLOCK_WINDOW && !owner.kit.ssrBlock) {
+        owner.kit.ssrBlock = 1;
+        owner.kit[mine] = owner.kit[other] = -99;
+        sim.note(owner, "BUTCHER'S BLOCK", owner.def.accent);
+      }
       paint(sim, owner, 'return-trail', owner, 60, .19);
       if (owner.state === 'cast' || owner.state === 'move') pose(sim, owner, 3, .13);
     }
@@ -146,8 +161,21 @@ const diver: Kit = {
           relocate(sim, f, opening);
           pose(sim, f, 3, .21);
           paint(sim, f, 'slam-impact', f, 163, .32);
-          for (const rival of sim.enemiesOf(f))
-            if (distance(rival, at) <= 70 + rival.def.radius * .25) sim.skillHit(f, rival, 1.44, { ...cleanHit, knock: 165 });
+          for (const rival of sim.enemiesOf(f)) {
+            if (distance(rival, at) > 70 + rival.def.radius * .25) continue;
+            const lifted = (rival.kit.ssrAbyssUntil ?? 0) > sim.t;
+            sim.skillHit(f, rival, 1.44, { ...cleanHit, knock: lifted ? 0 : 165 });
+            if (!lifted) continue;
+            // Depth Charge: surfacing under a rival still lifted by From the Abyss slams them a second time
+            rival.kit.ssrAbyssUntil = 0;
+            sim.note(f, 'DEPTH CHARGE', f.def.accent);
+            sim.afterCast(f, .28, () => {
+              if (!sim.alive(rival) || sim.untargetable(rival) || sim.battlefield(rival) !== sim.battlefield(f)) return;
+              pose(sim, f, 6, .21);
+              paint(sim, f, 'slam-impact', rival, 185, .34);
+              sim.skillHit(f, rival, 1.1, { ...cleanHit, knock: 260 });
+            });
+          }
         });
       });
     },
@@ -191,6 +219,11 @@ const diver: Kit = {
     if (seq.frame === seq.length) {
       f.kit.ssrPose = f.kit.ssrLift = b.kit.ssrLift = 0;
       if (sim.alive(f)) sim.setState(f, 'recover', .21);
+      if (sim.alive(b)) {
+        // the rival stays buoyed by the breach for a few seconds: a Sounding Dive under them is a Depth Charge
+        b.kit.ssrAbyssUntil = sim.t + ABYSS_WINDOW;
+        paint(sim, f, 'pressure-ring', b, 82, ABYSS_WINDOW, 'ground', { target: b });
+      }
     }
   },
 };
@@ -200,9 +233,9 @@ function hive(sim: Sim, f: Fighter, at: Point) {
   return startActor(sim, f, SSR_ACTOR.hive, at, at, 4.2, 28, { hp: f.maxHp * .14, maxHp: f.maxHp * .14 });
 }
 
-function swarm(sim: Sim, f: Fighter, headingTo: number, special: boolean, primary?: Fighter) {
+function swarm(sim: Sim, f: Fighter, headingTo: number, special: boolean, primary?: Fighter, jelly = false) {
   const at = copy(f);
-  const offset = special ? [0, 65] : [0];
+  const offset = special ? jelly ? [0, 65, -65] : [0, 65] : [0];
   if (primary && sim.alive(primary)) headingTo = heading(at, primary);
   const reach = special ? Math.max(430, primary ? distance(at, primary) : 0) : 330;
   const hiveAt = bounded(sim, toward(at, headingTo, reach), 36);
@@ -216,7 +249,7 @@ function swarm(sim: Sim, f: Fighter, headingTo: number, special: boolean, primar
     paint(sim, f, 'pollen-lane', from, 66, delay, 'ground', { angle: heading(from, to), width: distance(from, to) });
     sim.afterCast(f, delay, () => {
       if (!home.dead || (special && i === 0)) startActor(sim, f, i === 0 && special ? SSR_ACTOR.queen : SSR_ACTOR.swarm, from, to, .67, radius,
-        { power: special ? 1.44 : 1.55, ...(i === 0 && primary ? { primary: primary.idx } : { hive: home.id }) });
+        { power: special ? i === 2 ? 1.15 : 1.7 : 1.8, ...(jelly ? { jelly: 1 } : {}), ...(i === 0 && primary ? { primary: primary.idx } : { hive: home.id }) });
     });
   }
 }
@@ -245,6 +278,12 @@ const beekeeper: Kit = {
     canCast: (_sim, _f, b) => !!b,
     cast(sim, f, b) {
       f.kit.ssrHeading = b ? heading(f, b) : f.face;
+      // Royal Jelly: a full Honey store when the procession starts feeds a third swarm
+      f.kit.ssrJelly = (f.kit.ssrHoney ?? 0) >= 3 ? 1 : 0;
+      if (f.kit.ssrJelly) {
+        f.kit.ssrHoney = 0;
+        sim.note(f, 'ROYAL JELLY', f.def.accent);
+      }
       release(sim, f, .28, () => {
         pose(sim, f, 1, 1);
         sim.beginCinematic(f, b ?? f, 48);
@@ -267,9 +306,11 @@ const beekeeper: Kit = {
       pose(sim, f, 4, 1);
       paint(sim, f, 'queen', toward(f, angle, 45), 82, .3);
     }
+    if (seq.frame === 18 && f.kit.ssrJelly) paint(sim, f, 'worker-cluster', toward(at, angle, 58), 81, .49, 'front');
     if (seq.frame === seq.length) {
       pose(sim, f, 5, .22);
-      swarm(sim, f, angle, true, sim.fighters[seq.b]);
+      swarm(sim, f, angle, true, sim.fighters[seq.b], !!f.kit.ssrJelly);
+      f.kit.ssrJelly = 0;
       sim.setState(f, 'recover', .27);
     }
   },
@@ -313,6 +354,8 @@ const butcher: Kit = {
         const target = b;
         pose(sim, f, 1, .22);
         if (target && sim.skillHit(f, target, .38, cleanHit) && sim.alive(target) && sim.alive(f)) {
+          f.kit.ssrTriple = f.kit.ssrBlock ? 1 : 0;
+          f.kit.ssrBlock = 0;
           sim.beginCinematic(f, target, 56);
           paint(sim, f, 'outbound-trail', target, 131, .24, 'back', { angle });
         } else {
@@ -344,15 +387,21 @@ const butcher: Kit = {
       pose(sim, f, 5, 1);
       paint(sim, f, 'chopping-block', b, 135, .38, 'back');
       paint(sim, f, 'steel-impact', b, 156, .28);
-      sim.skillHit(f, b, 2.25, { sure: true, canCrit: false, knock: 260, statuses: [{ kind: 'bleed', duration: 2.5 }] });
+      sim.skillHit(f, b, 2.25, { sure: true, canCrit: false, knock: f.kit.ssrTriple ? 0 : 260, statuses: [{ kind: 'bleed', duration: 2.5 }] });
+    } else if ((seq.frame === 45 || seq.frame === 50) && f.kit.ssrTriple) {
+      // Butcher's Block: the block cuts three times
+      pose(sim, f, seq.frame === 45 ? 4 : 5, 1);
+      paint(sim, f, 'steel-impact', b, 140, .22);
+      sim.skillHit(f, b, .5, { sure: true, canCrit: false, knock: seq.frame === 50 ? 260 : 0 });
     } else if (seq.frame === seq.length) {
+      f.kit.ssrTriple = 0;
       f.kit.ssrPose = 0;
       if (sim.alive(f)) sim.setState(f, 'recover', .2);
     }
   },
 };
 
-function animal(sim: Sim, f: Fighter, kind: Actor, angle: number, offset = 0, primary?: Fighter) {
+function animal(sim: Sim, f: Fighter, kind: Actor, angle: number, offset = 0, primary?: Fighter, scale = 1) {
   const start = bounded(sim, toward(f, angle + Math.PI / 2, offset), 26);
   const rhino = kind === SSR_ACTOR.rhino;
   if (primary && sim.alive(primary)) angle = heading(start, primary);
@@ -363,14 +412,14 @@ function animal(sim: Sim, f: Fighter, kind: Actor, angle: number, offset = 0, pr
   lane(sim, f, start, to, r, delay);
   paint(sim, f, rhino ? 'charge-lane' : 'feather-wake', start, 65, delay, 'ground',
     { angle: heading(start, to), width: distance(start, to) });
-  sim.afterCast(f, delay, () => startActor(sim, f, kind, start, to, rhino ? .63 : .59, r, { power: rhino ? 1.57 : 1.18, ...(primary ? { primary: primary.idx } : {}) }));
+  sim.afterCast(f, delay, () => startActor(sim, f, kind, start, to, rhino ? .63 : .59, r, { power: (rhino ? 1.57 : 1.18) * scale, ...(primary ? { primary: primary.idx } : {}) }));
 }
 
-function gorillaSlam(sim: Sim, f: Fighter, target: Fighter) {
+function gorillaSlam(sim: Sim, f: Fighter, target: Fighter, scale = 1) {
   const at = bounded(sim, target, 18);
   const angle = heading(f, at);
   const start = bounded(sim, toward(f, angle, -38), 18);
-  const impact = startActor(sim, f, SSR_ACTOR.gorilla, start, at, .98, GORILLA_SLAM_RADIUS, { power: 1.62 });
+  const impact = startActor(sim, f, SSR_ACTOR.gorilla, start, at, .98, GORILLA_SLAM_RADIUS, { power: 1.62 * scale });
   sim.warnArea(f, at.x, at.y, impact.r, GORILLA_SLAM_TIME);
 }
 
@@ -404,11 +453,22 @@ const zookeeper: Kit = {
       if (!b) return;
       pose(sim, f, 1, .18);
       release(sim, f, .16, () => {
-        const gorilla = !!f.kit.ssrFeeding;
-        f.kit.ssrFeeding = gorilla ? 0 : 1;
+        // he calls the gorilla up close and the rhino at range; the Feeding Schedule announces whose turn it is
+        const gorilla = sim.dist(f, b) <= GORILLA_CALL_RANGE;
+        const stampede = gorilla === !!f.kit.ssrFeeding;
+        f.kit.ssrFeeding = f.kit.ssrFeeding ? 0 : 1;
         pose(sim, f, gorilla ? 5 : 3, .28);
         if (gorilla) gorillaSlam(sim, f, b);
         else animal(sim, f, SSR_ACTOR.rhino, heading(f, b));
+        if (!stampede) return;
+        // Stampede: the called animal matches the announced one, so it charges twice
+        sim.note(f, 'STAMPEDE!', f.def.accent);
+        const angle = heading(f, b);
+        sim.afterCast(f, gorilla ? .55 : .35, () => {
+          if (!sim.alive(b) || sim.untargetable(b) || sim.battlefield(b) !== sim.battlefield(f)) return;
+          if (gorilla) gorillaSlam(sim, f, b, STAMPEDE_SCALE);
+          else animal(sim, f, SSR_ACTOR.rhino, angle, 0, undefined, STAMPEDE_SCALE);
+        });
       });
     },
   },
@@ -487,15 +547,32 @@ const mentalist: Kit = {
       pose(sim, f, 1, .23);
       release(sim, f, .3, () => {
         if (!sim.enemiesOf(f).includes(b) || segmentDistance(b, from, to) > 36 + b.def.radius ||
-          !sim.skillHit(f, b, .98, cleanHit)) { pose(sim, f, 6, .19); return; }
+          !sim.skillHit(f, b, 1.2, cleanHit)) { pose(sim, f, 6, .19); f.kit.ssrStrings = 0; return; }
         f.kit.ssrMarkedUntil = 0;
         pose(sim, f, 3, .18);
-        tether(sim, f, b, .22);
         if (sim.alive(b) && sim.alive(f) && !sim.armored(b) && !sim.has(b, 'root')) {
+          // Puppet Strings: the second step on command in a row links the rival longer and turns its swing on an ally
+          f.kit.ssrStrings = f.kit.ssrStringsOn === b.idx ? (f.kit.ssrStrings ?? 0) + 1 : 1;
+          f.kit.ssrStringsOn = b.idx;
+          const strings = f.kit.ssrStrings >= 2;
+          tether(sim, f, b, strings ? .5 : .22);
           const angle = heading(b, f) + Math.PI / 2;
           b.vx = dcos(angle) * 350;
           b.vy = dsin(angle) * 350;
-          sim.setState(b, 'stagger', .19);
+          sim.setState(b, 'stagger', strings ? .5 : .19);
+          if (strings) {
+            f.kit.ssrStrings = 0;
+            sim.note(b, 'PUPPET STRINGS', f.def.accent);
+            const ally = sim.alliesOf(b).filter(o => o !== b && !sim.untargetable(o)).sort((p, q) => distance(p, b) - distance(q, b))[0];
+            if (ally) sim.afterCast(f, .22, () => {
+              if (!sim.alive(b) || !sim.alive(ally)) return;
+              b.face = heading(b, ally);
+              sim.forcedSwing(b, ally);
+            });
+          }
+        } else {
+          tether(sim, f, b, .22);
+          f.kit.ssrStrings = 0;
         }
       });
     },
@@ -542,7 +619,7 @@ const mentalist: Kit = {
     if (seq.frame === 34) {
       pose(sim, f, 5, 1);
       paint(sim, f, 'snap-burst', b, 177, .28, 'front', { target: b });
-      sim.skillHit(f, b, ally ? 1.28 : 2.15, { sure: true, canCrit: false, knock: 125, statuses: [{ kind: 'glitch', duration: 1.5 }] });
+      sim.skillHit(f, b, ally ? 1.5 : 2.45, { sure: true, canCrit: false, knock: 125, statuses: [{ kind: 'glitch', duration: 1.5 }] });
     }
     if (seq.frame === seq.length) {
       f.kit.ssrPose = 0;

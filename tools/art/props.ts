@@ -1,7 +1,7 @@
 // Grid sheets (one ChatGPT image each) → named sprites:
 //  - props: 6 × 5 grid, art/PROMPTS_PROPS.md → public/art/props/
 //  - cards: 10 × 9 grid, art/PROMPTS_CARDS.md → public/art/cards/ (82 card icons + 8 card effects)
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { borderTransparency, load, removeBackground, type Img } from './process';
@@ -21,7 +21,7 @@ export const sliceProps = (sheetPath: string, outDir: string, size = 256) => sli
  * every blob of pixels belongs to the cell its centre falls in, so a sprite that spills over a
  * cell edge stays whole. Returns { name: "<folder>/<name>.webp" } for the manifest.
  */
-export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow' | 'solid'; footedCount?: number; clampFrom?: number; strictCells?: boolean } = {}) {
+export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow' | 'solid'; footedCount?: number; footed?: (cell: number) => boolean; clampFrom?: number; strictCells?: boolean; nativePixels?: boolean; uncompressed?: boolean; collect?: (cell: number, sprite: Sharp) => Promise<void> } = {}) {
   const img: Img = await load(sheetPath);
   if (borderTransparency(img) < 0.6) removeBackground(img);
   const { width: w, height: h, data } = img;
@@ -32,25 +32,24 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
     const cell = cellAt(x, y);
     return cell >= clampFrom ? 'atlas-glow' : opts.defringe!(cell);
   });
+  const minAlpha = opts.nativePixels ? 18 : 30;
   const label = new Int32Array(w * h).fill(-1);
   const cellOf: number[] = [];
   const blobN: number[] = [], blobX: number[] = [], blobY: number[] = [], blobBox: [number, number, number, number][] = [];
   const stack: number[] = [];
   let id = 0;
   for (let p = 0; p < w * h; p++) {
-    if (label[p] !== -1 || data[p * 4 + 3] < 30) continue;
+    if (label[p] !== -1 || data[p * 4 + 3] < minAlpha) continue;
     let sx = 0, sy = 0, n = 0, bx0 = w, by0 = h, bx1 = 0, by1 = 0;
     label[p] = id;
     stack.push(p);
-    const members: number[] = [];
     while (stack.length) {
       const q = stack.pop()!;
-      members.push(q);
       const x = q % w, y = (q - x) / w;
       sx += x; sy += y; n++;
       if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
       for (const nb of [q - 1, q + 1, q - w, q + w]) {
-        if (nb < 0 || nb >= w * h || label[nb] !== -1 || data[nb * 4 + 3] < 30) continue;
+        if (nb < 0 || nb >= w * h || label[nb] !== -1 || data[nb * 4 + 3] < minAlpha) continue;
         if ((nb === q - 1 && x === 0) || (nb === q + 1 && x === w - 1)) continue;
         if (opts.strictCells || clampFrom < COLS * ROWS) {
           const origin = cellAt(x, y);
@@ -76,7 +75,7 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
     const edge = Math.min(x0 - cx, cx + cw - x1, y0 - cy, cy + ch - y1) / Math.min(cw, ch);
     if (blobN[b] < biggest[c] * 0.1 && edge < 0.05) cellOf[b] = -1;
   }
-  mkdirSync(outDir, { recursive: true });
+  if (!opts.collect) mkdirSync(outDir, { recursive: true });
   const out: Record<string, string> = {};
   for (let c = 0; c < COLS * ROWS; c++) {
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -97,24 +96,29 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
     const name = names[c];
     if (!name) continue;
     let sprite = sharp(buf, { raw: { width: bw, height: bh, channels: 4 } });
-    if (c < (opts.footedCount ?? 0)) {
+    if (opts.footed?.(c) ?? c < (opts.footedCount ?? 0)) {
       // Use the same pixel scale for every pose. Register by the lower body so a long
       // weapon sticking out of the crop does not slide the fighter off its feet.
       let footX = 0, feet = 0;
       for (let y = Math.floor(bh * 0.8); y < bh; y++)
         for (let x = 0; x < bw; x++)
           if (buf[(y * bw + x) * 4 + 3] >= 128) { footX += x; feet++; }
-      const scale = Math.min((size - 8) / Math.max(cw, ch), (size - 4) / Math.max(bw, bh));
+      const scale = opts.nativePixels ? 1 : Math.min((size - 8) / Math.max(cw, ch), (size - 4) / Math.max(bw, bh));
       const width = Math.max(1, Math.round(bw * scale)), height = Math.max(1, Math.round(bh * scale));
       const left = Math.max(0, Math.min(size - width, Math.round(size / 2 - (feet ? footX / feet : bw / 2) * scale)));
-      const trimmed = await sprite.resize(width, height, { fit: 'fill' }).png().toBuffer();
-      sprite = sharp(trimmed).extend({
+      const trimmed = scale === 1 ? buf : await sprite.resize(width, height, { fit: 'fill' }).raw().toBuffer();
+      sprite = sharp(trimmed, { raw: { width, height, channels: 4 } }).extend({
         left, right: size - width - left, top: size - height, bottom: 0,
         background: { r: 0, g: 0, b: 0, alpha: 0 },
       });
-    } else sprite.resize(size, size, { fit: 'inside' });
-    await sprite.webp({ quality: 86, alphaQuality: 90, effort: 6 }).toFile(join(outDir, `${name}.webp`));
-    out[name] = `${folder}/${name}.webp`;
+    } else if (!opts.nativePixels) sprite.resize(size, size, { fit: 'inside' });
+    if (opts.collect) await opts.collect(c, sprite);
+    else {
+      const file = `${name}.${opts.uncompressed ? 'png' : 'webp'}`;
+      await (opts.uncompressed ? sprite.png({ compressionLevel: 0 }) :
+        sprite.webp({ quality: 86, alphaQuality: 90, effort: 6 })).toFile(join(outDir, file));
+      out[name] = `${folder}/${file}`;
+    }
   }
   return out;
 }

@@ -113,7 +113,7 @@ describe('S and SR signature cards', () => {
 });
 
 it('equips SSR signature bonuses only on the matching fighter', () => {
-  expect(SSR_SIGNATURES).toHaveLength(5);
+  expect(SSR_SIGNATURES).toHaveLength(15);
   const teammate = byId('chef')!;
   for (const card of SSR_SIGNATURES) {
     const owner = byId(card.job!)!;

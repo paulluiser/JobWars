@@ -9,6 +9,8 @@ const games: number[][] = ROSTER.map(() => ROSTER.map(() => 0));
 let totalT = 0, fights = 0, timeouts = 0, minT = Infinity, maxT = 0;
 const ev: Record<string, number> = {};
 const per: Record<string, Record<string, number>> = {};
+// skill share: skill hits plus damage over time (poison, burn, bleed), against all damage dealt
+const share: Record<string, { skill: number; all: number }> = {};
 
 for (let i = 0; i < ROSTER.length; i++) {
   for (let j = 0; j < ROSTER.length; j++) {
@@ -17,6 +19,12 @@ for (let i = 0; i < ROSTER.length; i++) {
       const sim = new Sim([[ROSTER[i]], [ROSTER[j]]], 7919 * i + 104729 * j + k);
       while (!sim.over) for (const e of sim.step()) {
         ev[e.type] = (ev[e.type] ?? 0) + 1;
+        const by = e.type === 'hit' ? e.a : e.type === 'dot' ? e.src : undefined;
+        if (by !== undefined && by >= 0 && (e.type === 'hit' || e.type === 'dot')) {
+          const s = (share[sim.fighters[by].def.name] ??= { skill: 0, all: 0 });
+          s.all += e.dmg;
+          if (e.type === 'dot' || e.skill) s.skill += e.dmg;
+        }
         if (e.type === 'end' && e.reason === 'time') timeouts++;
       }
       fights++;
@@ -53,6 +61,7 @@ for (let i = 0; i < ROSTER.length; i++) {
 console.log('\nper fighter, per fight:');
 for (const [n, p] of Object.entries(per)) {
   const k = (s: string) => (p[s] / p.n).toFixed(1);
-  console.log(`${n.padEnd(12)} dmg ${k('damageDealt')}  heal ${k('healing')}  hits ${k('hits')}  crits ${k('crits')}  blocks ${k('blocks')}  parries ${k('parries')}  dodges ${k('dodges')}  actives ${k('actives')}  specials ${k('specials')}`);
+  const sk = share[n] ? `  skill ${Math.round(share[n].skill / Math.max(1, share[n].all) * 100)}%` : '';
+  console.log(`${n.padEnd(12)} dmg ${k('damageDealt')}  heal ${k('healing')}  hits ${k('hits')}  crits ${k('crits')}  blocks ${k('blocks')}  parries ${k('parries')}  dodges ${k('dodges')}  actives ${k('actives')}  specials ${k('specials')}${sk}`);
 }
 console.log('\nevents per fight:', Object.fromEntries(Object.entries(ev).map(([k, v]) => [k, +(v / fights).toFixed(1)])));
