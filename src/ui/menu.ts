@@ -79,9 +79,11 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
     <div class="menu">
       <div class="m-bg">${poster ? `<div class="m-poster" style="background-image:url('${poster}')"></div>` : `<div class="m-crowd">${order.slice(0, 6).map((d, i) => `<span style="--i:${i}">${face(d, 'bust')}</span>`).join('')}</div>`}</div>
       <header class="m-bar">
-        <span class="m-profile" title="${authUser ? 'Official PvP rank' : 'Legacy local rating, unverified'}">${rankEmblem(rankOf(profile.mmr).name)}<span>${rankOf(profile.mmr).name}${authUser ? '' : ' · Legacy'}</span><b>${ratingNumber.format(profile.mmr)}</b></span>
-        <button class="icon-btn" data-act="account" aria-label="Account" title="Account">👤</button>
-        <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+        <span class="m-profile" title="${authUser ? 'Official PvP rank' : 'Guest mode · local rating, unverified'}">${rankEmblem(rankOf(profile.mmr).name)}${authUser ? '' : '<span class="m-guest">Guest</span>'}<span class="m-rank">${rankOf(profile.mmr).name}${authUser ? '' : ' · Legacy'}</span><b>${ratingNumber.format(profile.mmr)}</b></span>
+        <div class="m-actions">
+          <button class="m-account ${authUser ? '' : 'primary'}" data-act="account">${authUser ? 'Account' : 'Sign in'}</button>
+          <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings">${icon('settings')}</button>
+        </div>
       </header>
       <div class="m-navigation">
         <div class="m-top">

@@ -23,7 +23,10 @@ export function showAccount(panel: HTMLElement, back: () => void) {
         ${recoveryMode ? `<label>New password <input id="account-password" type="password" minlength="6" autocomplete="new-password"></label><button data-auth="password" ${busy ? 'disabled' : ''}>Set new password</button>` : ''}
         <button data-auth="signout" ${busy ? 'disabled' : ''}>Sign out</button>
       ` : `
-        <button data-auth="google" ${busy ? 'disabled' : ''}>Continue with Google</button>
+        <h3>Sign in to Job Wars</h3>
+        <p>Sync your story progress and play ranked matches.</p>
+        <button class="primary account-google" data-auth="google" ${busy ? 'disabled' : ''}>Continue with Google</button>
+        <p class="account-divider">or sign in with email</p>
         <label>Email <input id="account-email" type="email" autocomplete="email" required></label>
         <label>Password <input id="account-password" type="password" minlength="6" autocomplete="current-password" required></label>
         <button data-auth="signin" ${busy ? 'disabled' : ''}>Sign in</button>

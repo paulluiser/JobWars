@@ -148,8 +148,26 @@ button.back {
 }
 .m-profile .rk-emb { width: 30px; height: 30px; }
 .m-profile b { color: var(--gold); font: 400 16px/1 var(--display); }
+.m-guest { color: #ffe59a; }
+body.portrait .m-profile .m-rank { display: none; }
+.m-actions { display: flex; align-items: center; gap: 10px; }
+button.m-account { min-height: var(--sys-btn); padding: 0 18px; font: 400 17px/1 var(--display); }
 button.icon-btn { display: grid; place-items: center; width: var(--sys-btn); height: var(--sys-btn); min-height: 0; padding: 0; }
 button.icon-btn .ui-icon { width: 22px; height: 22px; }
+.account-screen { width: min(100%, 480px); }
+.account-screen .desk-sheet { display: flex; flex-direction: column; gap: 12px; padding: clamp(18px, 3cqw, 30px); }
+.account-screen .desk-sheet > p { margin: 0; }
+.account-screen .desk-sheet label { display: grid; gap: 4px; }
+.account-screen .desk-sheet input { min-height: 40px; width: 100%; padding: 8px 10px; border: 1px solid var(--desk-line); border-radius: 6px; font: inherit; }
+.account-screen .desk-sheet button { align-self: flex-start; }
+.account-screen .desk-sheet .account-google { align-self: stretch; min-height: 48px; font-size: 19px; }
+.account-divider { text-align: center; color: var(--desk-text); font-size: 13px; }
+.guest-prompt { width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); margin: auto; padding: clamp(22px, 4cqw, 34px); border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 14px 40px #100b08a8; }
+.guest-prompt::backdrop { background: #100b08b8; }
+.guest-prompt h2 { margin: 0 0 12px; font: 400 clamp(27px, 4cqw, 38px)/1.05 var(--display); }
+.guest-prompt p { margin: 0; font: 600 15px/1.5 var(--ui); }
+.guest-prompt-actions { display: grid; gap: 10px; margin-top: 24px; }
+.guest-prompt-actions button { min-height: 44px; font-size: 17px; }
 .m-navigation { justify-content: center; gap: clamp(12px, 1.6cqw, 26px); }
 .menu .m-card {
   grid-template-columns: auto minmax(0, 1fr) auto;

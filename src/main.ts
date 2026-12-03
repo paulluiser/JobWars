@@ -3,7 +3,7 @@ import { portraitHeightFor, type Layout } from './render/scene';
 import { onArtProgress } from './render/art';
 import { renderSettings, type SettingsView } from './ui/menu';
 import { icon, type IconName } from './ui/icons';
-import { startAuth, onAccountChange, authUser } from './auth/client';
+import { startAuth, onAccountChange, authReady, authUser, supabase } from './auth/client';
 import { startStorySync } from './auth/storySync';
 import { onRatingChange, startRating } from './auth/rating';
 import { showAccount } from './auth/ui';
@@ -12,6 +12,36 @@ import './ui/system.css'; // last: the shared screen frame overrides the feature
 const game = new Game();
 const stage = document.getElementById('stage')!;
 const panelEl = document.getElementById('panel')!;
+let guestPromptSeen = false;
+try { guestPromptSeen = localStorage.getItem('jobwars:guestPromptSeen') === '1'; } catch {}
+let guestPrompt: HTMLDialogElement | null = null;
+function maybeShowGuestPrompt() {
+  if (guestPromptSeen || !supabase || !authReady || authUser || game.title?.open || !panelEl.firstElementChild?.classList.contains('menu')) return;
+  if (!guestPrompt) {
+    guestPrompt = document.createElement('dialog');
+    guestPrompt.className = 'guest-prompt';
+    guestPrompt.setAttribute('aria-labelledby', 'guest-prompt-title');
+    guestPrompt.setAttribute('aria-describedby', 'guest-prompt-copy');
+    guestPrompt.innerHTML = `<h2 id="guest-prompt-title">Playing as a guest</h2>
+      <p id="guest-prompt-copy">Play now without an account. Sign in when you want to sync story progress and play ranked matches.</p>
+      <div class="guest-prompt-actions">
+        <button class="primary" data-guest="signin" autofocus>Sign in</button>
+        <button data-guest="continue">Continue as guest</button>
+      </div>`;
+    guestPrompt.addEventListener('click', (event) => {
+      const action = (event.target as HTMLElement).closest<HTMLElement>('[data-guest]')?.dataset.guest;
+      if (!action) return;
+      guestPrompt?.close();
+      if (action === 'signin') showAccount(panelEl, () => game.showMenu());
+    });
+    guestPrompt.addEventListener('close', () => {
+      guestPromptSeen = true;
+      try { localStorage.setItem('jobwars:guestPromptSeen', '1'); } catch {}
+    });
+    document.body.appendChild(guestPrompt);
+  }
+  if (!guestPrompt.open) guestPrompt.showModal();
+}
 const authReturn = new URLSearchParams(location.search).has('code') ||
   new URLSearchParams(location.search).has('error') || new URLSearchParams(location.hash.slice(1)).has('error');
 
@@ -208,6 +238,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keyup', (e) => { game.manualKey(e, false); });
 document.addEventListener('keydown', (e) => {
+  if (guestPrompt?.open) return;
   if (game.chat?.open) {
     if (e.code === 'Escape') {
       e.preventDefault();
@@ -262,6 +293,7 @@ new MutationObserver(() => {
   const nextScreen = screen?.classList.item(0) ?? null;
   if (screen && nextScreen !== previousScreen) screen.classList.add('p-enter');
   previousScreen = nextScreen;
+  maybeShowGuestPrompt();
 }).observe(panelEl, { childList: true });
 
 applyLayout();
@@ -284,6 +316,8 @@ onAccountChange(() => {
   else if (switched && panelEl.firstElementChild?.classList.contains('menu')) game.showMenu();
   else if (panelEl.firstElementChild?.classList.contains('account-screen')) showAccount(panelEl, () => game.showMenu());
   else if (switched && panelEl.firstElementChild?.classList.contains('pvp')) game.showPvp();
+  if (authUser && guestPrompt?.open) guestPrompt.close();
+  maybeShowGuestPrompt();
 });
 void startAuth();
 game
