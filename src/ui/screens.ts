@@ -6,14 +6,14 @@ import type { BattleSide, Fighter, FighterDef, Role } from '../sim/types';
 import { face } from './face';
 import { randomFighterLock, randomFighterTile, randomSpotlight, startFighterRandom } from './fighterRandom';
 import { uiArtUrl } from '../render/art';
-import { rankOf, type RatingChange } from '../modes/mmr';
+import { rankOf, type ReportRating } from '../modes/mmr';
 import './matchReport.css';
 import { icon } from './icons';
 import { tierBadge, tierOf } from './tiers';
 import { bindFilterBar, emptyFilter, filterBarHtml, rosterScrollCueHtml, type RosterFilter } from './rosterFilter';
 import { signature } from '../data/attributes';
 import { SIZES, type Format } from '../modes/tournament';
-import { cardIcon, cardOf } from './cards';
+import { bindReportCards, finalCards, reportCardButton } from './reportCards';
 import type { CardReport } from './cardLedger';
 import { skillIcon, type SkillKind } from './skillArt';
 
@@ -560,17 +560,29 @@ export const teamName = (fs: { def: FighterDef }[]) => fs.map((f) => f.def.displ
 
 const reportNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
-function reportRating(report: HTMLElement, after: number, before?: number) {
+/** Ranked (old rating, signed change, new rating), unranked and unavailable results each look different. */
+function reportRating(report: HTMLElement, rating: ReportRating) {
   const area = report.querySelector<HTMLElement>('.report-rating');
   if (!area) return;
+  if (rating === 'unranked') {
+    area.dataset.state = 'unranked';
+    area.innerHTML = `<div><small>Unranked match</small><strong>Rating unchanged</strong></div>`;
+    area.hidden = false;
+    return;
+  }
+  const { after } = rating;
+  const before = 'before' in rating ? rating.before : undefined;
   const rank = rankOf(after);
   const badge = uiArtUrl(`rank-${rank.name.toLowerCase()}`);
   const movement = before === undefined ? undefined : after - before;
-  const change = movement === undefined ? '' : movement > 0 ? `+${movement}` : movement < 0 ? `−${-movement}` : 'No change';
-  area.innerHTML = `
-    ${badge ? `<img src="${badge}" alt="">` : ''}
-    <div><small>Ranked rating · ${rank.name}</small><strong>${reportNumber.format(after)} MMR</strong></div>
-    ${movement === undefined ? '<small>Previous change unavailable</small>' : `<div class="report-movement" data-direction="${Math.sign(movement)}"><b>${change}</b><small>From ${reportNumber.format(before!)}</small></div>`}`;
+  const change = movement === undefined ? '' : movement > 0 ? `+${movement}` : movement < 0 ? `−${-movement}` : '±0';
+  area.dataset.state = movement === undefined ? 'unavailable' : 'ranked';
+  area.innerHTML = movement === undefined
+    ? `<div><small>Ranked rating · ${rank.name}</small><strong>${reportNumber.format(after)} MMR</strong></div>
+      <div class="report-movement"><b>Change unavailable</b><small>This result was not applied here</small></div>`
+    : `${badge ? `<img src="${badge}" alt="">` : ''}
+      <div><small>Ranked rating · ${rank.name}</small><strong aria-label="Rating ${reportNumber.format(before!)} to ${reportNumber.format(after)}"><span class="report-rating-old">${reportNumber.format(before!)}</span> <span aria-hidden="true">→</span> ${reportNumber.format(after)} MMR</strong></div>
+      <div class="report-movement" data-direction="${Math.sign(movement)}"><b>${change}</b><small>${movement ? 'Rating change' : 'No change'}</small></div>`;
   area.hidden = false;
 }
 
@@ -581,7 +593,7 @@ interface ResultOptions {
   localSide?: BattleSide;
   winner?: BattleSide | -1;
   unverified?: boolean;
-  rating?: RatingChange | { after: number };
+  rating?: ReportRating;
   /** Gacha: what each team's cards did (src/ui/cardLedger.ts) */
   cardReport?: CardReport;
 }
@@ -593,7 +605,7 @@ function cardReportHtml(sim: Sim, report: CardReport, teamHex: string[], opts: R
     const members = sim.fighters.filter((f) => f.team === team);
     const who = opts.names?.[team] ?? members.map((f) => f.def.displayName).join(' & ');
     return `<div class="card-impact-team" style="--fighter-team:${teamHex[team] ?? '#93775a'}"><h3>${esc(who)}</h3><ul>${report[team].map((row) => `
-      <li><span class="ci-icon">${cardIcon(row.card)}</span><span class="ci-name"><b>${esc(row.card.name)}</b>${row.card.family === 'tool' || row.card.family === 'perk' ? ` <small>★${row.level}</small>` : ''}</span><span class="ci-sum">${esc(row.summary)}</span></li>`).join('')}</ul></div>`;
+      <li><span class="ci-icon">${reportCardButton(row.card, row.level)}</span><span class="ci-name"><b>${esc(row.card.name)}</b>${row.card.family === 'tool' || row.card.family === 'perk' ? ` <small>★${row.level}</small>` : ''}</span><span class="ci-sum">${esc(row.summary)}</span></li>`).join('')}</ul></div>`;
   }).join('')}</div></section>`;
 }
 
@@ -612,10 +624,8 @@ export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], o
     : opts.names?.[winner] ? `${opts.names[winner]} wins`
     : `${teamName(winners)} win${winners.length > 1 ? '' : 's'}`;
   const cardsRow = fs.some((f) => f.cards.length)
-    ? `<tr class="report-cards"><th scope="row">Cards picked</th>${fs.map((f) => `<td><div>${f.cards.flatMap((id) => {
-      const card = cardOf(id);
-      return card ? [`<span title="${esc(card.name)}" aria-label="${esc(card.name)}">${cardIcon(card)}</span>`] : [];
-    }).join('') || '—'}</div></td>`).join('')}</tr>` : '';
+    ? `<tr class="report-cards"><th scope="row">Cards picked</th>${fs.map((f) => `<td><div>${
+      finalCards(f.cards).map(({ card, level }) => reportCardButton(card, level)).join('') || '—'}</div></td>`).join('')}</tr>` : '';
   panel.onclick = null;
   panel.classList.remove('wide');
   panel.innerHTML = `
@@ -650,6 +660,7 @@ export function renderResults(panel: HTMLElement, sim: Sim, teamHex: string[], o
              <button data-act="select">Change fighters</button>`}
       </div>
     </section>`;
-  if (opts.rating) reportRating(panel, opts.rating.after, 'before' in opts.rating ? opts.rating.before : undefined);
+  if (opts.rating) reportRating(panel, opts.rating);
+  bindReportCards(panel);
   panel.classList.add('show');
 }

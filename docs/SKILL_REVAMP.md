@@ -327,7 +327,7 @@ Counterplay: keep moving to stop tracks stacking; the snare is marked before it 
 |---|---|---|---|
 | P | Patina | New | Standing still hardens him into stone (3 stone pips, +DEF each); moving cracks the stone off |
 | A | Living Statue | New | He becomes a marble statue for 2 s: immune to everything and unmovable, while the ground around him crumbles in rings, cracking under rivals (damage and slow) |
-| S | Masterpiece | New | Beat 1: marble blocks rise around the rival. Beat 2: he strikes the chisel and the blocks crumble inward. Beat 3: the rival is left as a marble bust (petrified, stun 1 s). Beat 4: the bust shatters for a final hit |
+| S | Masterpiece | New | Arena-wide: every rival, wherever it stands, is sculpted once. Beat 1: marble blocks rise around each rival. Beat 2: he strikes the chisel and the blocks crumble inward. Beat 3: the rival is left as a marble bust (petrified, stun 1 s). Beat 4: the bust shatters for a final hit |
 
 Counterplay: hit him before he hardens; leave the crumbling rings. Art: stone pips, statue form, crumbling floor rings, marble blocks, marble bust of the rival, chisel strike spark, marble shards.
 

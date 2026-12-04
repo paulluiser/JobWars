@@ -25,7 +25,9 @@ export class Intro {
     stage.appendChild(this.el);
   }
 
-  play(blue: FighterDef[], red: FighterDef[], label: string, arena: ArenaId) {
+  /** Presentation only: when the local player is on team 1 their side is drawn first (left / top) and keeps its own colour. */
+  play(blue: FighterDef[], red: FighterDef[], label: string, arena: ArenaId, localSide?: number) {
+    const flip = localSide === 1;
     const side = (team: FighterDef[], cls: string) => `
       <div class="in-side ${cls}">
         <div class="in-busts">${team.map((d, i) => `<div class="in-bust" style="--d:${i * 0.08}s">${face(d, 'bust')}</div>`).join('')}</div>
@@ -34,13 +36,13 @@ export class Intro {
     this.el.innerHTML = `
       ${isArenaId(arena) ? `<img class="in-arena-cover" src="${arenaCoverUrl(arena)}" alt="">` : ''}
       <div class="in-band blue"></div><div class="in-band red"></div>
-      ${side(blue, 'blue')}${side(red, 'red')}
+      ${flip ? `${side(red, 'blue')}${side(blue, 'red')}` : `${side(blue, 'blue')}${side(red, 'red')}`}
       <div class="in-vs">VS</div>
       <div class="in-label">${esc(label)}</div>
       <div class="in-skip">click to skip</div>`;
     this.el.className = '';
     void this.el.offsetWidth;
-    this.el.className = `show n${Math.max(blue.length, red.length)}`;
+    this.el.className = `show n${Math.max(blue.length, red.length)}${flip ? ' flip' : ''}`;
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.stop(), INTRO_DUR * 1000);
   }

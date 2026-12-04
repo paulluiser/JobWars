@@ -432,9 +432,10 @@ export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: stri
           if (i === view.team) return '';
           const slatePick = byId(view.pickingSlates?.[i]?.[0] ?? '');
           const name = taken ? view.playerNames[i] || `Player ${i + 1}` : `Seat ${i + 1}`;
-          const status = !taken ? 'Open' : !view.present[i] ? 'Reconnecting' : view.ready[i] ? 'Locked in' : 'Choosing';
-          return `<li class="opponent-seat">
-            <div class="opponent-portrait">${slatePick ? face(slatePick, 'bust') : ''}</div>
+          const state = !taken ? 'open' : !view.present[i] ? 'away' : view.ready[i] ? 'locked' : slatePick ? 'tentative' : 'choosing';
+          const status = { open: 'Open seat', away: 'Reconnecting', locked: 'Locked in', tentative: 'Considering (not locked)', choosing: 'Choosing' }[state];
+          return `<li class="opponent-seat ${state}" data-state="${state}">
+            <div class="opponent-portrait">${slatePick && taken ? face(slatePick, 'bust') : '<span class="slate-placeholder" aria-hidden="true"></span>'}</div>
             <div><b>${esc(name)}${i === 0 && taken ? ' (host)' : ''}</b>
               ${slatePick ? `<strong>${esc(slatePick.displayName)}</strong>` : ''}<small>${status}</small></div>
           </li>`;
@@ -466,9 +467,9 @@ export function renderPvpPick(panel: HTMLElement, opts: {
   const spotlight = opts.preview.fighter && opts.picks.includes(opts.preview.fighter) ? opts.preview.fighter : opts.picks[0];
   const previousCard = panel.querySelector<HTMLDetailsElement>('.showdown-card[open]');
   const slate = (side: 'blue' | 'red', name: string, picks: FighterDef[], ready: boolean) =>
-    pickSlate(side, name, ready ? 'Locked in' : 'Choosing', Array.from({ length: opts.need }, (_, i) => picks[i]
-      ? `<div class="slate-fighter">${slatePortrait(picks[i])}</div>`
-      : '<div class="slate-fighter"><span class="slate-portrait"></span><span class="slate-name">Open slot</span></div>').join(''));
+    pickSlate(side, name, ready ? 'Locked in' : picks.length ? 'Considering' : 'Choosing', Array.from({ length: opts.need }, (_, i) => picks[i]
+      ? `<div class="slate-fighter ${ready ? 'locked' : 'tentative'}">${slatePortrait(picks[i])}<em class="slate-state">${ready ? 'Locked' : 'Tentative'}</em></div>`
+      : '<div class="slate-fighter vacant"><span class="slate-portrait slate-placeholder" aria-hidden="true"></span><span class="slate-name">Open slot</span></div>').join(''));
   show(panel, `
     <section class="pvp-pick desk-screen picker-screen ${mode.tag ? 'fighter-spotlight' : 'split-showdown'}">
       <header class="desk-head">${backButton('leave', 'Leave', 'Leave the lobby')}<h2>${mode.name}</h2>${mode.manual ? manualGuide() : ''}</header>

@@ -27,7 +27,7 @@ async function atlas(paths: Record<string,string>, names: string[], id: string, 
   });
   const src = `${id}/sr2-motion-${variant}.${uncompressed ? 'png' : 'webp'}`;
   const image = sharp({ create: { width: MOTION_COLUMNS * cell, height: 2 * cell, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(frames);
-  await (uncompressed ? image.png({ compressionLevel: 0 }) : image.webp({ quality: 88, alphaQuality: 93 })).toFile(join(out, src));
+  await (uncompressed ? image.png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }) : image.webp({ quality: 88, alphaQuality: 93 })).toFile(join(out, src));
   for (const input of new Set(frames.map(frame => frame.input))) rmSync(input);
   return { src, cell };
 }
@@ -112,7 +112,7 @@ export async function processRedo(id: string, dir: string, out: string): Promise
     const src = `${id}/${file}`;
     await sharp({ create: { width: REDO_COLUMNS * cell, height: rows * cell, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite(frames.flatMap(frame => frame ? [{ input: frame.input, left: frame.left, top: frame.top }] : []))
-      .png({ compressionLevel: 0 }).toFile(join(out, src));
+      .png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toFile(join(out, src));
     return { src, cell, names: names.map((name, i) => frames[i] ? name : ''),
       ...(trimProps ? { rects: frames.map(frame => frame ? [frame.left, frame.top, frame.width, frame.height] as const : null) } : {}),
     };

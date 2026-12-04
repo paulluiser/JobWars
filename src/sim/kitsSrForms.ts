@@ -195,11 +195,13 @@ const zahara: Kit = {
 function forgeBlade(sim: Sim, f: Fighter) {
   const blade = (f.kit.srLastBlade ?? 0) % BLADE_NAMES.length + 1;
   f.kit.srLastBlade = f.kit.srBlade = blade;
-  f.kit.srBladeUntil = sim.t + FORGED_SECONDS + (hasSig(f, 'tempered-edge') ? 2 : 0);
+  f.kit.srBladeUntil = sim.t + bladeSeconds(f);
   f.kit.srBladeSwings = FORGED_SWINGS;
   sim.note(f, BLADE_NAMES[blade - 1], f.def.accent);
   return blade;
 }
+
+const bladeSeconds = (f: Fighter) => FORGED_SECONDS + (hasSig(f, 'tempered-edge') ? 2 : 0);
 
 const STEAM_RADIUS = 95;
 const STEAM_LIFE = 2.5;
@@ -217,7 +219,8 @@ const tomas: Kit = {
     }
   },
   tick(sim, f) {
-    if (f.kit.srBlade && (sim.t + 1e-9 >= f.kit.srBladeUntil || f.kit.srBladeSwings <= 0)) f.kit.srBlade = 0;
+    // the fourth swing keeps its blade through its own recovery, so the strike that spends it is drawn with it
+    if (f.kit.srBlade && (sim.t + 1e-9 >= f.kit.srBladeUntil || (f.kit.srBladeSwings <= 0 && f.state !== 'recover'))) f.kit.srBlade = 0;
   },
   rangeMul(_sim, f) {
     if (f.kit.srBlade === CLEAVER) return .83;
@@ -268,7 +271,7 @@ const tomas: Kit = {
         f.kit.heat = Math.max(f.kit.heat ?? 0, heat);
         if (f.kit.srBlade) {
           f.kit.srBladeSwings = FORGED_SWINGS;
-          f.kit.srBladeUntil = sim.t + FORGED_SECONDS;
+          f.kit.srBladeUntil = sim.t + bladeSeconds(f);
         }
         cancelCue(sim, f, 'BACK TO THE ANVIL');
       }, (origin, heading) => {

@@ -124,7 +124,8 @@ const trainConductor: Kit = {
       lane(s, f, from, to, 56, .9, false);
       s.note(f, 'ALL ABOARD!', 0xf9bb58);
       // a rival held at a red signal is rooted on the tracks before the engine arrives
-      if (onPost && post.data.red) s.afterCast(f, .4, () => {
+      if (onPost) s.afterCast(f, .4, () => {
+        if (!post.data.red || post.dead) return;
         for (const rival of s.enemiesOf(f)) if (inPostLane(post, rival)) s.applyStatus(rival, { kind: 'root', duration: .5 }, f.idx);
       });
       s.afterCast(f, .9, () => {
@@ -279,12 +280,19 @@ const SWEEP_REACH = 390, PASS = .7, PASS_STARTS = [.3, 1.25];
 const lighthouse: Kit = {
   // Watch Change: a rival out past 350 is on watch; the next hit on them lands harder and Lights them (Lit = mark)
   tick(s, f) { if (!f.kit.watch && s.enemiesOf(f).some((e) => s.dist(f, e) > 350)) f.kit.watch = 1; },
-  strikeBonus(s, f, b) {
+  strikeBonus(_s, f, b) {
+    f.kit.watchHit = 0;
     if (!f.kit.watch) return 1;
     f.kit.watch = 0;
+    f.kit.watchHit = b.idx + 1;
+    return 1.25;
+  },
+  // the Lit mark lands with the hit (a blocked or parried swing keeps the Watch)
+  onLanded(s, f, b, blocked) {
+    if (blocked || f.kit.watchHit !== b.idx + 1) return;
+    f.kit.watchHit = 0;
     s.applyStatus(b, { kind: 'mark', duration: 2 }, f.idx);
     s.note(b, 'ON WATCH', 0xffe08d);
-    return 1.25;
   },
   markBonus: 1.15,
   swingUndodgeable: (s, _f, b) => s.has(b, 'mark'),
@@ -447,7 +455,7 @@ const customs: Kit = {
         s.applyStatus(f, { kind: buff.kind, duration: buff.remaining, value: buff.value }, f.idx);
         s.note(rival, 'CONFISCATED', 0x8fd0ff);
       } else s.note(rival, 'INSPECTED', 0x8fd0ff);
-      s.skillHit(f, rival, .5, { knock: 80, canCrit: false, statuses: [{ kind: 'slow', value: .4, duration: 1 }] });
+      s.skillHit(f, rival, .5, { knock: 80, canCrit: false, tick: true, statuses: [{ kind: 'slow', value: .4, duration: 1 }] });
     }
   },
   special: {
@@ -476,8 +484,8 @@ const photographer: Kit = {
     f.kit.frames = Math.min(3, (f.kit.frames ?? 0) + 1);
     if (f.activeCd > 0 && triggerPassive(f, s.t)) f.activeCd = Math.max(0, f.activeCd - 1);
   },
-  forceCrit(s, f) {
-    if (!f.kit.prints || s.foeOf(f)?.idx !== f.kit.printOn) return false;
+  forceCrit(s, f, struck) {
+    if (!f.kit.prints || (struck ?? s.foeOf(f))?.idx !== f.kit.printOn) return false;
     f.kit.prints--;
     return true;
   },
@@ -522,8 +530,7 @@ const bead = (s: Sim, f: Fighter, at: Point, power: number) => {
   return s.spawnHazard({ kind: 'prism', owner: f.idx, ...clampTo(s, at), vx: 0, vy: 0, r: 55, life: 8, data: { power } });
 };
 function shatter(s: Sim, f: Fighter, h: Hazard) {
-  expire(h);
-  h.dead = true;
+  expire(h); // updateHazards then emits the 'expire' event
   s.fx('burst', f.idx, f.idx, h.x, h.y, 0, .25, 0xd5b7ff);
   areaHit(s, f, h, h.r, h.data.power, { knock: 90, statuses: [{ kind: 'bleed', duration: 3 }] });
 }
@@ -613,7 +620,7 @@ const choreographer: Kit = {
         if (!s.alive(b) || !touches(f, b, 420)) return;
         const toSia = unit(direction(b, f));
         cue(s, f, b, 'beat', b, .2);
-        s.skillHit(f, b, .1, { knock: 220, dir: toSia, canCrit: false, statuses: [{ kind: 'slow', value: .4, duration: 1 }] });
+        s.skillHit(f, b, .1, { knock: 220, dir: toSia, canCrit: false, tick: true, statuses: [{ kind: 'slow', value: .4, duration: 1 }] });
       });
       // counts 5–8: four strikes
       for (let i = 0; i < 4; i++) s.afterCast(f, 1 + i * .15, () => {
@@ -670,10 +677,10 @@ const clockmaker: Kit = {
     }
     if (h.kind !== 'wind-key') return;
     const b = s.fighters[h.data.target];
-    if (!s.alive(b)) { h.dead = true; return; }
+    if (!s.alive(b)) { expire(h); return; }
     h.x = b.x; h.y = b.y;
     if (h.age + 1e-9 < h.life) return;
-    h.dead = true;
+    expire(h);
     s.note(b, 'SPRUNG!', 0xd9b36c);
     cue(s, f, b, 'clock', b, .3);
     if (s.skillHit(f, b, h.data.power * (1 + .2 * h.data.winds), { knock: 160 })) s.stagger(b, .6, f.idx);
@@ -912,8 +919,8 @@ function facet(f: Fighter, b: Fighter) {
   if ((f.kit.facets ?? 0) < 3) f.kit.facets = (f.kit.facets ?? 0) + 1;
 }
 const jeweler: Kit = {
-  critBonus(s, f) {
-    const b = s.foeOf(f);
+  critBonus(s, f, target) {
+    const b = target ?? s.foeOf(f);
     return b ? .12 * Math.max(0, Math.min(1, (200 - s.dist(f, b)) / 114)) : 0;
   },
   onCrit: (_s, f, b) => facet(f, b),

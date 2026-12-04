@@ -14,6 +14,7 @@
     "art:redo-prompts": "tsx tools/art/redoPrompts.ts",
     "art:redo-adapt": "tsx tools/art/redoAdapt.ts",
     "art:sizes": "tsx tools/art/heroSize.ts",
+    "art:compress": "tsx tools/art/compress.ts",
     "art:prompts": "tsx tools/art/prompts.ts",
     "tune": "tsx tools/tune.ts",
     "tagstats": "tsx tools/tagstats.ts",
@@ -24,7 +25,8 @@
     "art:cards": "tsx tools/art/cardprompt.ts",
     "pvp:version": "node tools/room-version.mjs",
     "pvp:dev": "wrangler dev --port 8787",
-    "pvp:deploy": "wrangler deploy"
+    "pvp:deploy": "wrangler deploy",
+    "perf:frames": "tsx tools/perf/frames.ts"
   },
   "dependencies": {
     "peerjs": "^1.5.4",
@@ -33,6 +35,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261125.1",
     "@types/node": "^26.6.10",
+    "playwright": "^1.65.2",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

@@ -15,6 +15,10 @@ export class Juice {
   kickY = 0;
   private kickVX = 0;
   private kickVY = 0;
+  /** last hit direction: trauma shake leans onto this axis for a moment after a kick */
+  private dirX = 1;
+  private dirY = 0;
+  private dirW = 0;
   private t = 0;
 
   addTrauma(v: number) {
@@ -34,6 +38,9 @@ export class Juice {
     if (!this.enabled) return;
     const len = Math.hypot(dx, dy) || 1;
     const k = px * (this.reduceShake ? 0.35 : 1) * 80; // peak offset ≈ px with this spring
+    this.dirX = dx / len;
+    this.dirY = dy / len;
+    this.dirW = 0.7;
     this.kickVX += (dx / len) * k;
     this.kickVY += (dy / len) * k * 0.6;
   }
@@ -54,8 +61,11 @@ export class Juice {
     if (this.slowmoT > 0) this.slowmoT -= dt;
     const amt = this.trauma * this.trauma * (this.reduceShake ? 0.35 : 1);
     const n = (f: number, o: number) => Math.sin(this.t * f + o) * 0.6 + Math.sin(this.t * f * 2.3 + o * 1.7) * 0.4;
-    this.shakeX = amt * 16 * n(37, 0);
-    this.shakeY = amt * 16 * n(41, 2.1);
+    // directional: right after a hit the shake rattles along the knock-back line, then relaxes to omni noise
+    const w = this.dirW, along = n(33, 1.3) * 1.25;
+    this.dirW *= Math.exp(-dt * 3.5);
+    this.shakeX = amt * 16 * ((1 - w) * n(37, 0) + w * this.dirX * along);
+    this.shakeY = amt * 16 * ((1 - w) * n(41, 2.1) + w * this.dirY * along * 0.6);
     this.shakeRot = amt * 0.026 * n(29, 4.2);
     // critically damped spring back to centre
     const steps = Math.max(1, Math.ceil(dt * 120));

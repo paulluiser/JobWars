@@ -52,6 +52,11 @@
 .report-movement b { display: block; font: 400 clamp(16px, 1.7cqw, 22px)/1.1 var(--display); color: #635449; }
 .report-movement[data-direction='1'] b { color: #306030; }
 .report-movement[data-direction='-1'] b { color: #963021; }
+.report-rating-old { color: #7a6450; }
+.report-rating[data-state='unranked'] { background: #ece3d4; border-style: dashed; border-color: #9c8a74; }
+.report-rating[data-state='unranked'] strong { font-size: clamp(16px, 1.7cqw, 21px); color: #5c4d40; }
+.report-rating[data-state='unavailable'] { background: #f1e7dc; border-color: #b58a72; }
+.report-rating[data-state='unavailable'] .report-movement b { color: #7d5a48; font: 800 13px/1.2 var(--ui); }
 .card.match-report :is(.result-table-note, .report-unverified) { color: #634c36; margin: 0 0 5px; font-size: 12px; }
 .card.match-report .result-table { scrollbar-color: #ac8d6c #eee4d3; }
 .card.match-report table { width: 100%; margin: 0; table-layout: fixed; font: inherit; }
@@ -118,3 +123,40 @@
 .card-impact-team .ci-name { font-size: 13px; color: #2a1d14; overflow-wrap: anywhere; }
 .card-impact-team .ci-name small { color: #b07b16; }
 .card-impact-team .ci-sum { font-size: 12px; color: #624932; font-weight: 600; }
+
+/* Card icons open the exact card's details (src/ui/reportCards.ts). */
+.match-report .report-card-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin: 0; padding: 1px;
+  border: 1px solid #b69974; border-radius: 6px; background: #f6ecda; box-shadow: none; cursor: pointer;
+}
+.match-report .report-card-btn:hover { background: #ffeac3; }
+.match-report .report-card-btn[aria-expanded=true], .match-report .report-card-btn:focus-visible { outline: 2px solid #7c491b; outline-offset: 1px; }
+.match-report .report-card-btn .cicon { display: block; width: 24px; height: 24px; }
+.match-report .report-card-btn img { width: 100%; height: 100%; object-fit: contain; }
+.card-impact-team .ci-icon .report-card-btn { width: 30px; height: 30px; }
+@media (pointer: coarse) {
+  .match-report .report-card-btn { width: 36px; height: 36px; }
+  .match-report .report-card-btn .cicon { width: 30px; height: 30px; }
+  .card-impact-team li { grid-template-columns: 36px minmax(0, 1fr); }
+  .card-impact-team .ci-icon { width: 36px; height: 36px; }
+  .card-impact-team .ci-icon .report-card-btn { width: 36px; height: 36px; }
+}
+.report-card-info {
+  position: absolute; z-index: 6; inset: auto 10px max(10px, env(safe-area-inset-bottom)); margin-inline: auto;
+  width: min(calc(100% - 20px), 420px); max-height: min(60%, 320px); overflow: auto; box-sizing: border-box;
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: start;
+  padding: 12px 44px 12px 12px; color: var(--paper); background: #281e17f7;
+  border: 1px solid #b18851; border-top: 4px solid var(--rc, #b18851); border-radius: 9px; box-shadow: 0 8px 22px #190f0cc0;
+  font: 700 13px/1.4 var(--ui);
+}
+.report-card-info .rci-icon .cicon { display: block; width: 48px; height: 48px; }
+.report-card-info .rci-icon img { width: 100%; height: 100%; object-fit: contain; }
+.report-card-info .rci-stamp { display: block; color: #ffd78d; font: 800 11px/1.2 var(--ui); text-transform: uppercase; letter-spacing: .03em; }
+.report-card-info h2 { margin: 2px 0 3px; font: 400 19px/1.1 var(--display); color: var(--paper); outline: none; }
+.report-card-info .rci-origin { display: block; margin-bottom: 3px; color: #e9c99a; font: 700 11px/1.25 var(--ui); }
+.report-card-info p { margin: 4px 0 0; }
+.report-card-info .cf-stars { display: inline-flex; gap: 2px; }
+.report-card-info .rci-close {
+  position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; min-height: 0; padding: 0;
+  font: 400 22px/1 var(--ui);
+}

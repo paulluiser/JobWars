@@ -18,6 +18,16 @@ function skillMeter(f: Fighter, kind: SkillKind) {
   return `<span class="skill-meter ${kind}" role="img">${skillIcon(f.def.id, kind)}<span class="meter-value" aria-hidden="true"></span>${kind === 'special' ? '<span class="rage-track" aria-hidden="true"><i></i></span>' : ''}</span>`;
 }
 
+/** last value written per element and style property: the HUD updates every frame, the DOM only on change */
+const written = new WeakMap<HTMLElement, Record<string, string>>();
+function setStyle(el: HTMLElement, prop: 'width' | 'background' | 'transform', value: string) {
+  let last = written.get(el);
+  if (!last) written.set(el, last = {});
+  if (last[prop] === value) return;
+  last[prop] = value;
+  el.style[prop] = value;
+}
+
 class SkillMeter {
   private value: HTMLElement;
   private rageFill: HTMLElement | null;
@@ -118,7 +128,13 @@ class Banner {
       <div class="hud-readout">
         <div class="identity">
           <div class="hud-name-line"><span class="name">${d.displayName}</span><span class="player-label"></span></div>
-          <span class="title" title="${d.name} · ${d.role}">${d.name} · ${d.role}</span>
+          <div class="hud-subline">
+            <span class="title" title="${d.name} · ${d.role}">${d.name} · ${d.role}</span>
+            <div class="hud-status">
+              <div class="sr-readout" hidden></div>
+              <div class="chips" hidden></div>
+            </div>
+          </div>
         </div>
         <div class="hud-health" role="group" aria-label="Health and guard">
           <div class="hud-health-tracks">
@@ -126,10 +142,6 @@ class Banner {
             <div class="gbar" role="img" aria-label="Guard"><div></div></div>
           </div>
           <span class="hpnum"></span>
-        </div>
-        <div class="hud-status">
-          <div class="sr-readout" hidden></div>
-          <div class="chips" hidden></div>
         </div>
       </div>
       <div class="skills-row" role="group" aria-label="Skills">${SKILL_KINDS.map(kind =>
@@ -227,8 +239,8 @@ class Banner {
     const down = f.state === 'ko';
     const pct = down ? 0 : f.hp / f.maxHp;
     if (down) this.ghost = 0;
-    this.fill.style.width = `${pct * 100}%`;
-    this.ghostEl.style.width = `${(this.ghost / f.maxHp) * 100}%`;
+    setStyle(this.fill, 'width', `${(pct * 100).toFixed(2)}%`);
+    setStyle(this.ghostEl, 'width', `${(this.ghost / f.maxHp * 100).toFixed(2)}%`);
     this.bar.classList.toggle('low', pct < 0.3);
     this.el.classList.toggle('low', pct < 0.3 && !down);
     this.el.classList.toggle('down', down);
@@ -240,7 +252,7 @@ class Banner {
     }
     this.down = down;
     if (this.summaryHealth) {
-      this.summaryHealth.style.transform = `scaleX(${Math.max(0, pct)})`;
+      setStyle(this.summaryHealth, 'transform', `scaleX(${Math.max(0, pct).toFixed(4)})`);
       const summary = this.summaryHealth.closest('button')!;
       const label = `${f.def.displayName} · ${f.state === 'ko' ? 'Eliminated' : `${Math.ceil(pct * 100)}% HP`}`;
       if (summary.getAttribute('aria-label') !== label) summary.setAttribute('aria-label', label);
@@ -248,8 +260,8 @@ class Banner {
     const hp = down ? 'KO' : this.el.classList.contains('hud-royale-rival')
       ? `${Math.ceil(pct * 100)}%` : `${Math.ceil(f.hp)} / ${f.maxHp}`;
     if (this.num.textContent !== hp) this.num.textContent = hp;
-    this.guard.style.width = `${down ? 0 : f.guard}%`;
-    this.guard.style.background = f.guard > 50 ? '#8fd3ff' : f.guard > 25 ? '#ffd25a' : '#ff5a46';
+    setStyle(this.guard, 'width', `${down ? 0 : f.guard.toFixed(1)}%`);
+    setStyle(this.guard, 'background', f.guard > 50 ? '#8fd3ff' : f.guard > 25 ? '#ffd25a' : '#ff5a46');
     for (const meter of this.meters) meter.update();
 
     // gacha cards held (newest last); the Cards panel (B) has the details
@@ -266,7 +278,8 @@ class Banner {
           return [`<span class="hcard" title="${c.name}${family === 'tool' || family === 'perk' ? ` · level ${level}` : ''}: ${c.simple}">${cardIcon(c, 'cicon', look)}${family === 'tool' || family === 'perk' ? stars(level) : ''}</span>`];
         }).join('')
         : f.cards.map(cardOf).filter(Boolean).map((c) => `<span title="${c!.name}: ${c!.simple}">${cardIcon(c!)}</span>`).join('');
-      this.cardsEl.parentElement!.hidden = !this.cardsEl.childElementCount;
+      // the tray keeps its place while empty: a first card must not resize the dock or move the arena
+      this.cardsEl.parentElement!.classList.toggle('empty', !this.cardsEl.childElementCount);
     }
 
     const { html } = statusBadges(f, 4);
@@ -368,8 +381,7 @@ export class Hud {
       let loadout: HTMLElement | undefined;
       if (local && hasLoadout && !this.loadouts.childElementCount) {
         loadout = document.createElement('div');
-        loadout.className = 'hud-picked';
-        loadout.hidden = true;
+        loadout.className = 'hud-picked empty';
         loadout.innerHTML = '<span class="hud-picked-label">Picked cards</span><div class="hcards"></div>';
         this.loadouts.append(loadout);
       }
@@ -486,7 +498,7 @@ export class Hud {
     for (const entry of this.eliminations) entry.remaining -= dt;
     while (this.eliminations[0]?.remaining <= 0) this.eliminations.shift()!.item.remove();
     for (const b of this.banners) b.update(dt, sim);
-    const noLoadout = !this.loadouts.firstElementChild || (this.loadouts.firstElementChild as HTMLElement).hidden;
+    const noLoadout = !this.loadouts.firstElementChild;
     if (this.loadouts.hidden !== noLoadout) this.loadouts.hidden = noLoadout;
     this.updateSkillInfo();
     const left = Math.max(0, Math.ceil(sim.timeLimit - sim.t));
@@ -553,7 +565,8 @@ export class Hud {
       marker.el.hidden = !Number.isFinite(closest.cost);
       if (marker.el.hidden) continue;
       const { x, y } = closest;
-      marker.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
+      // sub-pixel steps: whole-pixel rounding made the markers tick against the smoothly moving sprites
+      setStyle(marker.el, 'transform', `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`);
       placed.push({ marker, x, y, height });
       placed.sort((a, b) => b.y - a.y);
     }

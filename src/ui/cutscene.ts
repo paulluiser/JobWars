@@ -9,6 +9,19 @@ export function specialPresentation(preference: CutsceneMode, casts: number, liv
   return live || casts > 1 ? 'short' : preference;
 }
 
+/** Live cue queue: a short dark beat between queued cues, and cues that waited too long are dropped. */
+export const LIVE_GAP = .15;
+export const LIVE_STALE = 2.5;
+
+interface LiveCue { def: FighterDef; side: BattleSide; mode: CutsceneMode; fill: boolean; at: number }
+
+/** The next queued live cue that is still fresh at `now` (seconds); stale cues are discarded from the queue. */
+export function nextLiveCue<T extends { at: number }>(queue: T[], now: number): T | undefined {
+  let next = queue.shift();
+  while (next && now - next.at > LIVE_STALE) next = queue.shift();
+  return next;
+}
+
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const lum = (n: number) => (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255;
 
@@ -22,7 +35,7 @@ export class Cutscene {
   private sequenceEl: HTMLElement;
   private sequenceName: HTMLElement;
   private timer = 0;
-  private liveQueue: { def: FighterDef; side: BattleSide; mode: CutsceneMode }[] = [];
+  private liveQueue: LiveCue[] = [];
   private showingLive = false;
 
   constructor(stage: HTMLElement) {
@@ -51,19 +64,24 @@ export class Cutscene {
     this.sequenceEl.style.setProperty('--skill-progress', String(progress));
   }
 
-  enqueueLive(def: FighterDef, side: BattleSide, mode: CutsceneMode) {
+  /**
+   * Live fights (rooms, Battle Royale, manual, replays) never freeze for a cutscene: it is presentation only, on a
+   * wall-clock timer, queued so simultaneous specials play one after another. `fill` (Battle Royale) uses the
+   * full-viewport layout instead of the corner card.
+   */
+  enqueueLive(def: FighterDef, side: BattleSide, mode: CutsceneMode, fill = false) {
     if (mode === 'off') return;
-    this.liveQueue.push({ def, side, mode });
+    this.liveQueue.push({ def, side, mode, fill, at: performance.now() / 1000 });
     if (!this.showingLive) this.playNextLive();
   }
 
   private playNextLive() {
-    const next = this.liveQueue.shift();
+    const next = nextLiveCue(this.liveQueue, performance.now() / 1000);
     this.showingLive = !!next;
-    if (next) this.play(next.def, next.side, next.mode, true);
+    if (next) this.play(next.def, next.side, next.mode, true, next.fill);
   }
 
-  play(def: FighterDef, side: BattleSide, mode: CutsceneMode, live = false) {
+  play(def: FighterDef, side: BattleSide, mode: CutsceneMode, live = false, fill = false) {
     if (mode === 'off') return;
     const main = lum(def.color) > 0.85 ? def.accent : def.color;
     this.el.style.setProperty('--c', hex(main));
@@ -78,11 +96,14 @@ export class Cutscene {
     this.el.querySelector('.cs-kicker')!.textContent = live ? def.displayName : 'Special move';
     this.el.className = '';
     void this.el.offsetWidth;
-    this.el.className = `show ${side % 2 ? 'right' : 'left'}${live ? ' live' : ''}`;
+    this.el.className = `show ${side % 2 ? 'right' : 'left'}${live ? fill ? ' live-fill' : ' live' : ''}`;
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
       this.el.className = '';
-      if (live) this.playNextLive();
+      if (!live) return;
+      // keep the queue locked through the gap so a new cue can't cut in before the next queued one
+      if (this.liveQueue.length) this.timer = window.setTimeout(() => this.playNextLive(), LIVE_GAP * 1000);
+      else this.showingLive = false;
     }, CUTSCENE_DUR[mode] * 1000 + 50);
   }
 

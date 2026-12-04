@@ -163,9 +163,22 @@ export interface RedoCue {
   heavyRelease: boolean; heavyHit: boolean; dodging: boolean; blocking: boolean;
   followUpPhase?: number;
   knocked: boolean; gettingUp: boolean; celebrating: boolean; intro: boolean;
+  /** Seconds spent in the idle loop so far: the loop starts on its first frame (falls back to `time`). */
+  idleT?: number;
 }
 
-/** The redo body frame for this moment: every fighter state and view event has its own drawn frame. */
+/**
+ * The redo body frame for this moment: every fighter state and view event has its own drawn frame.
+ * Priority, highest first: victory → intro → knockdown → get-up → dodge → block → the sim state (stun, hit,
+ * attack, charge, cast, KO) → dash → run → idle. Idle is only the fallback of a standing `move`.
+ */
+/** Each idle drawing holds this long before the loop swaps to the other one. */
+export const IDLE_BEAT = .7;
+/** Below this speed a `move` fighter is standing. */
+export const IDLE_SPEED = 25;
+/** A fighter coming out of a run must stand still this long before the idle loop starts (no flicker on turns). */
+export const IDLE_ENTER = .12;
+
 export function redoPose(c: RedoCue): RedoFrame {
   if (c.celebrating) return 'victory';
   if (c.intro) return 'intro';
@@ -191,7 +204,7 @@ export function redoPose(c: RedoCue): RedoFrame {
       return c.casting === 'special' ? (p < .45 ? 'special-ready' : 'special-cast') : (p < .45 ? 'active-ready' : 'active-cast');
     case 'ko': return 'ko-fall';
     default:
-      if (c.speed < 25) return Math.floor(c.time / .7) % 2 ? 'idle-2' : 'idle-1';
+      if (c.speed < 25) return Math.floor((c.idleT ?? c.time) / IDLE_BEAT) % 2 ? 'idle-2' : 'idle-1';
       if (c.speed > c.dashSpeed) return 'dash';
       return (['run-1', 'run-2', 'run-3', 'run-4'] as const)[Math.floor(c.stride / (Math.PI / 2)) % 4];
   }

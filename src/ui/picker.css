@@ -690,3 +690,23 @@
 @container (max-width: 700px) {
   .showdown-desktop-info { display: none; }
 }
+
+/* Pick states: open/empty placeholder, tentative preview (dashed, never counts as locked), locked lineup. */
+.slate-placeholder {
+  display: block; position: relative; min-height: 0; margin: 6% 18% 0;
+  border: 2px dashed #fff7df55; border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 38%, #fff7df1f 0 22%, transparent 23%),
+    radial-gradient(ellipse at 50% 100%, #fff7df1a 0 46%, transparent 47%);
+}
+.opponent-portrait .slate-placeholder { height: 100%; margin: 0; }
+.slate-state {
+  display: block; font: 700 9px/1 var(--ui); font-style: normal; letter-spacing: .08em; text-transform: uppercase;
+  padding: 2px 0 1px; color: #ffdc9b;
+}
+.slate-fighter.tentative .slate-portrait img { filter: saturate(.7); opacity: .82; }
+.slate-fighter.tentative .slate-state { color: #cfd6e6; }
+.slate-fighter.locked .slate-state { color: #9fe0a0; }
+.slate-fighter.locked .slate-portrait { outline: 2px solid #9fe0a0aa; outline-offset: -2px; border-radius: 8px; }
+.opponent-seat.open { opacity: .6; border-style: dashed; }
+.opponent-seat.tentative .opponent-portrait img { filter: saturate(.7); opacity: .8; }
+.opponent-seat.locked { border-color: #9fe0a0aa; }

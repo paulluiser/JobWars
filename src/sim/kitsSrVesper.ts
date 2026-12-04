@@ -56,7 +56,9 @@ export const SR_VESPER_KIT: Kit = {
     cast(sim, f, target) {
       if (!target) return;
       const { x, y } = target;
-      const stars = f.kit.vesperStars;
+      // Clear Skies: the active is cast long before a 4th star could be stored, so the extra star is
+      // counted here instead (the cap rise alone never changed a fight)
+      const stars = f.kit.vesperStars + (hasSig(f, 'clear-skies') ? 1 : 0);
       const radius = 66 + 10 * stars;
       f.kit.vesperStars = 0;
       f.kit.vesperConstellation = 0;

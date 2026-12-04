@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { followUpFallback, redoPose, type RedoCue } from '../src/render/motionPose';
+import { followUpFallback, IDLE_BEAT, IDLE_SPEED, redoPose, type RedoCue } from '../src/render/motionPose';
 
 const cue = (o: Partial<RedoCue>): RedoCue => ({
   state: 'move', elapsed: 0, duration: 0, casting: null, speed: 0, dashSpeed: 500, stride: 0, time: 0,
@@ -44,4 +44,13 @@ it('uses a drawn sibling for a rejected follow-up frame', () => {
   expect(followUpFallback(frames, 'attack-windup')).toBe('charge');
   expect(followUpFallback(frames, 'attack-strike')).toBe('follow');
   expect(followUpFallback(frames, 'charge-release')).toBe('follow');
+});
+
+it('starts the idle loop on its first drawing and keeps idle the lowest priority', () => {
+  expect(redoPose(cue({ time: .8, idleT: 0 }))).toBe('idle-1');
+  expect(redoPose(cue({ time: .1, idleT: IDLE_BEAT + .01 }))).toBe('idle-2');
+  expect(redoPose(cue({ speed: IDLE_SPEED, stride: 0, idleT: 1 }))).toBe('run-1');
+  for (const o of [{ celebrating: true }, { intro: true }, { dodging: true }, { blocking: true }, { knocked: true },
+    { state: 'stagger' as const }, { state: 'windup' as const }, { state: 'cast' as const, casting: 'special' as const }, { state: 'ko' as const }])
+    expect(redoPose(cue({ idleT: 0, ...o }))).not.toMatch(/^idle-/);
 });

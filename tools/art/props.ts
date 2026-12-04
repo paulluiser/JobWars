@@ -5,6 +5,7 @@ import sharp, { type Sharp } from 'sharp';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { borderTransparency, load, removeBackground, type Img } from './process';
+import { peelPaper, trimPaleRim } from './peel';
 
 /** Grid order, left → right, top → bottom (matches the prompt's numbering 1–30). */
 export const PROP_NAMES = [
@@ -21,13 +22,24 @@ export const sliceProps = (sheetPath: string, outDir: string, size = 256) => sli
  * every blob of pixels belongs to the cell its centre falls in, so a sprite that spills over a
  * cell edge stays whole. Returns { name: "<folder>/<name>.webp" } for the manifest.
  */
-export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow' | 'solid'; footedCount?: number; footed?: (cell: number) => boolean; clampFrom?: number; strictCells?: boolean; nativePixels?: boolean; uncompressed?: boolean; collect?: (cell: number, sprite: Sharp) => Promise<void> } = {}) {
+export async function sliceGrid(sheetPath: string, outDir: string, names: readonly string[], COLS: number, ROWS: number, folder: string, size = 256, opts: { defringe?: (cell: number) => 'icon' | 'glow' | 'solid'; footedCount?: number; footed?: (cell: number) => boolean; clampFrom?: number; strictCells?: boolean; nativePixels?: boolean; uncompressed?: boolean; peel?: boolean; collect?: (cell: number, sprite: Sharp) => Promise<void> } = {}) {
   const img: Img = await load(sheetPath);
   if (borderTransparency(img) < 0.6) removeBackground(img);
   const { width: w, height: h, data } = img;
   const cw = w / COLS, ch = h / ROWS;
   const cellAt = (x: number, y: number) => Math.min(ROWS - 1, Math.floor(y / ch)) * COLS + Math.min(COLS - 1, Math.floor(x / cw));
   const clampFrom = opts.clampFrom ?? COLS * ROWS;
+  // Fighter cells only (effects keep their pale glows): drop leftover pale paper and the light rim on the silhouette.
+  const isFigure = (cell: number) => opts.footed ? opts.footed(cell) : cell < (opts.footedCount ?? 0);
+  if (opts.peel !== false && (opts.footed || opts.footedCount)) {
+    const scratch: Img = { data: Buffer.from(data), width: w, height: h };
+    peelPaper(scratch); trimPaleRim(scratch);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!isFigure(cellAt(x, y))) continue;
+      const i = (y * w + x) * 4;
+      if (scratch.data[i + 3] !== data[i + 3]) scratch.data.copy(data, i, i, i + 4);
+    }
+  }
   if (opts.defringe) defringe(img, (x, y) => {
     const cell = cellAt(x, y);
     return cell >= clampFrom ? 'atlas-glow' : opts.defringe!(cell);
@@ -115,7 +127,7 @@ export async function sliceGrid(sheetPath: string, outDir: string, names: readon
     if (opts.collect) await opts.collect(c, sprite);
     else {
       const file = `${name}.${opts.uncompressed ? 'png' : 'webp'}`;
-      await (opts.uncompressed ? sprite.png({ compressionLevel: 0 }) :
+      await (opts.uncompressed ? sprite.png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }) :
         sprite.webp({ quality: 86, alphaQuality: 90, effort: 6 })).toFile(join(outDir, file));
       out[name] = `${folder}/${file}`;
     }

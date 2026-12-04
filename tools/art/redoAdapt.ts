@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { bbox, borderTransparency, load, removeBackground } from './process';
+import { peelPaper, trimPaleRim } from './peel';
 import { redoBorderAlpha, removeRedoMatte, stackedRedoPoses, usableRedoCell, redoLayouts } from './redoCells';
 import { REDO_BODY } from '../../src/render/motionPose';
 
@@ -139,6 +140,7 @@ async function adapt(id: string) {
       const cut = { data, width: box.width, height: box.height };
       const figure = isFigure(key, n);
       if (figure && borderTransparency(cut) < .8) removeRedoMatte(cut, redoBorderAlpha(cut));
+      if (figure) { peelPaper(cut); trimPaleRim(cut); }
       const locomotion = n <= 6 && (key === 'B' || key.startsWith('m-') && key.endsWith('-1.png'));
       const issue = WRONG_POSES.has(`${id}/${key}/${n}`) ? 'tool in place of KO pose'
         : !usableRedoCell(cut) ? 'empty, clipped or opaque cut'
@@ -170,7 +172,7 @@ async function adapt(id: string) {
       return { input, left: x, top: y };
     }));
     await sharp({ create: { width: CELL.w * cols, height: CELL.h * rows, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-      .composite(cells.filter(cell => cell !== null)).png().toFile(join(dir, file));
+      .composite(cells.filter(cell => cell !== null)).png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toFile(join(dir, file));
   };
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(dir, 'redo-layout.json'))) for (const name of STASH) backup(dir, name);

@@ -4,16 +4,17 @@ import { ACTIVE_HAZARD_ART, skillArtKey } from './skillSheet';
 import { COMBAT_PACE, DT } from '../sim/constants';
 import { GORILLA_SLAM_TIME, SSR_ACTOR } from '../sim/kitsSsr';
 import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { arenaArt, propTex, warmArena, type ArenaArt } from './art';
+import { arenaArt, heroTextureSources, loadSkillArt, propTex, sharedTextureSources, warmArena, type ArenaArt } from './art';
+import { TextureWarmer, warmShaders, warmText } from './warm';
 import { DEFAULT_ARENA, isArenaId, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
 import { drawArenaFeatures, ArenaFeatureSprites } from './arenaFeatures';
 import { ARENA_W, TAG_SCALE } from '../sim/constants';
 import { TOOLS } from '../data/cardFamilies';
 import type { Sim } from '../sim/sim';
-import type { BattleSide, Fighter, SimEvent } from '../sim/types';
+import type { BattleSide, Fighter, Hazard, SimEvent } from '../sim/types';
 import { FighterView, ROYALE_FIGHTER_SCALE, TEAM_COLORS, VIS } from './fighterView';
-import { Fx } from './fx';
+import { Fx, FONT } from './fx';
 import type { Juice } from './juice';
 
 /** stand-in colours for device bodies until the painted device art exists */
@@ -64,7 +65,7 @@ export class Scene {
   app!: Application;
   world = new Container();
   private floor = new Container();
-  private lunarBackdrop?: Sprite;
+  private lunarBackdrop?: Container;
   private lunarFade = 0;
   private viewedBattlefield = 0;
   private arena?: ArenaArt;
@@ -79,6 +80,11 @@ export class Scene {
   private terrainSprites = new ArenaFeatureSprites();
   private reachRings = TEAM_COLORS.map(() => ({ ring: new Graphics(), opacity: 0, radius: 0, inRange: false }));
   fx!: Fx;
+  private warmer!: TextureWarmer;
+  /** hero art still loading for the current fighters (see warmFighters) */
+  private artLoading = 0;
+  /** set by the game while no fight is running: large textures may upload now (they'd hitch mid-fight) */
+  prefight = true;
   views: FighterView[] = [];
   layout: Layout = 'landscape';
   portraitH = 1920;
@@ -106,6 +112,7 @@ export class Scene {
     });
     this.app.canvas.id = 'game-canvas';
     parent.prepend(this.app.canvas);
+    new ResizeObserver(() => this.fitResolution()).observe(this.app.canvas);
     this.entities.sortableChildren = true;
     this.ssrBack.addChild(this.terrainAir, this.terrainSprites.layer);
     const groundFx = new Container();
@@ -118,6 +125,9 @@ export class Scene {
     this.world.addChild(this.floor, groundFx, this.ssrBack, this.entities, this.overFx);
     this.app.stage.addChild(this.world);
     this.fx = new Fx(this.app.renderer, groundFx, this.overFx);
+    this.warmer = new TextureWarmer(this.app.renderer);
+    try { warmShaders(this.app.renderer); } catch (e) { console.warn('warm-up: shader pre-compile failed', e); }
+    void warmText(this.app.renderer, FONT).catch(() => undefined);
     this.arena = arenaArt();
     this.drawArena();
     this.snapCamera();
@@ -158,11 +168,30 @@ export class Scene {
       this.snapCamera();
     }
     const layout = this.layout;
-    void warmArena(id, layout).then(() => {
+    this.artLoading++;
+    void warmArena(id, layout).finally(() => this.artLoading--).then(() => {
+      // the arena's interaction sheet (doors, crates, …) is first drawn mid-fight: upload it now
+      const sheet = propTex(id + '-interactions');
+      if (sheet) this.warmer.add([sheet.source]);
       if (this.arena !== art || this.layout !== layout) return;
       this.drawArena();
       this.snapCamera();
     });
+  }
+
+  /**
+   * Backing-store resolution: enough for the canvas's real device pixels (never below the 1920-wide design
+   * size, at most 2×), no more. Rendering 1920×1080 at the full devicePixelRatio filled up to 2.25× the
+   * pixels the screen shows on a typical 125–150 % laptop, which is fill rate a weak GPU can't spare.
+   */
+  private fitResolution() {
+    const canvas = this.app.canvas;
+    if (!canvas.clientWidth || !canvas.clientHeight) return;
+    const L = layoutDims(this.layout, this.portraitH);
+    const shown = Math.max(canvas.clientWidth / L.w, canvas.clientHeight / L.h) * (window.devicePixelRatio || 1);
+    // quarter steps, rounded up: no resampling below the screen's pixels and no churn while resizing
+    const resolution = Math.min(2, Math.max(1, Math.ceil(shown * 4 - .05) / 4));
+    if (Math.abs(resolution - this.app.renderer.resolution) > 1e-3) this.app.renderer.resize(L.w, L.h, resolution);
   }
 
   setLayout(layout: Layout, portraitH = 1920) {
@@ -318,6 +347,7 @@ export class Scene {
     const size = sim.opts.royale ? ROYALE_FIGHTER_SCALE : tag ? TAG_SCALE : 1;
     this.views = sim.fighters.map((f) => new FighterView(f, this.fx, this.juice, size));
     for (const v of this.views) this.entities.addChild(v.root);
+    this.warmFighters(sim);
     this.fx.clear();
     for (const { sprite } of this.ssrLayers) sprite?.destroy();
     this.ssrLayers = [];
@@ -325,13 +355,54 @@ export class Scene {
     this.hazardViews.clear();
     for (const sp of this.hazardProps.values()) sp.destroy();
     this.hazardProps.clear();
+    this.hazardTrails.clear();
     this.focus = null;
     this.viewedBattlefield = 0;
     this.snapCamera();
   }
 
+  /**
+   * Upload this fight's textures during the VS splash instead of on first use mid-fight: what's loaded now
+   * first, then each hero's skill and effect sheets as they arrive, then the shared hazard and card props.
+   */
+  private warmFighters(sim: Sim) {
+    const views = this.views;
+    const ids = [...new Set(sim.fighters.map(f => f.def.id))];
+    this.warmer.reset();
+    for (const id of ids) this.warmer.add(heroTextureSources(id), true);
+    this.artLoading++;
+    void Promise.all(ids.map(id => loadSkillArt(id).catch(() => undefined).then(() => {
+      if (this.views === views) this.warmer.add(heroTextureSources(id), true);
+    }))).then(() => {
+      if (this.views === views) this.warmer.add(sharedTextureSources());
+    }).finally(() => this.artLoading--);
+  }
+
+  /** The current fight's art is still loading or waiting to be uploaded to the GPU. */
+  get warming() {
+    return this.artLoading > 0 || this.warmer.pending > 0;
+  }
+
   private hazardViews = new Map<number, Graphics>();
   private hazardProps = new Map<number, Sprite>();
+  /** Gacha device launch points as last drawn (turret muzzles, follower bodies), by hazard id */
+  private deviceMuzzles = new Map<number, { owner: number; tool: number; gx: number; gy: number; x: number; y: number; follow?: boolean }>();
+  private turretKicks = new Map<number, { volleys: number; at: number }>();
+
+  /**
+   * Where a Gacha device's shot leaves from, as drawn: the muzzle of the owner's turret standing at
+   * (x, y), or the owner's follower for that tool. Undefined when that device isn't on screen.
+   */
+  deviceMuzzle(owner: number, tool: number, x: number, y: number) {
+    let found: { x: number; y: number } | undefined;
+    let best = 48;
+    for (const m of this.deviceMuzzles.values()) {
+      if (m.owner !== owner || m.tool !== tool) continue;
+      const d = m.follow ? 0 : Math.hypot(m.gx - x, m.gy - y);
+      if (d <= best) { found = m; best = d; }
+    }
+    return found && { x: found.x, y: found.y };
+  }
 
   /**
    * Painted body for a hazard (from the props sheet), standing on (x, y) at `size` px wide,
@@ -364,11 +435,14 @@ export class Scene {
     this.ssrLayers.push({ cue });
   }
 
-  private drawSsrLayers(sim: Sim) {
+  private drawSsrLayers(sim: Sim, alpha: number) {
+    // fighters' feet blended between ticks, as their sprites are drawn
+    const at = (f: Fighter) => ({ x: f.px + (f.x - f.px) * alpha, y: f.py + (f.y - f.py) * alpha });
     this.ssrLayers = this.ssrLayers.filter(layer => {
       const { cue } = layer;
       const a = sim.fighters[cue.a], b = sim.fighters[cue.b];
-      const p = Math.max(0, ((cue.sequence ? sim.tick * DT : sim.t) - cue.at) / cue.duration);
+      // progress at the blended moment between the last two ticks, so thrown props glide instead of stepping
+      const p = Math.max(0, ((cue.sequence ? sim.tick * DT : sim.t) - (1 - alpha) * DT - cue.at) / cue.duration);
       const oldSuggestion = cue.prop === 'suggestion' && cue.duration === 5 &&
         (a.kit.ssrMarked !== cue.b || (a.kit.ssrMarkedUntil ?? 0) <= sim.t);
       if (p >= 1 || oldSuggestion || sim.battlefield(a) !== this.viewedBattlefield) {
@@ -386,7 +460,8 @@ export class Scene {
       const blade = cue.prop === 'cleaver' || cue.prop === 'boning-knife';
       const trajectory = cue.follow && blade && cue.a !== cue.b;
       const head = this.views[b.idx].point('head');
-      let x = cue.follow ? b.x : cue.x;
+      const pa = at(a), pb = at(b);
+      let x = cue.follow ? pb.x : cue.x;
       let y = cue.follow ? head.y + (cue.duration === 5 ? -17 : 34) / DEPTH.k - (b.kit.ssrLift ?? 0) : cue.y;
       let angle = cue.angle ?? 0, width = cue.width;
       if (tether) {
@@ -399,8 +474,8 @@ export class Scene {
       } else if (trajectory) {
         const returning = (Math.cos(angle) < 0) !== (b.x < a.x);
         const progress = returning ? 1 - p : p;
-        x = a.x + (b.x - a.x) * progress;
-        y = a.y + (b.y - a.y) * progress - (55 + Math.sin(p * Math.PI) * 38) / DEPTH.k;
+        x = pa.x + (pb.x - pa.x) * progress;
+        y = pa.y + (pb.y - pa.y) * progress - (55 + Math.sin(p * Math.PI) * 38) / DEPTH.k;
         angle += p * Math.PI * 3;
       } else if (cue.prop === 'worker-cluster' || cue.prop === 'queen') {
         x += Math.sin(p * Math.PI * 2 + angle * 3) * 28 * p;
@@ -423,11 +498,40 @@ export class Scene {
     });
   }
 
-  /** Traps on the floor, hooks in flight (read straight from sim state each frame). */
-  private drawHazards(sim: Sim) {
+  /** render-side position history per hazard: moving hazards blend between ticks like the fighters do */
+  private hazardTrails = new Map<number, { tick: number; x: number; y: number; px: number; py: number; view: Hazard }>();
+
+  /**
+   * The hazard as drawn this frame: a view onto the live sim object whose x/y are blended between the last
+   * two ticks. Sim state stays untouched; everything else (age, data, …) reads through to the hazard.
+   * Without this, thrown and flying hazards step at the sim rate (48 Hz) and judder on a 60–144 Hz screen.
+   */
+  private blendHazard(h: Hazard, tick: number, alpha: number) {
+    let trail = this.hazardTrails.get(h.id);
+    if (!trail) {
+      trail = { tick, x: h.x, y: h.y, px: h.x, py: h.y, view: Object.create(h) as Hazard };
+      this.hazardTrails.set(h.id, trail);
+    } else if (trail.tick !== tick) {
+      // a teleport (or a long gap) snaps instead of sliding across the arena
+      const snap = tick - trail.tick > 4 || Math.abs(h.x - trail.x) + Math.abs(h.y - trail.y) > 160;
+      trail.px = snap ? h.x : trail.x;
+      trail.py = snap ? h.y : trail.y;
+      trail.x = h.x;
+      trail.y = h.y;
+      trail.tick = tick;
+    }
+    const view = trail.view;
+    view.x = trail.px + (h.x - trail.px) * alpha;
+    view.y = trail.py + (h.y - trail.py) * alpha;
+    return view;
+  }
+
+  /** Traps on the floor, hooks in flight (sim state, positions blended between ticks). */
+  private drawHazards(sim: Sim, alpha: number) {
     const live = new Set<number>();
-    for (const h of sim.hazards) {
-      if (sim.hazardBattlefield(h) !== this.viewedBattlefield) continue;
+    for (const hazard of sim.hazards) {
+      if (sim.hazardBattlefield(hazard) !== this.viewedBattlefield) continue;
+      const h = this.blendHazard(hazard, sim.tick, alpha);
       live.add(h.id);
       let g = this.hazardViews.get(h.id);
       if (!g) {
@@ -452,7 +556,7 @@ export class Scene {
         const blink = armed && Math.sin(this.time * 14) > 0;
         const k = 1 / DEPTH.k; // keep the box upright on the squashed floor
         // two armed traps of the same Electrician are joined by a crackling live wire
-        const mate = armed && sim.hazards.find((o) => o !== h && o.owner === h.owner && o.kind === 'trap' && !o.dead && o.age >= ARM);
+        const mate = armed && sim.hazards.find((o) => o.id !== h.id && o.owner === h.owner && o.kind === 'trap' && !o.dead && o.age >= ARM);
         if (mate && h.id < mate.id) {
           const jit = Math.sin(this.time * 40 + h.id) * 4;
           g.moveTo(h.x, h.y).lineTo((h.x + mate.x) / 2, (h.y + mate.y) / 2 + jit).lineTo(mate.x, mate.y)
@@ -504,6 +608,9 @@ export class Scene {
         this.hazardProps.delete(id);
       }
     }
+    for (const id of this.hazardTrails.keys()) if (!live.has(id)) this.hazardTrails.delete(id);
+    for (const id of this.deviceMuzzles.keys()) if (!live.has(id)) this.deviceMuzzles.delete(id);
+    for (const id of this.turretKicks.keys()) if (!live.has(id)) this.turretKicks.delete(id);
   }
 
   /**
@@ -518,8 +625,11 @@ export class Scene {
     const tool = TOOLS[(h.data.tool ?? 1) - 1];
     const level = Math.max(1, Math.min(4, h.data.level ?? 1));
     const evo = level === 4;
-    // devices read at a glance: ~1.45× the old size, and each level and the evolution grow visibly
-    const size = (evo ? 1.4 : 1 + (level - 1) * .14) * 1.45;
+    // each level and the evolution grow visibly; with 4+ fighters (Tag, Royale) devices shrink and quieten
+    // so up to 3 tools per fighter never bury the fighters, telegraphs and hits
+    const crowd = sim.fighters.length > 2;
+    const size = (evo ? 1.4 : 1 + (level - 1) * .14) * (crowd ? 1.05 : 1.25);
+    const quiet = crowd ? .72 : .88; // persistent followers sit back; attacks and warnings stay full strength
     const owner = sim.fighters[h.owner];
     const team = TEAM_COLORS[owner.team];
     const tint = DEVICE_TINT[tool?.attribute ?? 'offense'] ?? 0xe0644b;
@@ -537,30 +647,62 @@ export class Scene {
         const dx = [-44, 44, 0, -22, 22][index % 5];
         const lift = [58, 58, 84, 74, 74][index % 5] + Math.sin(t * 3 + h.id) * 4;
         const x = h.x + dx, y = h.y - lift * k;
-        g.ellipse(x, h.y, 12 * size, 5 * size).fill({ color: 0x000000, alpha: .18 });
-        if (evo) g.circle(x, y, 17 * size).stroke({ width: 2, color: GOLD, alpha: .45 + .25 * Math.sin(t * 5) });
-        g.zIndex = groundDepth(h.y - 40);
-        if (this.propFor(h, key, x, y, 40 * size, this.entities, { anchorY: .5, alpha: fade })) {
+        this.deviceMuzzles.set(h.id, { owner: h.owner, tool: h.data.tool, gx: x, gy: y, x, y, follow: true });
+        g.ellipse(x, h.y, 12 * size, 5 * size).fill({ color: 0x000000, alpha: .12 });
+        if (evo) g.circle(x, y, 17 * size).stroke({ width: 2, color: GOLD, alpha: (.3 + .15 * Math.sin(t * 5)) * quiet });
+        g.zIndex = groundDepth(owner.y, -2);
+        if (this.propFor(h, key, x, y, 40 * size, this.entities, { anchorY: .5, alpha: fade * quiet })) {
           this.hazardProps.get(h.id)!.zIndex = groundDepth(owner.y, -1); // always behind its fighter
           break;
         }
+        g.alpha = quiet;
         g.circle(x, y, 11 * size).fill(tint).stroke({ width: evo ? 3.5 : 2.5, color: evo ? GOLD : INK });
         g.circle(x - 3 * size, y - 3 * size, 3 * size).fill({ color: 0xffffff, alpha: .55 });
         pips(x, y + 16 * size);
         break;
       }
       case 'turret': {
-        const foe = sim.foeOf(owner);
-        const flipX = foe && foe.x < h.x ? -1 : 1;
-        g.ellipse(h.x, h.y, 22 * size, 9 * size).fill({ color: 0x000000, alpha: .25 }).stroke({ width: 2, color: team, alpha: .7 });
+        // aim at the rival the sim will shoot: the nearest targetable one to the turret (not the owner's target)
+        let foe: Fighter | undefined;
+        let best = Infinity;
+        for (const enemy of sim.enemiesOf(owner)) {
+          const d = Math.hypot(enemy.x - h.x, enemy.y - h.y);
+          if (!sim.untargetable(enemy) && d < best) { foe = enemy; best = d; }
+        }
+        const aimX = foe ? foe.x - h.x : 1;
+        const flipX = aimX < 0 ? -1 : 1;
+        // no painted aim frames yet: pitch the whole turret a little toward the rival (screen space)
+        const pitch = foe ? Math.max(-.3, Math.min(.3, Math.atan2((foe.y - h.y) * DEPTH.k - 30, Math.abs(aimX) + 1))) : 0;
+        // recoil kick on every volley (the sim counts volleys in h.data.volleys)
+        const volleys = h.data.volleys ?? 0;
+        const kick = this.turretKicks.get(h.id);
+        if (!kick || kick.volleys !== volleys) this.turretKicks.set(h.id, { volleys, at: kick || volleys ? this.time : -1 });
+        const recoil = Math.max(0, 1 - (this.time - (this.turretKicks.get(h.id)!.at)) / .18);
+        const x = h.x - flipX * recoil * 6;
+        // a turret is a real standing object (and the source of the nails): plain depth order, so a fighter
+        // standing on it never hides it completely
+        g.ellipse(h.x, h.y, 22 * size, 9 * size).fill({ color: 0x000000, alpha: .22 }).stroke({ width: 2, color: team, alpha: .5 });
         g.zIndex = groundDepth(h.y, 8 + h.id % 8);
-        if (this.propFor(h, key, h.x, h.y, 58 * size, this.entities, { alpha: fade }) || this.propFor(h, 'turret', h.x, h.y, 52 * size, this.entities, { alpha: fade })) {
+        const painted = propTex(key) ? key : propTex('turret') ? 'turret' : undefined;
+        if (painted && this.propFor(h, painted, x, h.y, (painted === key ? 50 : 46) * size * (1 + recoil * .05), this.entities, { alpha: fade })) {
           const sp = this.hazardProps.get(h.id)!;
-          sp.scale.x = Math.abs(sp.scale.x) * flipX;
+          // the evolution's barrels face left in its painting; the other looks face right
+          const facesLeft = painted === key && level === 4;
+          const sx = Math.abs(sp.scale.x) * flipX * (facesLeft ? -1 : 1);
+          sp.scale.x = sx;
+          sp.rotation = pitch * flipX;
+          // muzzle (texture fraction) as painted, carried through the sprite transform into world space
+          const [u, v] = painted !== key ? [.97, .38] : ([[.97, .38], [.97, .37], [.92, .42], [.03, .38]] as const)[level - 1];
+          const lx = (u - .5) * sp.texture.width * sx, ly = (v - .85) * sp.texture.height * sp.scale.y;
+          const c = Math.cos(sp.rotation), s = Math.sin(sp.rotation);
+          this.deviceMuzzles.set(h.id, { owner: h.owner, tool: h.data.tool, gx: h.x, gy: h.y, x: x + c * lx - s * ly, y: h.y + s * lx + c * ly });
           break;
         }
+        const barrel = { x: h.x + flipX * 18 * size, y: h.y - 28 * k + pitch * 18 * size };
         g.rect(h.x - 4, h.y - 24 * k, 8, 24 * k).fill(0x5b7083).stroke({ width: 2, color: INK });
+        g.moveTo(h.x, h.y - 28 * k).lineTo(barrel.x, barrel.y).stroke({ width: 6, color: INK });
         g.circle(h.x, h.y - 28 * k, 12 * size).fill(evo ? GOLD : 0x9aa3ad).stroke({ width: 3, color: INK });
+        this.deviceMuzzles.set(h.id, { owner: h.owner, tool: h.data.tool, gx: h.x, gy: h.y, ...barrel });
         pips(h.x, h.y + 10);
         break;
       }
@@ -568,8 +710,8 @@ export class Scene {
         const pulse = (t * 1.2 + h.id * .1) % 1;
         g.ellipse(h.x, h.y, h.r * (.6 + pulse * .5), h.r * .4 * (.6 + pulse * .5)).stroke({ width: 2, color: 0x52b56a, alpha: .6 * (1 - pulse) * fade });
         if (evo) g.ellipse(h.x, h.y, h.r, h.r * .45).fill({ color: 0x52b56a, alpha: .16 * fade }).stroke({ width: 2.5, color: GOLD, alpha: .7 * fade });
-        g.zIndex = groundDepth(h.y, 8 + h.id % 8);
-        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
+        g.zIndex = groundDepth(h.y - 30, 8 + h.id % 8);
+        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade, groundY: h.y - 30 })) break;
         g.roundRect(h.x - 13 * size, h.y - 18 * size * k, 26 * size, 18 * size * k, 4).fill(0xffffff).stroke({ width: 2.5, color: evo ? GOLD : INK });
         g.rect(h.x - 2.5, h.y - 15 * size * k, 5, 12 * size * k).fill(0xe63946);
         g.rect(h.x - 7, h.y - 11 * size * k, 14, 4 * k).fill(0xe63946);
@@ -577,23 +719,23 @@ export class Scene {
       }
       case 'wet-sign': {
         g.ellipse(h.x, h.y, h.r, h.r * .42).fill({ color: 0x6fc3ff, alpha: .22 * fade }).stroke({ width: 2, color: 0x9fd8ff, alpha: .55 * fade });
-        g.zIndex = groundDepth(h.y, 8 + h.id % 8);
-        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade })) break;
+        g.zIndex = groundDepth(h.y - 30, 8 + h.id % 8);
+        if (this.propFor(h, key, h.x, h.y, 40 * size, this.entities, { alpha: fade, groundY: h.y - 30 })) break;
         g.poly([h.x, h.y - 34 * size * k, h.x - 13 * size, h.y, h.x + 13 * size, h.y]).fill(0xffd60a).stroke({ width: 2.5, color: evo ? GOLD : INK });
         g.rect(h.x - 1.5, h.y - 24 * size * k, 3, 10 * k).fill(INK);
         break;
       }
       case 'zone': {
         const wob = 1 + Math.sin(t * 4 + h.id) * .02;
-        g.ellipse(h.x, h.y, h.r * wob, h.r * .45 * wob).fill({ color: 0xffd60a, alpha: .14 * fade })
-          .stroke({ width: 4, color: evo ? GOLD : 0xffd60a, alpha: .85 * fade });
+        g.ellipse(h.x, h.y, h.r * wob, h.r * .45 * wob).fill({ color: 0xffd60a, alpha: .12 * fade })
+          .stroke({ width: 4, color: evo ? GOLD : 0xffd60a, alpha: .75 * fade });
         // caution stripes around the ring
         for (let i = 0; i < 16; i += 2) {
           const a0 = (i / 16) * Math.PI * 2 + t * .4, a1 = ((i + 1) / 16) * Math.PI * 2 + t * .4;
           g.moveTo(h.x + Math.cos(a0) * h.r * wob, h.y + Math.sin(a0) * h.r * .45 * wob)
-            .lineTo(h.x + Math.cos(a1) * h.r * wob, h.y + Math.sin(a1) * h.r * .45 * wob).stroke({ width: 4, color: INK, alpha: .7 * fade });
+            .lineTo(h.x + Math.cos(a1) * h.r * wob, h.y + Math.sin(a1) * h.r * .45 * wob).stroke({ width: 3, color: INK, alpha: .45 * fade });
         }
-        this.propFor(h, key, h.x, h.y, h.r * 1.1, this.groundLayer, { anchorY: .5, alpha: .9 * fade });
+        this.propFor(h, key, h.x, h.y, h.r * 1.1, this.groundLayer, { anchorY: .5, alpha: .7 * fade });
         break;
       }
     }
@@ -1076,7 +1218,7 @@ export class Scene {
         g.circle(h.x, h.y, 150).stroke({ width: 1, color: 0xe9d8a6, alpha: .25 });
         break;
       case 'map-pin': {
-        const other = sim.hazards.find((o) => o !== h && o.owner === h.owner && o.kind === 'map-pin' && !o.dead);
+        const other = sim.hazards.find((o) => o.id !== h.id && o.owner === h.owner && o.kind === 'map-pin' && !o.dead);
         if (other && h.age < (h.data.rope ?? 0)) g.moveTo(h.x, h.y - 6).lineTo(other.x, other.y - 6).stroke({ width: 4, color: 0xc0392b, alpha: .85 });
         if (painted('map-pin', 50)) break;
         g.circle(h.x, h.y - 28, 9).fill(0xc0392b).stroke({ width: 2, color: INK });
@@ -1253,11 +1395,16 @@ export class Scene {
     if (this.lunarFade > .01 && !this.lunarBackdrop) {
       const painting = propTex('sr-moon-crater');
       if (painting) {
-        const sp = this.lunarBackdrop = new Sprite(painting);
-        sp.width = this.arenaSize / .70;
-        sp.height = this.arenaSize / .48;
-        sp.position.set(-sp.width * .15, -sp.height * .32);
-        this.floor.addChild(sp);
+        const layer = this.lunarBackdrop = new Container();
+        const w = this.arenaSize / .70, h = this.arenaSize / .48, x0 = -w * .15, y0 = -h * .32;
+        // The painting is square: mirror it outward so a full-bleed layout never shows the original arena beside the Moon.
+        for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+          const sp = new Sprite(painting);
+          sp.scale.set(w / painting.width * (dx ? -1 : 1), h / painting.height * (dy ? -1 : 1));
+          sp.position.set(x0 + (dx > 0 ? 2 * w : 0), y0 + (dy > 0 ? 2 * h : 0));
+          layer.addChild(sp);
+        }
+        this.floor.addChild(layer);
       }
     }
     if (this.lunarBackdrop) {
@@ -1270,6 +1417,8 @@ export class Scene {
     const dt = wallDt;
     const combatDt = wallDt * COMBAT_PACE * playback;
     this.time += combatDt;
+    // mid-fight only small textures go up ahead of use; a big sheet left over uploads on first use as before
+    this.warmer.update(4, this.prefight ? Infinity : 512 * 512);
     this.drawLunarBackdrop(sim, dt, viewer);
     for (const [i, v] of this.views.entries()) {
       v.root.visible = sim.battlefield(sim.fighters[i]) === this.viewedBattlefield && !sim.fighters[i].kit.ssrSubmerged;
@@ -1278,8 +1427,8 @@ export class Scene {
     const features = this.viewedBattlefield === 0 ? sim.arenaFeatures : [];
     const painted = this.terrainSprites.draw(this.arenaId, features);
     drawArenaFeatures(this.terrainFloor, this.terrainAir, features, painted);
-    this.drawHazards(sim);
-    this.drawSsrLayers(sim);
+    this.drawHazards(sim, alpha);
+    this.drawSsrLayers(sim, alpha);
     this.fx.update(combatDt, combatElapsed);
 
     // camera: the whole box is always in view; KO pushes in on the loser

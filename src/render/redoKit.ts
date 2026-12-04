@@ -47,3 +47,12 @@ export function redoCueName(cue: string) {
   const name = cue.slice(5);
   return ssrKitNames[name] ?? name;
 }
+
+/**
+ * Redo effect cells that draw a hero's summons. The sim spawns those animals as their own actors (Calder's rhino,
+ * macaw and gorilla), so these cells would show a second copy of each animal on top of the real one.
+ */
+const SUMMON_FX: Record<string, ReadonlySet<string>> = {
+  zookeeper: new Set(['active-2', 'active-3', 'active-4', 'active-5', 'special-1', 'special-2', 'special-3']),
+};
+export const redoFxShown = (id: string, name: string) => !SUMMON_FX[id]?.has(name);

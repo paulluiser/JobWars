@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, existsSync, cpSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
+
+sharp.cache(false); // Windows: the cache keeps files open and breaks the rmSync cleanup (EBUSY)
+vi.setConfig({ testTimeout: 60_000 }); // real image processing; the 5 s default fails on a loaded machine
 import { makeFixtures } from '../tools/art/fixtures';
 import { processArt } from '../tools/art/process';
 import { ingest } from '../tools/art/ingest';

@@ -1,13 +1,13 @@
 import { groundDepth } from './depthOrder';
 import { pilotCastPose } from '../sim/pilotMoves';
 import { followUpFor } from '../sim/heroMoves';
-import { ARCHITECT_KIT_POSES, REDO_SPECIAL_POSES, redoKitKey } from './redoKit';
-import { redoVariant, srVariant } from './srArt';
-import { availableRedoPose, followUpFallback, motionPose, redoPose, ssrCombatPose } from './motionPose';
+import { ARCHITECT_KIT_POSES, REDO_SPECIAL_POSES, redoFxShown, redoKitKey } from './redoKit';
+import { formPoseFallback, redoVariant, specialKitFrame, srVariant } from './srArt';
+import { availableRedoPose, followUpFallback, IDLE_ENTER, IDLE_SPEED, motionPose, redoPose, ssrCombatPose } from './motionPose';
 import { attackStyle } from '../data/attackStyles';
 import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
-import { ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { BlurFilter, ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { charArt, loadSkillArt, hasSprites, propTex, redoFxKey, type CharArt } from './art';
 import { DEPTH } from './depth';
 import type { Fighter } from '../sim/types';
@@ -229,6 +229,13 @@ function genericTool(g: Graphics, id: string) {
   }
 }
 
+/**
+ * Drawn poses that cross-fade in: the settle beats (follow-through → recover → stance, breathing, getting up).
+ * Everything else cuts in hard: strikes, hits, runs and wind-ups read sharper as cuts, and a long blend between two
+ * very different drawings would double-expose.
+ */
+const BLEND_INTO = /^(attack-follow|attack-recover|idle-|get-up|block)/;
+
 function ease(t: number) {
   return 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 }
@@ -320,6 +327,27 @@ export class FighterView {
   private smearT = 0;
   private lastState = '';
   private lastFollowUpPhase = 0;
+  // motion layer over drawn (redo) frames: the art holds key poses, this fills the motion between them
+  /** world-x body offset spring: wind-up pull-back, strike lunge, hit knock-back, all springing home */
+  private offX = 0;
+  private offV = 0;
+  /** smoothed facing (-1..1): a flip turns through a squashed sliver instead of snapping */
+  private flip = 1;
+  /** fading copy of the previous drawn frame, so pose changes cross-fade instead of hard-cutting */
+  private ghost?: Sprite;
+  private ghostT = 0;
+  private ghostDur = 0.08;
+  private lastPoseName = '';
+  /** idle loop: time standing still in `move`, and time spent in the idle drawings */
+  private stillT = 0;
+  private idleT = 0;
+  /** KO: a light blur on the defeated body only (created once per view, removed on revival / destroyed with it) */
+  private koBlur?: BlurFilter;
+  /** 0 = telegraph, 1 = released (cast beats) */
+  private castBeat = 0;
+  /** the drawn-frame layer was on last frame (squash impulses are scaled down for drawn art) */
+  private layered = false;
+  private hurtDirX = 1;
 
   readonly visualSize: number;
   /** visualSize × the hero's art size (manifest `size`), so every hero stands the same height */
@@ -364,6 +392,7 @@ export class FighterView {
     this.puppet.scale.set(this.bodyS);
     this.ring.ellipse(0, 0, 44 * s, 15 * s).stroke({ width: 4, color: TEAM_COLORS[f.team], alpha: 0.9 });
     this.dir = Math.cos(f.face) >= 0 ? 1 : -1;
+    this.flip = this.dir;
   }
 
   /**
@@ -520,7 +549,7 @@ export class FighterView {
 
   hitFlash() {
     if (!this.juice.enabled) return;
-    this.flashT = 0.14;
+    this.flashT = this.flashMax = 0.14;
     this.jitterT = 0.12;
   }
 
@@ -531,7 +560,7 @@ export class FighterView {
   hurt(dx: number, dy: number, heavy: boolean, crit: boolean) {
     if (!this.juice.enabled) return;
     const k = heavy ? 13 : crit ? 10 : 6;
-    this.flashT = heavy || crit ? 0.2 : 0.14;
+    this.flashT = this.flashMax = heavy || crit ? 0.2 : 0.14;
     this.jitterT = heavy ? 0.16 : 0.12;
     this.joltAmp = heavy ? 18 : crit ? 14 : 9;
     if (Math.abs(dx) >= Math.abs(dy)) this.squash(-k, k * 0.75);
@@ -539,6 +568,9 @@ export class FighterView {
     this.hurtT = heavy ? 0.34 : 0.24;
     this.heavyHurt = heavy;
     this.hurtLean = Math.sign(dx || 1) * (heavy ? 0.42 : crit ? 0.32 : 0.2);
+    // knocked back along the blow, then springs home (the sim's own knockback travels on top)
+    this.hurtDirX = Math.sign(dx || 1);
+    this.offV += this.hurtDirX * (heavy ? 620 : crit ? 500 : 340);
   }
 
   /** The attacker rocks back a little as the blow connects. */
@@ -549,8 +581,10 @@ export class FighterView {
 
   squash(x: number, y: number) {
     if (!this.juice.enabled) return;
-    this.vsx += x;
-    this.vsy += y;
+    // drawn frames already carry their own pose: a lighter squash reads as weight without warping the art
+    const k = this.layered ? 0.4 : 1;
+    this.vsx += x * k;
+    this.vsy += y * k;
   }
 
   /** Ball-style squash against a wall: flatten along the bounce normal. */
@@ -576,9 +610,10 @@ export class FighterView {
     this.strip(['dash-trail'], this.root.x - 30 * this.dir * this.visualSize, this.root.y - 60 * this.visualSize, .2, 150);
   }
 
-  /** A ghost of the wind-up pose left behind the strike for ~0.1 s: reads as a smear frame. */
   /** Play this hero's redo effect frames in order at a world point (one prop pop per frame). */
   private strip(names: string[], x: number, y: number, frame: number, size: number, layer: 'over' | 'under' = 'over') {
+    names = names.filter(name => redoFxShown(this.f.def.id, name));
+    if (!names.length) return false;
     return this.fx.propStrip(names.map(name => redoFxKey(this.f.def.id, name)), x, y,
       size * this.visualSize, frame * names.length, this.dir, layer, true);
   }
@@ -589,19 +624,24 @@ export class FighterView {
       x, y, .05, heavy ? 170 : 130);
   }
 
-  private smearStrike(x: number, y: number) {
+  /** The wind-up pose left behind the strike for ~0.1 s: reads as a smear frame. `from` = the drawn wind-up frame. */
+  private smearStrike(x: number, y: number, from?: Texture, scale?: number) {
     const color = IMPACT_COLORS[impactKind(this.f, false)][1];
     if (this.motion) {
+      const tex = from ?? this.motion.frames.windup;
       if (!this.smear) {
-        this.smear = new Sprite(this.motion.frames.windup);
+        this.smear = new Sprite(tex);
         this.smear.anchor.set(.5, 1);
-        this.smear.blendMode = 'add';
         this.puppet.addChildAt(this.smear, 0);
       }
-      this.smear.texture = this.motion.frames.windup;
-      if (this.smear.texture.defaultAnchor) this.smear.anchor.copyFrom(this.smear.texture.defaultAnchor);
-      this.smear.scale.set(this.motion.sprite.scale.x * 1.04, this.motion.sprite.scale.y);
-      this.smear.position.set(-26, 0);
+      // drawn art: a tinted ghost (additive would white out on bright arenas); legacy: additive glow
+      this.smear.blendMode = from ? 'normal' : 'add';
+      this.smear.texture = tex;
+      if (!from && tex.defaultAnchor) this.smear.anchor.copyFrom(tex.defaultAnchor);
+      else this.smear.anchor.set(.5, 1);
+      const sc = scale ?? this.motion.sprite.scale.y;
+      this.smear.scale.set(sc * 1.06, sc);
+      this.smear.position.set(from ? -18 : -26, 0);
       this.smear.tint = color;
       this.smear.visible = true;
       this.smearT = 0.12;
@@ -620,15 +660,16 @@ export class FighterView {
     let ox = 0;
     if (this.jitterT > 0) {
       this.jitterT -= dt;
-      if (juice.hitstop > 0) ox = (Math.random() - 0.5) * this.joltAmp;
+      // shudder along the blow (not random): alternates either side of the knock-back line, fading out
+      if (juice.hitstop > 0) ox = this.hurtDirX * this.joltAmp * 0.5 * (Math.sin(this.time * 170) > 0 ? 1 : -.45) * Math.min(1, this.jitterT / 0.08 + .3);
     } else this.joltAmp = 9;
     if (this.recoilX) {
       ox += this.recoilX;
-      this.recoilX *= Math.max(0, 1 - dt * 14);
+      this.recoilX *= Math.exp(-dt * 14);
       if (Math.abs(this.recoilX) < .2) this.recoilX = 0;
     }
     const travel = this.lastFeet ? Math.hypot(x - this.lastFeet.x, y - this.lastFeet.y) : 0;
-    this.lastFeet = { x, y };
+    if (this.lastFeet) { this.lastFeet.x = x; this.lastFeet.y = y; } else this.lastFeet = { x, y };
     this.root.position.set(x + ox, y);
     this.root.scale.set(1, 1 / DEPTH.k); // stand upright on the foreshortened floor
     this.root.zIndex = groundDepth(y, f.idx);
@@ -709,6 +750,7 @@ export class FighterView {
     const redo = this.knockoutArt?.redo;
     const formFrames = form ? forms?.[form] : undefined;
     const heavyRelease = f.kit.weaponRelease === 2 || (followUpPhase === 2 && followUpFor(f.def.id)?.trigger === 'charged');
+    const prevState = this.lastState;
     if (redo && (st !== this.lastState || followUpRelease)) {
       const s = this.visualSize, ax = x + 46 * this.dir * s, ay = y - 70 * s;
       if (st === 'recover') this.strip(heavyRelease ? ['charged-1', 'charged-2', 'charged-3'] : ['trail-1', 'trail-2', 'trail-3'], ax, ay, .05, 170);
@@ -772,7 +814,14 @@ export class FighterView {
 
     let drawnFrame: Texture | undefined;
     if (this.motion) {
-      const speed = Math.hypot(f.vx, f.vy);
+      // Idle is the lowest-priority loop: only a standing `move` reaches it (see redoPose for the order). Coming out
+      // of a run, the fighter must stand still for IDLE_ENTER first, so a direction reversal never flashes the idle
+      // drawings; any movement leaves idle on the same frame, so move timing is never delayed.
+      const rawSpeed = Math.hypot(f.vx, f.vy);
+      const standing = st === 'move' && rawSpeed < IDLE_SPEED;
+      this.stillT = standing ? this.stillT + dt : 0;
+      const running = this.lastPoseName === 'dash' || this.lastPoseName.startsWith('run-');
+      const speed = standing && running && this.stillT < IDLE_ENTER ? IDLE_SPEED : rawSpeed;
       const pose = motionPose(st, f.stateT, this.walkT, speed, f.casting);
       const ssrPose = ssr && ssrCombatPose(st, f.stateT, this.walkT, speed, f.casting,
         this.shieldT > 0, this.hurtT > .12, ssr.poses, f.kit.ssrPose ?? 0);
@@ -785,8 +834,10 @@ export class FighterView {
         state: st, elapsed: f.stateT, duration: f.stateDur, casting: f.casting, speed, dashSpeed: f.def.speed * 1.6,
         stride: this.walkT, time: this.time, heavyRelease, heavyHit: this.heavyHurt, followUpPhase,
         dodging: this.dodgeT > 0, blocking: this.shieldT > 0, knocked: thrownNow, gettingUp: this.getUpT > 0 && st === 'move',
-        celebrating: this.celebrateT > 0, intro: now < .9 && st === 'move',
+        celebrating: this.celebrateT > 0, intro: now < .9 && st === 'move', idleT: this.idleT,
       });
+      // the idle loop runs on sim time (it holds through hit-stop and cutscene freezes) and restarts on idle-1
+      this.idleT = redoName.startsWith('idle-') ? this.idleT + simDt : 0;
       const cinematic = f.kit.ssrPose && ssrPose ? ssr?.frames[ssrPose] : undefined;
       const castConnected = st === 'cast' &&
         this.contactCast === (f.casting === 'special' ? `s${f.stats.specials}` : `a${f.stats.actives}`);
@@ -794,21 +845,39 @@ export class FighterView {
       const specialFrame = castConnected ? Math.max(4, timedSpecialFrame) : timedSpecialFrame;
       const architectPose = f.def.id === 'architect' && st === 'cast'
         ? ARCHITECT_KIT_POSES[f.casting === 'active' ? 0 : specialFrame < 4 ? 1 : 2] : undefined;
+      const specialCell = specialKitFrame(f, specialFrame);
       const kitPose = architectPose ?? (st === 'cast' && f.casting === 'special'
-        ? REDO_SPECIAL_POSES[specialFrame] : skillPose(f, now, this.walkT, speed));
+        ? specialCell === undefined ? undefined : REDO_SPECIAL_POSES[specialCell] : skillPose(f, now, this.walkT, speed));
       const authoredPose = st === 'cast' && f.casting === 'active' ? pilotCastPose(f.def.id, f.stateT) : undefined;
       const kitFrame = followUpPhase ? undefined : authoredPose ? propTex(redoKitKey(f.def.id, authoredPose))
         : kitPose ? propTex(redoKitKey(f.def.id, kitPose)) : undefined;
       const bodyPose = authoredPose === 'active-ready' || authoredPose === 'active-cast' ? authoredPose
         : castConnected ? f.casting === 'special' ? 'special-cast' : 'active-cast' : redoName;
       const redoFrame = !cinematic ? transitionFrame ?? kitFrame ?? availableRedoPose(formFrames, bodyPose) ??
-        availableRedoPose(redo, bodyPose) ??
+        (variant ? formPoseFallback(formFrames, bodyPose) : undefined) ?? availableRedoPose(redo, bodyPose) ??
         followUpFallback(formFrames, bodyPose) ?? followUpFallback(redo, bodyPose)
         : undefined;
       drawnFrame = redoFrame ?? cinematic;
       const frame = drawnFrame ?? (ssrPose ? ssr?.frames[ssrPose] : undefined) ??
         (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
+      const poseName = redoFrame ? (transitionFrame ? 'transform' : kitFrame ? `kit:${authoredPose ?? kitPose}` : bodyPose) : '';
+      const layered = feel && !!redoFrame && this.sequenceElapsed >= this.sequenceDuration;
       if (this.motion.sprite.texture !== frame) {
+        const old = this.motion.sprite.texture;
+        if (layered && old && this.lastPoseName && poseName !== this.lastPoseName) {
+          const into = poseName, from = this.lastPoseName;
+          const strike = into === 'attack-strike' || into === 'charge-release' || (followUpRelease && into !== from);
+          if (strike) {
+            // strike: hard cut on purpose (snappy), with the wind-up left behind as a tinted smear
+            this.smearStrike(x, y, old, this.motion.sprite.scale.y);
+          } else if (BLEND_INTO.test(into) && !from.startsWith('run-') && from !== 'dash') {
+            // settle beats cross-fade: the old drawing melts into the new one
+            this.ghostFrom(old, this.motion.sprite.scale.y, into.startsWith('idle-') && from.startsWith('idle-') ? .32 : .09);
+          } else if (into.startsWith('idle-')) {
+            // coming to a stop: a short melt from the last stride into the stance (starting to run stays a hard cut)
+            this.ghostFrom(old, this.motion.sprite.scale.y, .1);
+          }
+        }
         this.motion.sprite.texture = frame;
         const mounted = variant === 'mounted' && (!!formFrames || !!this.knockoutArt?.sr?.frames.mounted);
         this.motion.sprite.scale.set((!redoFrame && ssr?.scale) || (mounted ? 204 : 162) / frame.height);
@@ -818,9 +887,12 @@ export class FighterView {
       if (st === 'move' && speed < 25) lift = 0;
       lift *= ssr && f.kit.ssrPose ? 0 : 0.45;
       lean *= 0.45;
-      // drawn frames carry the motion: no squash, tilt or hop on top of them
+      // drawn frames carry the key poses: only a light motion layer (feel on) goes on top of them
       if (drawnFrame) { tsx = tsy = 1; lean = 0; lift = 0; }
-    }
+      if (layered) ({ tsx, tsy, lean, lift } = this.drawnLayer(st, p, speed, poseName, prevState, followUpRelease, heavyRelease));
+      this.layered = layered;
+      if (redoFrame) this.lastPoseName = poseName;
+    } else this.layered = false;
 
     if (this.skillSprite && this.skillFrames) {
       const name = this.knockoutArt?.sr ? undefined : skillPose(f, now, this.walkT, Math.hypot(f.vx, f.vy), (pose) => !!this.skillFrames?.[pose]);
@@ -875,7 +947,8 @@ export class FighterView {
     } else if (this.scanSkeleton) this.scanSkeleton.visible = false;
 
     // ---- squash & stretch spring ----
-    if (!juice.enabled) { tsx = 1; tsy = 1; this.vsx = this.vsy = 0; }
+    if (!juice.enabled) { tsx = 1; tsy = 1; this.vsx = this.vsy = 0; this.offTarget = this.offX = this.offV = 0; }
+    if (!this.layered) this.offTarget = 0;
     // The spring stays stable even when a busy frame takes much longer than 1/60s.
     const steps = Math.max(1, Math.ceil(dt * 60));
     const step = dt / steps;
@@ -884,7 +957,15 @@ export class FighterView {
       this.vsy += ((tsy - this.sy) * 520 - this.vsy * 20) * step;
       this.sx += this.vsx * step;
       this.sy += this.vsy * step;
+      // body offset: slightly under-damped, so a lunge or knock-back overshoots once and settles
+      this.offV += ((this.offTarget - this.offX) * 480 - this.offV * 26) * step;
+      this.offX += this.offV * step;
     }
+    this.root.position.x += Math.max(-34, Math.min(34, this.offX));
+    // facing turns through a thin sliver (~70 ms) instead of mirroring in one frame
+    this.flip = Math.abs(this.dir - this.flip) < .02 || !juice.enabled ? this.dir
+      : this.flip + (this.dir - this.flip) * (1 - Math.exp(-dt * 42));
+    const flipX = Math.sign(this.flip || this.dir) * Math.max(.18, Math.abs(this.flip));
     const s = this.visualSize;
 
     // ---- KO ----
@@ -902,6 +983,7 @@ export class FighterView {
       this.glow.clear();
       this.castRing.clear();
       this.puppet.alpha = 0.92;
+      this.knockoutBlur(true);
       return;
     }
     if (st === 'ko') {
@@ -930,17 +1012,22 @@ export class FighterView {
       this.castRing.clear();
       this.applyTint(0x9a8f88);
       this.puppet.alpha = 0.92;
+      this.knockoutBlur(true);
       return;
     }
     if (this.koT) {
       this.puppet.alpha = 1;
       this.ring.alpha = this.guardArc.alpha = 1;
+      this.knockoutBlur(false); // revived (Phoenix, Boxer, a replay rewinding): sharp again
     }
     this.koT = 0;
     this.puppet.visible = true;
     if (this.knockoutSprite) this.knockoutSprite.visible = false;
-    const useDrawnPose = !!(drawnFrame || poseTexture);
-    this.puppet.scale.set(this.bodyS * (useDrawnPose ? 1 : this.sx) * this.dir, this.bodyS * (useDrawnPose ? 1 : this.sy));
+    const useDrawnPose = !!(drawnFrame || poseTexture) && !this.layered;
+    // drawn frames get a clamped squash so the art never warps past a believable weight shift
+    const qx = this.layered ? Math.max(.84, Math.min(1.18, this.sx)) : this.sx;
+    const qy = this.layered ? Math.max(.84, Math.min(1.18, this.sy)) : this.sy;
+    this.puppet.scale.set(this.bodyS * (useDrawnPose ? 1 : qx) * flipX, this.bodyS * (useDrawnPose ? 1 : qy));
     const knockLean = Math.max(-0.3, Math.min(0.3, f.vx * 0.0003));
     if (feel) {
       this.leanS += (lean - this.leanS) * Math.min(1, dt * (st === 'recover' && f.stateT < 0.06 ? 40 : 14));
@@ -951,17 +1038,35 @@ export class FighterView {
       this.hurtT -= dt;
       hurtLean = this.hurtLean * Math.max(0, this.hurtT / 0.3);
     }
-    this.puppet.rotation = drawnFrame || poseTexture ? 0 : lean * this.dir + knockLean + hurtLean;
+    this.puppet.rotation = this.layered ? lean * this.dir + (knockLean + hurtLean) * .35
+      : drawnFrame || poseTexture ? 0 : lean * this.dir + knockLean + hurtLean;
     if (this.smear && this.smearT > 0) {
       this.smearT -= dt;
-      this.smear.alpha = Math.max(0, this.smearT / 0.12) * 0.5;
+      const k = Math.max(0, this.smearT / 0.12);
+      this.smear.alpha = k * k * (this.layered ? .55 : .5);
+      if (this.layered) this.smear.position.x = -18 - 16 * (1 - k); // the ghost trails off behind the swing
       this.smear.visible = this.smearT > 0;
+    }
+    if (this.ghost && this.ghostT > 0) {
+      this.ghostT -= dt;
+      const k = Math.max(0, this.ghostT / this.ghostDur);
+      this.ghost.alpha = k * k * (3 - 2 * k) * .7;
+      this.ghost.visible = this.ghostT > 0 && this.layered;
     }
     this.puppet.position.y = -lift - ssrLift;
 
     // ---- flash ----
-    if (this.flashT > 0 && (drawnFrame || poseTexture)) this.flashT = 0; // the hit frames show the hit
-    if (this.flashT > 0) {
+    if (this.flashT > 0 && !this.layered && (drawnFrame || poseTexture)) this.flashT = 0; // the hit frames show the hit
+    if (this.flashT > 0 && this.layered) {
+      // drawn art: a white pop on the impact frames that fades through a brief red
+      this.flashT -= dt;
+      // solid white for the impact frames (a partial colour-matrix blend renders see-through), then a red fade
+      const white = this.flashMax - this.flashT < .05 ? 1 : 0; // ~3 frames, however long the red fade lasts
+      this.flashWhite(white);
+      const red = this.flashT > 0 && white < 1 ? Math.min(1, this.flashT / .07) : 0;
+      const gb = Math.round(255 - 90 * red);
+      this.tintParts(red > 0 ? (0xff << 16) | (gb << 8) | gb : -1);
+    } else if (this.flashT > 0) {
       this.flashT -= dt;
       this.applyTint(this.flashT > 0.08 ? 0xffffff : 0xff6a5a, true);
     } else {
@@ -1102,12 +1207,147 @@ export class FighterView {
     }
   }
 
+  private offTarget = 0;
+  private flashMax = 0.14;
+
+  /**
+   * The defeated body goes slightly soft so the survivors read first. Only the body nodes get the filter (the floor
+   * ring, shadow, HUD and the other fighters stay sharp); it is assigned once, not rebuilt per frame.
+   */
+  private knockoutBlur(on: boolean) {
+    if (on && !this.koBlur) {
+      const blur = this.koBlur = new BlurFilter({ strength: 1.2, quality: 2 });
+      blur.resolution = 'inherit';
+      this.root.once('destroyed', () => blur.destroy());
+    }
+    const blur = this.koBlur;
+    if (!blur) return;
+    for (const node of [this.puppet, this.knockoutSprite]) {
+      if (!node) continue;
+      const has = node.filters?.length === 1 && node.filters[0] === blur;
+      if (on && !has) node.filters = [blur];
+      else if (!on && node.filters?.includes(blur)) node.filters = [];
+    }
+    if (!on) this.lastTint = -2; // the next tint pass re-applies the hit flash filter if one is due
+  }
+
+  /** Cross-fade from the previous drawn frame. */
+  private ghostFrom(tex: Texture, scale: number, dur: number) {
+    if (!this.motion) return;
+    if (!this.ghost) {
+      this.ghost = new Sprite(tex);
+      this.ghost.anchor.set(.5, 1);
+      this.puppet.addChildAt(this.ghost, this.puppet.getChildIndex(this.motion.sprite) + 1);
+    }
+    this.ghost.texture = tex;
+    this.ghost.scale.set(scale);
+    this.ghost.tint = this.motion.sprite.tint;
+    this.ghost.alpha = .7;
+    this.ghost.visible = true;
+    this.ghostT = this.ghostDur = dur;
+  }
+
+  /**
+   * Motion layer over the drawn key poses: anticipation, strike stretch and lunge, follow-through, run bob and
+   * cast beats. Small amplitudes: the drawing already sells the pose; this sells the timing and weight.
+   */
+  private drawnLayer(st: string, p: number, speed: number, pose: string, prevState: string, followUpRelease: boolean, heavy: boolean) {
+    const f = this.f;
+    let tsx = 1, tsy = 1, lean = 0, lift = 0;
+    this.offTarget = 0;
+    const entered = st !== prevState;
+    switch (st) {
+      case 'windup': {
+        // anticipation: ease-in crouch and pull back against the strike, tightening at the end
+        const k = Math.min(1, p) ** 2;
+        tsx = 1 + .06 * k; tsy = 1 - .08 * k; lean = -.08 * k;
+        this.offTarget = -11 * k * this.dir;
+        if (p > .75) this.offTarget += Math.sin(this.time * 70) * 1.2 * this.dir; // coiled tremble just before release
+        break;
+      }
+      case 'charge': {
+        const k = Math.min(1, p);
+        tsx = 1 + .07 * k; tsy = 1 - .08 * k; lean = -.09 * k;
+        this.offTarget = (-10 * k + Math.sin(this.time * 60) * 1.6 * k) * this.dir;
+        break;
+      }
+      case 'recover': {
+        // follow-through: lean into the swing, then settle back (the spring overshoots once)
+        lean = .07 * (1 - ease(p));
+        if (entered || followUpRelease) {
+          this.offV += (heavy ? 560 : 420) * this.dir;
+          this.vsx += heavy ? 4.2 : 3.2; // stretch along the swing
+          this.vsy -= heavy ? 3.4 : 2.6;
+        }
+        break;
+      }
+      case 'cast': {
+        // telegraph (gather low) → release (spring up and forward) → aftermath (settle)
+        const release = pose.endsWith('-cast') || p >= .45;
+        if (entered) this.castBeat = 0;
+        if (!release) {
+          const k = Math.min(1, p / .45) ** 2;
+          tsx = 1 + .045 * k; tsy = 1 - .055 * k; lean = -.05 * k;
+          this.offTarget = -5 * k * this.dir;
+        } else {
+          if (this.castBeat === 0) {
+            this.castBeat = 1;
+            this.vsy += f.casting === 'special' ? 3.6 : 2.6;
+            this.vsx -= f.casting === 'special' ? 2.4 : 1.8;
+            this.offV += 260 * this.dir;
+          }
+          lean = .05 * (1 - ease((p - .45) / .55));
+        }
+        break;
+      }
+      case 'stagger':
+        lean = -.04;
+        break;
+      case 'move': {
+        if (pose === 'dash' || pose === 'dodge') { lean = .08; tsx = 1.04; tsy = .97; break; }
+        if (speed >= 25) {
+          // run: a small bob synced to the stride, and a lean into the direction of travel
+          lift = Math.abs(Math.sin(this.walkT)) * 3.2 * Math.min(1, speed / 220);
+          const along = (f.vx * this.dir) / Math.max(1, f.def.speed);
+          lean = Math.max(-.06, Math.min(.07, along * .055));
+          tsy = 1 + Math.abs(Math.sin(this.walkT)) * .02; tsx = 2 - tsy;
+        } else {
+          tsy = 1 + Math.sin(this.time * 2.6) * .012; tsx = 2 - tsy; // breathing between the two idle frames
+        }
+        // a direction change kicks up a puff of dust and a quick squash
+        if (this.lastDir !== this.dir && speed > 60 && this.juice.enabled) {
+          this.fx.dust(f.x, f.y, 3, -this.dir * .6, 0);
+          this.vsx -= 1.6; this.vsy += 1.2;
+        }
+        break;
+      }
+    }
+    this.lastDir = this.dir;
+    if (this.dodgeT > 0) { lean = .1; tsx = 1.06; tsy = .95; }
+    return { tsx, tsy, lean, lift };
+  }
+  private lastDir = 0;
+
+  private flashWhite(k: 0 | 1) {
+    if (!this.whiteFilter) return;
+    if (k <= 0.001) { if (this.puppet.filters?.length) this.puppet.filters = []; this.lastTint = -3; return; }
+    this.whiteFilter.alpha = 1;
+    if (!this.puppet.filters?.length) this.puppet.filters = [this.whiteFilter];
+    this.lastTint = -3;
+  }
+
+  private tintParts(t: number) {
+    for (const p of this.parts) p.g.tint = t === -1 ? p.tint : t;
+    if (this.ghost) this.ghost.tint = t === -1 ? 0xffffff : t;
+  }
+
   private lastTint = -2;
   private applyTint(t: number, force = false) {
     if (!force && t === this.lastTint) return;
     this.lastTint = t;
     if (this.sprites) {
       // tint can only darken a texture, so the white flash on sprites is a colour-matrix filter
+      if (this.whiteFilter) this.whiteFilter.alpha = 1;
       this.puppet.filters = t === 0xffffff && this.whiteFilter ? [this.whiteFilter] : [];
       for (const p of this.parts) p.g.tint = t === -1 || t === 0xffffff ? p.tint : t;
       return;

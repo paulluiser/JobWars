@@ -103,7 +103,9 @@ body.portrait #stage { --u: 1.7778cqw; --ph: 1920; width: min(100vw, calc(100vh 
   text-shadow: 0 calc(var(--u) * 0.8) 0 var(--ink); opacity: 0; letter-spacing: .04em; white-space: nowrap;
 }
 #callout.show { animation: callout 1.6s cubic-bezier(.2,1.6,.4,1) forwards; }
-@keyframes callout { 0% { opacity: 0; scale: 2.4; rotate: -8deg } 18% { opacity: 1; scale: 1; rotate: -4deg } 80% { opacity: 1; scale: 1.04 } 100% { opacity: 0; scale: 1.1 } }
+/* starts at 1.5× (was 2.4×): Chrome rasters the big stroked text at the animation's peak scale, and 2.4× cost
+   a 60–150 ms raster stall on the first FIGHT! of a session; the overshoot easing keeps the slam */
+@keyframes callout { 0% { opacity: 0; scale: 1.5; rotate: -8deg } 18% { opacity: 1; scale: 1; rotate: -4deg } 80% { opacity: 1; scale: 1.04 } 100% { opacity: 0; scale: 1.1 } }
 
 #panel { position: absolute; inset: 0; display: none; place-items: center; background: rgba(12,16,22,.55); z-index: 5; }
 #panel.show { display: grid; }
@@ -954,3 +956,7 @@ body.portrait #stage.arena-fullscreen {
   pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 55%, #16151838 100%);
 }
+
+/* Faceoff when the local player is team 1: positions are swapped, team colours stay with their team. */
+#intro.flip .in-band:not(.red) { background: radial-gradient(at 28% 20%, #bf5640, #3b1b24 82%); }
+#intro.flip .in-band.red { background: radial-gradient(at 72% 20%, #3979b6, #16233a 82%); }

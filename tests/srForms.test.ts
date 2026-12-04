@@ -95,8 +95,52 @@ describe('Tomas forged blades', () => {
       expect(fighter.kit.srBlade).toBe(1);
     }
     attack(sim, fighter);
+    // the fourth swing keeps the blade through its own recovery, then he is back on the hammer
+    while (fighter.state === 'recover') sim.step();
+    sim.step();
     expect(fighter.kit.srBlade).toBe(0);
     expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  it('draws the spending swing with its blade: the blade lasts through the fourth recovery, then the hammer returns', () => {
+    for (const forged of [1, 2, 3]) {
+      const { sim, fighter, foe } = fight('blacksmith');
+      foe.x = 470;
+      for (let i = 0; i < forged; i++) {
+        sim.setState(fighter, 'move');
+        fighter.activeCd = 0;
+        sim.castActive(fighter);
+      }
+      expect(fighter.kit.srBlade).toBe(forged);
+      for (let i = 0; i < 4; i++) attack(sim, fighter);
+      expect(fighter.kit.srBladeSwings).toBe(0);
+      expect(fighter.state).toBe('recover');
+      expect(fighter.kit.srBlade).toBe(forged);
+      while (fighter.state === 'recover') sim.step();
+      sim.step();
+      expect(fighter.kit.srBlade).toBe(0);
+      // the next Field Forge still follows the cycle
+      sim.setState(fighter, 'move');
+      fighter.activeCd = 0;
+      sim.castActive(fighter);
+      expect(fighter.kit.srBlade).toBe(forged % 3 + 1);
+    }
+  });
+
+  it('replays the blade cycle identically from the same seed', () => {
+    const run = () => {
+      const sim = new Sim([[byId('blacksmith')!], [byId('chef')!]], 17);
+      const trace: number[] = [];
+      for (let i = 0; i < 60 * 40 && !sim.over; i++) {
+        sim.step();
+        trace.push(sim.fighters[0].kit.srBlade ?? 0);
+      }
+      return { trace, check: sim.checkpoint() };
+    };
+    const a = run(), b = run();
+    expect(a.trace).toEqual(b.trace);
+    expect(new Set(a.trace)).toEqual(new Set([0, 1, 2, 3]));
+    expect(a.check).toEqual(b.check);
   });
 
   it('uses a short Cleaver and a longer Rapier through normal swing reach', () => {

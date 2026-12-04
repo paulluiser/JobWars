@@ -125,14 +125,17 @@ function projectile(sim: Sim, f: Fighter, target: Fighter, d: Device, at: Point,
   const battlefield = sim.battlefield(f);
   const launch = () => {
     if (!sim.alive(f) || !sim.alive(target) || sim.battlefield(f) !== battlefield || sim.battlefield(target) !== battlefield) return;
-    const dx = target.x - at.x;
-    const dy = target.y - at.y;
+    // the shot leaves the device itself (a turret's muzzle, a wall spark), so the hit and its knockback
+    // come from that spot, not from wherever the owner has moved to
+    const from = { x: at.x, y: at.y };
+    const dx = target.x - from.x;
+    const dy = target.y - from.y;
     const distance = dhypot(dx, dy);
     const travel = Math.max(DT, distance / 1400);
-    sim.fx('shot', f.idx, target.idx, at.x, at.y, datan2(dy, dx), travel, f.def.accent, d.id);
+    sim.fx('shot', f.idx, target.idx, from.x, from.y, datan2(dy, dx), travel, f.def.accent, d.id);
     sim.after(travel, () => {
       if (sim.battlefield(f) !== battlefield || sim.battlefield(target) !== battlefield) return;
-      if (hit(sim, f, target, power, { dodgeable: true, knock: 35, ...opts })) landed?.();
+      if (hit(sim, f, target, power, { dodgeable: true, knock: 35, from, ...opts })) landed?.();
     });
   };
   if (delay > 0) sim.after(delay, launch);

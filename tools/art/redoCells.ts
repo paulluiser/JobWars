@@ -21,6 +21,8 @@ export function usableRedoCell({ data, width, height }: Img) {
 
 /** Kit and morph sheets have hero-specific cell lists, including intentionally unused cells. */
 export function redoLayouts(prompt: string) {
+  // Windows checkouts (core.autocrlf) give CRLF prompt files; the layout pattern expects LF
+  prompt = prompt.replace(/\r\n/g, '\n');
   return Object.fromEntries([...prompt.matchAll(/^### `((?:05-kit|m-)[^`]*\.png)`\s*```\n([\s\S]*?)\n```/gm)].map(([, file, body]) => {
     const grid = body.match(/(\d+) columns × (\d+) rows/);
     const names = [...body.matchAll(/^\d+\. ([^:\n]+):/gm)].map(([, name]) => name);
