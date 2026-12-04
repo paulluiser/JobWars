@@ -51,6 +51,19 @@ body.manual-battle #stage {
   border: 0; text-align: center; white-space: nowrap; font: 900 clamp(9px, .78cqw, 12px)/1.12 var(--ui);
 }
 #hud .clock #overtime-indicator { color: #ffd6bf; background: #6e2d26; border-radius: 4px; }
+/* The overtime and draft chips float beside or under the clock: showing them never resizes the HUD rows,
+   so the cards and the arena framing stay put. */
+#hud .hud-north .clock { position: relative; }
+#hud .clock :is(#next-draft, #overtime-indicator) {
+  position: absolute; z-index: 1; top: calc(100% + 3px); left: 50%; translate: -50% 0;
+  padding: 2px 6px; border: 1px solid #967553; box-shadow: 0 2px 6px #24181170;
+}
+#hud .clock #overtime-indicator:not([hidden]) + #next-draft { top: calc(100% + 24px); }
+body.portrait #hud .clock :is(#next-draft, #overtime-indicator) { max-width: none; white-space: nowrap; }
+body.portrait #hud:not(.hud-duel) .clock :is(#next-draft, #overtime-indicator) { left: auto; right: 0; translate: none; }
+body.portrait #hud.hud-duel .clock :is(#next-draft, #overtime-indicator) { top: 50%; translate: 0 -50%; }
+body.portrait #hud.hud-duel .clock #overtime-indicator { left: calc(100% + 5px); }
+body.portrait #hud.hud-duel .clock #next-draft { left: auto; right: calc(100% + 5px); }
 
 body:not(.portrait) #stage:not(.hud-short) .hud-north {
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
@@ -142,11 +155,16 @@ body.portrait #stage #hud.hud-duel .hud-north > .hud-inspector-rival { grid-row:
 }
 .skill-meter .meter-value[hidden] { display: none; }
 .skill-meter.special.ready { outline: 1px solid #f3c85c; outline-offset: 1px; }
+/* One fixed-height line under the name: the job title, replaced by statuses or the kit readout while any
+   are active. Statuses never add a row, so cards keep their size and the arena does not shift. */
+.hud-subline { display: grid; height: 14px; align-items: center; min-width: 0; overflow: hidden; }
+.hud-subline > * { grid-area: 1 / 1; }
+.hud-subline:has(.hud-status > :not([hidden])) .title { visibility: hidden; }
 .hud-status {
-  display: flex; align-items: center; gap: 3px; min-width: 0;
+  display: flex; align-items: center; gap: 3px; min-width: 0; height: 14px; overflow: hidden;
 }
 .hud-status:not(:has(> :not([hidden]))) { display: none; }
-#hud .banner .chips { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; min-height: 0; justify-content: start; }
+#hud .banner .chips { display: flex; flex: none; flex-wrap: nowrap; gap: 2px; margin: 0; min-height: 0; justify-content: start; }
 #hud .banner .chips[hidden] { display: none; }
 #hud .sr-readout {
   color: #593579; font: 800 10px/1.1 var(--ui);
@@ -154,7 +172,9 @@ body.portrait #stage #hud.hud-duel .hud-north > .hud-inspector-rival { grid-row:
 }
 #hud .sr-readout:not([hidden]) + .chips:not([hidden]) { flex: 0 1 auto; }
 
-.hud-loadouts { min-width: 0; width: max-content; max-width: 100%; }
+/* Fixed tray: the same size from the first second to the last card, so drafts never move the dock or the arena. */
+.hud-loadouts { min-width: 0; width: min(100%, 420px); max-width: 100%; }
+body:not(.portrait) #stage #hud.hud-duel .hud-loadouts { width: 100%; }
 .hud-picked {
   display: flex; align-items: center; gap: 8px; color: #fff0d9; background: #2a1d15ed;
   border: 1px solid #a78251; border-radius: 7px; padding: 4px 7px;
@@ -166,6 +186,11 @@ body.portrait #stage #hud.hud-duel .hud-north > .hud-inspector-rival { grid-row:
   min-width: 0; margin: 0; pointer-events: auto; gap: 4px;
 }
 #hud .hud-picked .hcards > span { flex: none; }
+#hud .hud-picked .hcards { height: 36px; align-items: center; flex: 1 1 auto; }
+#hud .hud-picked .hcard { display: grid; justify-items: center; gap: 1px; }
+#hud .hud-picked .hcard .cf-stars { gap: 1px; }
+#hud .hud-picked .hcard .cf-stars i { width: 7px; }
+#hud .hud-picked.empty .hcards::before { content: 'None yet'; color: #d9c4a3; font: 700 11px/1 var(--ui); }
 #hud .hud-picked .cicon { width: 25px; height: 25px; }
 
 #hud .hud-inspector {
@@ -193,6 +218,8 @@ body.portrait #stage #hud.hud-duel .hud-north > .hud-inspector-rival { grid-row:
   padding: 1px 2px; font: 900 9px/1 var(--ui);
 }
 .status-badge svg { width: 12px; height: 12px; }
+#hud :is(.status-badge, .status-more) { box-sizing: border-box; height: 14px; padding-block: 0; }
+#hud .status-badge svg { width: 11px; height: 11px; }
 .status-badge.helpful { background: #d9eed7; color: #28533c; }
 .status-badge.harmful { background: #ffe1ca; color: #812e17; }
 .status-more { background: #30231b; color: #fff2d9; }

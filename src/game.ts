@@ -1,4 +1,5 @@
 import { FrameBlend, playbackRate, type OfflineSpeed } from './render/playback';
+import { FramePacer } from './render/pacing';
 import { pilotCastPose } from './sim/pilotMoves';
 import { redoCueName, redoKitKey } from './render/redoKit';
 import { srStrikeWarning } from './sim/kitsSrForms';
@@ -15,7 +16,7 @@ import { COMBAT_PACE, DT } from './sim/constants';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
 import { CARD_BY_ID, type Card } from './data/cardsLegacy';
-import { FAMILY_BY_ID, type FamilyCard } from './data/cardFamilies';
+import { FAMILY_BY_ID, TOOLS, type FamilyCard } from './data/cardFamilies';
 import { gachaFormat, gachaOpts, goldenDraft, loadoutFromCards, type Pick } from './modes/gacha';
 import { REVAMP, cpuPick, loadoutOf, offersFor, rerollsFor } from './modes/gachaDraft';
 import { gachaOpts as legacyOpts, cpuPick as legacyCpu, offersFor as legacyOffers } from './modes/gachaLegacy';
@@ -26,7 +27,7 @@ import { PVP_MODES, PvpSession, type Msg, type PvpMode } from './net/pvp';
 import { clearSavedRoom, RoomClient, roomService, savedRoom } from './net/roomClient';
 import { roomCheckpoint, roomFrameAlpha, roomSimulation, stepRoom, targetTick } from './net/roomSim';
 import { normalizeDisplayName, type RoomView } from './net/roomWire';
-import { loadProfile, recordResult, tierOf, type RatingChange } from './modes/mmr';
+import { isRankedPvp, loadProfile, recordResult, roomMatchId, tierOf, type RatingChange, type ReportRating } from './modes/mmr';
 import { LEVELS, isOpen, judge, loadProgress, saveProgress, type Level } from './modes/story';
 import { TEAM_COLORS, castColor } from './render/fighterView';
 import { attackStyle } from './data/attackStyles';
@@ -118,6 +119,8 @@ export class Game {
   seed = 1;
   speed: OfflineSpeed = 1;
   private readonly frameBlend = new FrameBlend();
+  /** smooths hitches and slow-motion exits so the fight never jumps forward in one frame */
+  private readonly pacer = new FramePacer();
   get canSetOfflineSpeed() { return !this.roomLink && this.spec.kind !== 'pvp'; }
   paused = false;
   started = false;
@@ -137,6 +140,8 @@ export class Game {
   private pending: SimEvent[] = [];
   /** pre-fight VS splash: time is held while it plays */
   private introT = 0;
+  /** how long the end of the VS splash has waited for the fight's textures to reach the GPU */
+  private introHold = 0;
   private intro!: Intro;
   /** KO replay: the last seconds before the final blow, re-simulated from the seed */
   replaying = false;
@@ -229,6 +234,7 @@ export class Game {
   newFight(seed: number, simulation?: Sim) {
     this.seed = seed;
     this.frameBlend.reset();
+    this.pacer.reset();
     this.specialFrames.clear();
     this.legacyRating = undefined;
     this.legacyWinner = undefined;
@@ -280,8 +286,9 @@ export class Game {
         : `${this.spec.gacha ? 'GACHA · ' : ''}${this.picks.length > 2 ? 'TAG TEAM' : `SEED ${seed}`}`;
       const label = ARENA_TRAITS[arena] ? `${ARENA_NAMES[arena]} · ${ARENA_TRAITS[arena].name}` : matchLabel;
       if (royale) this.hud.callout('BATTLE ROYALE');
-      else this.intro.play(this.picks.slice(0, h), this.picks.slice(h), label, arena);
+      else this.intro.play(this.picks.slice(0, h), this.picks.slice(h), label, arena, this.spec.localSide);
       this.introT = INTRO_DUR;
+      this.introHold = 0;
       this.sfx.mood('off');
       this.sfx.jingle('intro');
     }
@@ -961,29 +968,25 @@ export class Game {
     const confirmed = this.sim.over && roomCheckpoint(this.sim) === result.hash;
     const royale = !!PVP_MODES[view.mode].royale;
     const actions = royale || PVP_MODES[view.mode].manual ? ROYALE_RESULTS : ROOM_RESULTS;
-    const rating = royale || PVP_MODES[view.mode].manual ? undefined : this.roomResultRating(view);
+    const rating = this.roomResultRating(view);
     renderResults(this.panel, this.sim, TEAM_HEX, {
       actions, names: view.playerNames, localSide: view.team,
       winner: result.winner, unverified: !confirmed, rating, cardReport: this.cardReport(),
     });
   }
 
-  private roomResultRating(view: RoomView): RatingChange | { after: number } {
-    const key = `jobwars-room-result-${this.roomLink?.code}-${view.seed}`;
-    let previous: string | null = null;
-    try { previous = sessionStorage.getItem(key); } catch {}
-    if (previous) {
-      try {
-        const rating = JSON.parse(previous);
-        if (rating && Number.isFinite(rating.before) && Number.isFinite(rating.after)) return rating;
-      } catch {}
-      return { after: loadProfile().mmr };
-    }
-    const winner = view.result!.winner;
-    const score = winner === view.team ? 1 : winner === -1 ? 0.5 : 0;
-    const rating = recordResult(view.rivalMmr, score, view.mode);
-    try { sessionStorage.setItem(key, JSON.stringify(rating)); } catch {}
-    return rating;
+  /** The room's confirmed result applied to the local rating once per match (repeats and reconnects reuse it). */
+  private roomResultRating(view: RoomView): ReportRating {
+    if (!isRankedPvp(view.mode)) return 'unranked';
+    const result = view.result;
+    if (!result) return { after: loadProfile().mmr };
+    // a result this tab recorded before match ids were kept in the profile
+    try {
+      const previous = JSON.parse(sessionStorage.getItem(`jobwars-room-result-${this.roomLink?.code}-${view.seed}`) ?? 'null');
+      if (previous && Number.isFinite(previous.before) && Number.isFinite(previous.after)) return previous;
+    } catch {}
+    const score = result.winner === view.team ? 1 : result.winner === -1 ? 0.5 : 0;
+    return recordResult(view.rivalMmr, score, view.mode, roomMatchId(this.roomLink?.code, view.match, view.seed));
   }
 
   private updateRematchVotes(view: RoomView, run: RoomRun) {
@@ -1252,7 +1255,7 @@ export class Game {
     }
     if (!sess || this.pvp.session !== sess || this.spec !== spec) return;
     const score = winner === me ? 1 : winner === -1 ? 0.5 : 0;
-    const rating = recordResult(sess.oppMmr, score, sess.mode);
+    const rating = recordResult(sess.oppMmr, score, sess.mode, `peer:${sess.conn.connectionId}:${sim.seed}`);
     this.legacyRating = rating;
     this.legacyWinner = winner ?? -1;
     const report = this.panel.querySelector('.match-report');
@@ -1709,7 +1712,8 @@ export class Game {
   }
 
   // ---------------- loop ----------------
-  private frame(wallDt: number) {
+  private frame(rawDt: number) {
+    const wallDt = this.pacer.step(rawDt);
     const dt = wallDt;
     this.juice.update(dt);
     this.sfx.update(dt);
@@ -1725,7 +1729,14 @@ export class Game {
     } else if (this.introT > 0) {
       // VS splash: hold the fight until it's done
       this.introT -= dt;
-      if (this.introT <= 0) this.beginFight();
+      if (this.introT <= 0) {
+        // Offline only: if the heroes' sheets are still loading or uploading, hold the bell a moment
+        // (≤ 1.5 s) so the uploads land here instead of stalling the first seconds of the fight.
+        if (this.scene.warming && this.introHold < 1.5) {
+          this.introHold += dt;
+          this.introT = 1e-3;
+        } else this.beginFight();
+      }
     } else if (this.cutT > 0) {
       // special-move cutscene: time is frozen
       this.cutT -= dt;
@@ -1740,7 +1751,7 @@ export class Game {
         if (this.juice.hitstop > 0) {
           this.juice.hitstop -= dt;
         } else if (!this.sim.over) {
-          this.acc += wallDt * COMBAT_PACE * speed * this.juice.timeScale * this.draftWindDown();
+          this.acc += wallDt * COMBAT_PACE * speed * this.pacer.timeScale(this.juice.timeScale, dt) * this.draftWindDown();
           while (this.acc >= DT && !this.sim.over) {
             const pending = this.sim.pendingDraft;
             if (pending?.live && !this.sim.cinematic) {
@@ -1812,6 +1823,8 @@ export class Game {
       : this.cutMode === 'full' && this.specialCasts[sequence.a] === 1 ? 1.33 : 1.15;
     this.cutscene.sequence(sequence ? this.sim.fighters[sequence.a].def : undefined, ssrZoom > 1, sequence ? sequence.frame / sequence.length : 0);
     this.scene.hudInsets = this.started && !this.replaying ? this.hud.arenaInsets : undefined;
+    // big texture uploads only while nothing is in motion yet (menus, the VS splash, a held intro)
+    this.scene.prefight = !this.started || this.introT > 0;
     this.scene.render(this.sim, alpha, wallDt, simDt || (this.sim.over ? dt * this.juice.timeScale : 0), this.spec.localSide, ssrZoom, Math.max(0, this.sim.t - before), speed);
     this.hud.trackFighters(!!battle && this.introT <= 0 && !this.replaying, this.scene.app.screen,
       idx => this.scene.views[idx]?.root.visible ? this.scene.views[idx].overheadAnchor() : undefined);
@@ -1954,6 +1967,8 @@ export class Game {
         }
       }
       this.trackCard(events, k);
+      // place this event's sounds in the stereo field (its point, else the acting / struck fighter)
+      this.sfx.at?.('x' in e ? e : 'a' in e && typeof e.a === 'number' ? F[e.a] : 'b' in e && typeof e.b === 'number' ? F[e.b] : undefined, this.sim.arenaSize);
       switch (e.type) {
         case 'cinematic':
           if (on && this.cutMode === 'full' && !this.replaying && this.specialCasts[e.a] === 1) {
@@ -1982,7 +1997,7 @@ export class Game {
             const combat = combatArtKey(a.def.id, e.heavy ? 'charge' : 'attack');
             const projectile = [srBasic, art, prop, skillArt, combat].find(key => propTex(key));
             if (style === 'shoot') {
-              this.sfx.fire();
+              this.sfx.shot(a.def.id, e.heavy);
               fx.propPop(propTex(art) && !e.heavy ? art : undefined, origin.x, origin.y, 40, .1, { flip });
               fx.tracer(origin.x, origin.y, x, y, e.heavy ? 0xffbc69 : 0xffefc5, .075,
                 e.heavy && propTex(art) ? art : undefined, true);
@@ -2053,7 +2068,7 @@ export class Game {
           if (specialLanded) this.specialFrames.set(e.a, attacker.stats.specials);
           if (e.skill) view(e.a).skillContact();
           const important = heavy || e.crit || specialLanded;
-          this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill);
+          this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill, e.dmg / Math.max(1, b.maxHp));
           const drawnImpact = on && !e.skill && view(e.a).impactStrip(e.x, y, heavy);
           if (localAction(e.a)) this.manualControls.outcome(e.crit ? 'Critical hit' : e.heavy ? 'Heavy hit' : 'Hit', 'hit', e.dmg);
           if (!this.firstBlood && !this.replaying) {
@@ -2076,6 +2091,7 @@ export class Game {
             j.addHitstop(specialLanded ? .065 : heavy ? .05 : .035);
             j.addTrauma(royale ? .06 : specialLanded ? .17 : .12);
             if (!royale && specialLanded) j.addPunch(.025);
+            else if (!royale && e.crit) j.addPunch(.014); // crits get their own small zoom punch
           }
           if (on && feel) {
             if (!drawnImpact && !e.skill && (!royale || heavy)) fx.propPop(combatArtKey(attacker.def.id, 'impact'), e.x, y, heavy ? 83 : 48, .18, { alpha: .85 });
@@ -2240,7 +2256,8 @@ export class Game {
               this.pending = events.slice(k);
               return;
             }
-            if (mode !== 'off' && live) this.cutscene.enqueueLive(a.def, a.team, mode);
+            // presentation only: rooms/Royale never hold the sim for it (Royale fills the viewport)
+            if (mode !== 'off' && live) this.cutscene.enqueueLive(a.def, a.team, mode, royale);
             if (mode !== 'off' && live && !royale) {
               const chest = view(e.a).point('chest');
               fx.text(chest.x, chest.y - 46 * sc(e.a), e.name,
@@ -2445,9 +2462,12 @@ export class Game {
     const a = F[e.a];
     const h = (i: number) => HEIGHT * this.scene.views[i].visualSize / DEPTH.k;
     const at = (i: number, part: 'tip' | 'hand' | 'shoulder' | 'head' | 'chest' | 'feet') => this.scene.views[i].point(part);
-    const effect = castEffectFor(a.def.id, e);
+    // Gacha device cues carry the tool or evolution id as their prop: they never borrow the owner's skill art
+    const card = e.prop ? FAMILY_BY_ID.get(e.prop) : undefined;
+    const deviceTool = card?.family === 'tool' ? card.id : card?.family === 'evolution' ? card.evolves?.tool : undefined;
+    const effect = deviceTool ? undefined : castEffectFor(a.def.id, e);
     const artKey = effect && skillArtKey(a.def.id, effect);
-    const kit = e.prop && redoKitKey(a.def.id, redoCueName(e.prop));
+    const kit = !deviceTool && e.prop && redoKitKey(a.def.id, redoCueName(e.prop));
     const art = kit && propTex(kit) ? kit : e.prop && propTex(e.prop) ? e.prop : artKey && propTex(artKey) ? artKey : undefined;
     const flip = Math.cos(e.angle) < 0 ? -1 : 1;
     const paint = (x: number, y: number, size: number, duration: number, layer: 'under' | 'over' = 'over') =>
@@ -2583,8 +2603,9 @@ export class Game {
       case 'bolt':
         this.sfx.thunder();
         if (!paint(e.x, e.y - h(e.b) - 64, 184, .27)) fx.bolt(e.x, e.y - h(e.b));
-        this.hud.flash(0.35, 90);
-        j.addTrauma(0.3);
+        // a Junction Box strike repeats every few seconds per fighter: no full-screen flash for it
+        if (!deviceTool) this.hud.flash(0.35, 90);
+        j.addTrauma(deviceTool ? 0.12 : 0.3);
         break;
       case 'blackout':
         fx.darkness(-400, -500, this.sim.arenaSize + 800, this.sim.arenaSize + 900, e.dur);
@@ -2601,6 +2622,15 @@ export class Game {
         j.addTrauma(0.25);
         break;
       case 'shot': {
+        if (deviceTool) {
+          // from the device itself (turret muzzle, drone), never from the owner's weapon
+          const tool = TOOLS.findIndex(t => t.id === deviceTool) + 1;
+          const o = this.scene.deviceMuzzle(e.a, tool, e.x, e.y) ?? { x: e.x, y: e.y - 30 / DEPTH.k };
+          const c = at(e.b, 'chest');
+          this.sfx.whoosh(false, 0.3);
+          fx.deviceShot(o.x, o.y, c.x, c.y, e.color ?? 0xffffff, e.dur || 0.12, deviceTool === 'nail-turret');
+          break;
+        }
         const drone = e.prop === 'sr-drone-bolt' || e.prop === 'sr-drone-bolt-amber';
         const o = drone ? { x: e.x, y: e.y - 58 / DEPTH.k } : at(e.a, 'tip');
         const c = at(e.b, 'chest');

@@ -180,6 +180,48 @@ describe('Aram · Sculptor', () => {
     expect(live(sim, 'ssr2-blocks')).toHaveLength(0);
     expect(owner.kit.s2Stone).toBe(2);
   });
+
+  it('Masterpiece is arena-wide: every Royale rival, anywhere, is chiseled, busted and shattered exactly once', () => {
+    const ids = ['chef', 'waiter', 'fisher'];
+    const sim = new Sim([[byId('sculptor')!], ...ids.map(id => [{ ...byId(id)!, evasion: 0, blockChance: 0 }])], 9,
+      { royale: true, manual: [0, 1, 2, 3], arenaSize: 1000 });
+    const [owner, ...rivals] = sim.fighters;
+    Object.assign(owner, { x: 100, y: 100, vx: 0, vy: 0, critChance: 0, targetIdx: rivals[0].idx });
+    // far apart, in opposite corners of the arena
+    const spots = [[880, 120], [140, 880], [860, 860]];
+    rivals.forEach((r, i) => Object.assign(r, { x: spots[i][0], y: spots[i][1], vx: 0, vy: 0 }));
+    const hold = () => {
+      freeze(owner, ...rivals)();
+      for (const f of sim.fighters) f.vx = f.vy = 0;
+      // other rivals must not hit each other, so only Aram's hits count
+      for (const r of rivals) r.targetIdx = owner.idx;
+    };
+    special(sim, owner);
+    expect(live(sim, 'ssr2-blocks')).toHaveLength(3);
+    const events = stepFor(sim, 1.6, hold);
+    for (const r of rivals) {
+      // chisel 70% + shatter; no double hits from overlapping beats
+      expect(hits(events, owner, r), r.def.id).toHaveLength(2);
+      expect(statusOn(events, r, 'stun'), r.def.id).toBe(true);
+    }
+    expect(noted(events, 'UNFINISHED')).toBe(false);
+  });
+
+  it('Masterpiece keeps going on the rivals that remain when one is lost', () => {
+    const sim = new Sim([[byId('sculptor')!], [{ ...byId('chef')!, evasion: 0 }], [{ ...byId('waiter')!, evasion: 0 }]], 9,
+      { royale: true, manual: [0, 1, 2], arenaSize: 1000 });
+    const [owner, a, b] = sim.fighters;
+    Object.assign(owner, { x: 100, y: 100, critChance: 0, targetIdx: a.idx });
+    Object.assign(a, { x: 880, y: 120 });
+    Object.assign(b, { x: 140, y: 880 });
+    special(sim, owner);
+    vanish(sim, a);
+    const events = stepFor(sim, 1.7, () => { freeze(owner, a, b)(); for (const f of sim.fighters) f.vx = f.vy = 0; });
+    expect(hits(events, owner, a)).toHaveLength(0);
+    expect(hits(events, owner, b)).toHaveLength(2);
+    expect(noted(events, 'UNFINISHED')).toBe(false);
+    expect(live(sim, 'ssr2-blocks')).toHaveLength(0);
+  });
 });
 
 describe('Nadeesha · Inventor', () => {

@@ -32,6 +32,10 @@ const PROC_CALLOUT: Record<string, [string, CardCallout['tone'], string]> = {
   'rubber-mats': ['BROKE FREE', 'heal', 'breakouts'],
   'grip-tape': ['GRIP', 'dmg', 'crowd-control strikes'],
 };
+/** instant bonus cards: the moment they land (heals and shields are called out by their numbers) */
+const BONUS_CALLOUT: Record<string, string> = {
+  payday: '+30 RAGE', 'fresh-start': 'CLEANSED', 'spare-parts': 'ALL DEVICES', 'pep-rally': 'RALLY', 'safety-briefing': 'SHIELD UP',
+};
 /** tools whose firing is the moment to call out */
 const FIRE_CALLOUT: Record<string, string> = {
   'wall-clock': 'TIME STOP', 'overtime-clock': 'TIME STOP', megaphone: 'SHOUT', 'rally-speaker': 'SHOUT',
@@ -86,6 +90,7 @@ export class CardLedger {
           this.add(team, e.id, 'procs', 1);
           if (SHIELD_TOOLS.has(e.id)) this.lastShield.set(e.a, { id: e.id, t: this.sim.t });
           if (HEAL_TOOLS.has(e.id)) this.healNow.set(e.a, { id: e.id, tick: this.sim.tick });
+          if (BONUS_CALLOUT[e.id]) return this.say(e.a, e.id, BONUS_CALLOUT[e.id], 'proc');
         }
         return null;
       }

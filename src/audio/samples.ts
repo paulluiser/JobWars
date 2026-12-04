@@ -1,30 +1,54 @@
 /**
  * Recorded sound-effect player (public/sfx, built by `npm run sfx`). Loads the manifest, decodes
- * every clip in the background once audio is unlocked, and plays them with slight pitch/volume
- * variation so repeats don't sound copy-pasted. `play` returns false when a clip isn't ready,
- * so the caller can fall back to its procedural sound.
+ * every clip in the background once audio is unlocked, and plays them through the mixer.
+ * `play` returns false when a clip isn't ready, so the caller can fall back to its procedural sound.
+ *
+ * Anti-repetition: a list of variants is played round-robin in random order (never the same one
+ * twice in a row), every play gets a little pitch and level drift, the same cue can't retrigger
+ * within a few ms (machine-gunning), and each clip has at most a few voices: a fourth steals the
+ * oldest with a quick fade.
  */
+import { Mixer, type Bus, type Place } from './mixer';
+
 const BASE = `${import.meta.env.BASE_URL}sfx/`;
 
 export interface PlayOpts {
   vol?: number;
   rate?: number;
-  /** ± random pitch spread (default 0.06) */
+  /** ± random pitch spread (default 0.045) */
   vary?: number;
   delay?: number;
+  /** where it happened (world sounds) */
+  place?: Place;
+  bus?: Bus;
+  /** extra reverb send, 0..1 */
+  verb?: number;
+  /** minimum gap before the same cue may sound again (s, default 0.035) */
+  gap?: number;
 }
+
+interface Voice {
+  key: string;
+  src: AudioBufferSourceNode;
+  g: GainNode;
+  t: number;
+}
+
+/** voices allowed per clip */
+const PER_KEY = 3;
+/** recorded voices allowed in total */
+const MAX_VOICES = 36;
 
 export class Samples {
   private buffers = new Map<string, AudioBuffer>();
   private keys = new Set<string>();
-  private out: GainNode;
-  /** last time each key played, to thin out machine-gun repeats */
+  /** last time each cue played, to thin out machine-gun repeats */
   private last = new Map<string, number>();
+  /** last variant picked from each list (round-robin without repeats) */
+  private prev = new Map<string, string>();
+  private active: Voice[] = [];
 
-  constructor(private ctx: AudioContext, dest: AudioNode) {
-    this.out = ctx.createGain();
-    this.out.gain.value = 0.9;
-    this.out.connect(dest);
+  constructor(private ctx: AudioContext, private mix: Mixer) {
     void this.load();
   }
 
@@ -35,7 +59,7 @@ export class Samples {
       const m = (await res.json()) as { keys: string[] };
       m.keys.forEach((k) => this.keys.add(k));
       // most-used combat sounds first, then the rest
-      const first = m.keys.filter((k) => /^(punch|whoosh|swoosh|kick|sword|cloth|bone)/.test(k));
+      const first = m.keys.filter((k) => /^(punch|whoosh|swoosh|kick|sword|cloth|bone|ui)/.test(k));
       for (const k of [...first, ...m.keys.filter((k) => !first.includes(k))]) await this.decode(k);
     } catch {}
   }
@@ -52,9 +76,24 @@ export class Samples {
     return this.buffers.has(k);
   }
 
-  /** Play one clip; a list picks one at random. */
+  /** a variant from the list: loaded ones only, random, never the one played last time */
+  private pick(list: readonly string[], id: string) {
+    const ready = list.filter((k) => this.buffers.has(k));
+    if (!ready.length) {
+      list.forEach((k) => this.keys.has(k) && void this.decode(k));
+      return list[0];
+    }
+    const prev = this.prev.get(id);
+    const pool = ready.length > 1 ? ready.filter((k) => k !== prev) : ready;
+    const key = pool[Math.floor(Math.random() * pool.length)];
+    this.prev.set(id, key);
+    return key;
+  }
+
+  /** Play one clip; a list picks one variant. */
   play(k: string | readonly string[], o: PlayOpts = {}): boolean {
-    const key = typeof k === 'string' ? k : k[Math.floor(Math.random() * k.length)];
+    const id = typeof k === 'string' ? k : k.join('|');
+    const key = typeof k === 'string' ? k : this.pick(k, id);
     if (!key) return false;
     const buf = this.buffers.get(key);
     if (!buf) {
@@ -62,18 +101,52 @@ export class Samples {
       return false;
     }
     const now = this.ctx.currentTime;
-    // the same clip twice within 40 ms just doubles the volume: skip it
-    if ((this.last.get(key) ?? -1) > now - 0.04) return true;
-    this.last.set(key, now);
+    // the same cue twice within a few ms just doubles the volume: skip it
+    if ((this.last.get(id) ?? -1) > now - (o.gap ?? 0.035)) return true;
+    const vol = (o.vol ?? 1) * Mixer.distance(o.place);
+    if (!(vol > 0.001) || !Number.isFinite(vol)) return true;
+    this.last.set(id, now);
+
+    // voice limits: steal the oldest of this clip, then the oldest overall
+    const same = this.active.filter((v) => v.key === key);
+    if (same.length >= PER_KEY) this.steal(same[0]);
+    if (this.active.length >= MAX_VOICES) this.steal(this.active[0]);
+
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    const vary = o.vary ?? 0.06;
-    src.playbackRate.value = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * vary);
+    const vary = o.vary ?? 0.045;
+    const rate = (o.rate ?? 1) * (1 + (Math.random() * 2 - 1) * vary);
+    src.playbackRate.value = Math.max(0.25, Math.min(4, rate));
     const g = this.ctx.createGain();
-    g.gain.value = (o.vol ?? 1) * (1 + (Math.random() * 2 - 1) * 0.08);
-    src.connect(g).connect(this.out);
-    src.start(now + (o.delay ?? 0));
+    // ±1 dB level drift
+    g.gain.value = vol * (1 + (Math.random() * 2 - 1) * 0.11);
+    src.connect(g);
+    const extra = this.mix.route(g, o.bus ?? 'world', o.place, o.verb ?? 0);
+    const v: Voice = { key, src, g, t: now };
+    this.active.push(v);
+    this.mix.voices++;
+    src.onended = () => {
+      const i = this.active.indexOf(v);
+      if (i >= 0) this.active.splice(i, 1);
+      this.mix.voices--;
+      src.disconnect();
+      g.disconnect();
+      extra.forEach((n) => n.disconnect());
+    };
+    src.start(now + Math.max(0, o.delay ?? 0));
     return true;
+  }
+
+  /** fade a voice out fast and let it end */
+  private steal(v: Voice) {
+    const i = this.active.indexOf(v);
+    if (i >= 0) this.active.splice(i, 1);
+    const t = this.ctx.currentTime;
+    try {
+      v.g.gain.cancelScheduledValues(t);
+      v.g.gain.setTargetAtTime(0, t, 0.008);
+      v.src.stop(t + 0.05);
+    } catch {}
   }
 
   /** Play several layers together; true if at least one played. */

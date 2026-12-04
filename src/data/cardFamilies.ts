@@ -126,6 +126,9 @@ const classUpdates: Record<string, Pick<Card, 'simple' | 'detailed' | 'aug'>> = 
   bulwark: { simple: 'Take less damage and recover guard faster.', detailed: '+20% DEF, +8 percentage points block and +50% guard regen.', aug: { def: .20, block: .08, guardRegenMul: 1.50 } },
   'eagle-eye': { simple: 'Longer reach, better aim, stronger devices.', detailed: '+15% reach, +8 percentage points accuracy and +15% device damage.', aug: { range: .15, acc: .08, deviceDmg: 1.15 } },
   'field-medic': { simple: 'Recover health over time and heal more with devices.', detailed: 'Regenerates 0.4% max HP per second. Active skills heal 4% max HP. Healing devices heal 20% more.', aug: { regen: .004, healOnCast: .04 } },
+  // Dr. Hyde's skills deal no direct damage (an armor-breaking acid zone and a self-buff), so the legacy
+  // "+50% skill damage" did nothing; the Gacha version speeds up the experiments instead
+  'unstable-formula': { simple: 'Scientist only: experiments come back sooner.', detailed: 'Scientist card. Active cooldown −20%, +6% max HP.', aug: { cdMul: 0.8, hpMul: 1.06 } },
   'mind-games': { simple: 'Build rage faster and keep rivals controlled longer.', detailed: '+35% rage gain, −15% active cooldown and +10% outgoing crowd-control duration.', aug: { rageMul: 1.35, cdMul: .85, ccPower: 1.10 } },
 };
 
@@ -153,7 +156,7 @@ const newSignatures = [
   signature('stage-magician', 'second-act', 'Second Act', '🎩', 'Forms last longer and changing forms grants Haste.', 'Each form lasts 2 s longer. Each form change grants Haste for 1.5 s.'),
   signature('drone-operator', 'spare-rotor', 'Spare Rotor', '🛸', 'Field one more kit drone with stronger bolts.', 'Kit drone cap increases to 3 and their bolts deal 10% more damage. The Pursuit Drone tool counts separately.'),
   signature('puppeteer', 'reinforced-strings', 'Reinforced Strings', '🧵', 'Your puppets have more health and sweep a larger area.', 'Puppets gain 35% HP. The Final Act warning radius increases by 10%.', {}, 'special-icon'),
-  signature('observatory-keeper', 'clear-skies', 'Clear Skies', '🌠', 'Store another star and keep stellar cores on the field longer.', 'Star cap increases to 4. Falling Star’s core lasts 2 s longer.'),
+  signature('observatory-keeper', 'clear-skies', 'Clear Skies', '🌠', 'Falling Star counts an extra star and its core stays longer.', 'Falling Star counts one more stored star (wider and harder) and the star cap rises to 4. Its core lasts 2 s longer.'),
   signature('paleontologist', 'field-season', 'Field Season', '🦴', 'Unearth another fossil and deal more damage with Fossil Stampede.', 'Unearth creates one additional fossil. Fossil Stampede deals 15% more damage.', {}, 'special-icon'),
   signature('meteorologist', 'front-line', 'Front Line', '🌦️', 'Rain lasts longer and your crowd control lasts longer.', 'Rain zones last 2 s longer. +12% outgoing crowd-control duration.', { ccPower: 1.12 }),
   signature('royal-guard', 'standard-bearer', 'Standard Bearer', '🚩', 'Gain defense while mounted and stronger Royal Charge knockback.', '+15% DEF while mounted. Royal Charge knockback increases by 20%.', {}, 'special-icon'),

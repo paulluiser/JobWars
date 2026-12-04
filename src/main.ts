@@ -194,11 +194,14 @@ panelEl.addEventListener('change', (e) => {
 
 document.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
-  // every button clicks; mode tabs and Fight/Watch get their own sounds
+  // every button clicks; mode tabs, Fight/Watch, Back and hero / card picks get their own sounds
   const b = t.closest('button');
   if (b) {
     game.sfx.init();
-    game.sfx.ui(b.matches('[data-sel="go"], [data-b="watch"], [data-b="again"]') ? 'go' : b.matches('[data-mode], [data-tformat], [data-tsize]') ? 'tab' : 'click');
+    game.sfx.ui(b.matches('[data-sel="go"], [data-b="watch"], [data-b="again"], [data-m="ready"], [data-m="play"]') ? 'go'
+      : b.matches('[data-back], [data-sel="back"], [data-m="leave"], .back, .dr-back') ? 'back'
+      : b.matches('[data-fighter], [data-pick], [data-card], [data-slot]') ? 'pick'
+      : b.matches('[data-mode], [data-tformat], [data-tsize]') ? 'tab' : 'click');
   }
   const pref = t.closest<HTMLButtonElement>('button[data-pref]');
   if (pref && panelEl.contains(pref)) setPreference(pref.dataset.pref as keyof SettingsView, pref.dataset.v!);

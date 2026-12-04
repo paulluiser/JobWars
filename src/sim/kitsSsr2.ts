@@ -311,41 +311,68 @@ const sculptor: Kit = {
     castTime: .55,
     cast(sim, f, foe) {
       if (!foe) return;
-      const at = spot(foe);
-      // beat 1: marble blocks rise around the rival
-      const blocks = object(sim, f, 'ssr2-blocks', at, 80, 1.6);
-      sim.warnArea(f, at.x, at.y, 80, .5);
-      sequence(sim, f, foe, [
-        [.5, () => {
-          // beat 2: the chisel strike; the blocks crumble inward and pull rivals to the centre
-          cue(sim, f, 'ssr2-chisel-spark', at, .3);
-          for (const rival of sim.enemiesOf(f)) {
-            if (!inArea(at, rival, 80)) continue;
-            sim.skillHit(f, rival, .7, { knock: 0, canCrit: false });
-            if (!sim.armored(rival) && !sim.has(rival, 'root')) moveTo(sim, rival, toward(rival, heading(rival, at), Math.min(40, gap(rival, at))));
-          }
-        }],
-        [.85, () => {
-          // beat 3: the rival is left as a marble bust
-          if (!inArea(at, foe, 110)) return;
-          f.kit.s2Bust = foe.idx + 1;
-          cue(sim, f, 'ssr2-marble-bust', foe, .5);
-          sim.applyStun(foe, 1, f.idx);
-        }],
-        [1.35, () => {
-          // beat 4: the bust shatters; every stone pip of Patina adds 15% and is spent
-          const stone = f.kit.s2Stone ?? 0;
-          f.kit.s2Stone = 0;
-          anchor(sim, f);
+      // Masterpiece is arena-wide: blocks rise around every valid rival, wherever it stands (the primary target first).
+      // Each rival is sculpted once: one chisel hit, one bust, one shatter. A lost rival's blocks crumble; when every
+      // rival is lost the cancel state plays once and Patina is kept.
+      const rivals = [foe, ...sim.enemiesOf(f).filter(r => r !== foe)].filter(r => !targetLost(sim, f, r));
+      const marks = rivals.map(rival => {
+        const at = spot(rival);
+        // beat 1: marble blocks rise around the rival
+        const blocks = object(sim, f, 'ssr2-blocks', at, 80, 1.6);
+        sim.warnArea(f, at.x, at.y, 80, .5);
+        return { rival, at, blocks, lost: false };
+      });
+      let over = false;
+      const beat = (at: number, run: (live: typeof marks) => void) => sim.afterCast(f, at, () => {
+        if (over) return;
+        for (const m of marks) if (!m.lost && targetLost(sim, f, m.rival)) {
+          m.lost = true;
+          expireHazard(sim, m.blocks);
+        }
+        const live = marks.filter(m => !m.lost);
+        if (!live.length) {
+          over = true;
           f.kit.s2Bust = 0;
-          cue(sim, f, 'ssr2-marble-shards', foe, .4);
-          sim.skillHit(f, foe, 1 + .15 * stone, { knock: 300, canCrit: false });
-          for (const rival of sim.enemiesOf(f)) if (rival !== foe && inArea(foe, rival, 90)) sim.skillHit(f, rival, .4, { knock: 160, canCrit: false });
-        }],
-      ], () => {
-        expireHazard(sim, blocks);
+          cancelCue(sim, f, 'UNFINISHED');
+          return;
+        }
+        run(live);
+      });
+      beat(.5, live => {
+        // beat 2: the chisel strikes; the blocks crumble inward and pull rivals to their centre (one hit per rival)
+        for (const m of live) cue(sim, f, 'ssr2-chisel-spark', m.at, .3);
+        for (const rival of sim.enemiesOf(f)) {
+          const m = live.find(k => inArea(k.at, rival, 80));
+          if (!m) continue;
+          sim.skillHit(f, rival, .7, { knock: 0, canCrit: false });
+          if (!sim.armored(rival) && !sim.has(rival, 'root')) moveTo(sim, rival, toward(rival, heading(rival, m.at), Math.min(40, gap(rival, m.at))));
+        }
+      });
+      beat(.85, live => {
+        // beat 3: each rival still near its blocks is left as a marble bust
+        for (const m of live) {
+          if (!inArea(m.at, m.rival, 110)) continue;
+          if (m.rival === foe) f.kit.s2Bust = foe.idx + 1;
+          cue(sim, f, 'ssr2-marble-bust', m.rival, .5);
+          sim.applyStun(m.rival, 1, f.idx);
+        }
+      });
+      beat(1.35, live => {
+        // beat 4: every bust shatters; each stone pip of Patina adds 15% to every shatter and is spent once
+        const stone = f.kit.s2Stone ?? 0;
+        f.kit.s2Stone = 0;
+        anchor(sim, f);
         f.kit.s2Bust = 0;
-        cancelCue(sim, f, 'UNFINISHED');
+        const shattered = new Set(live.map(m => m.rival));
+        for (const m of live) {
+          cue(sim, f, 'ssr2-marble-shards', m.rival, .4);
+          sim.skillHit(f, m.rival, 1 + .15 * stone, { knock: 300, canCrit: false });
+        }
+        // shards hit other rivals near a bust, once each
+        for (const rival of sim.enemiesOf(f)) {
+          if (shattered.has(rival) || !live.some(m => inArea(m.rival, rival, 90))) continue;
+          sim.skillHit(f, rival, .4, { knock: 160, canCrit: false });
+        }
       });
     },
   },

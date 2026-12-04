@@ -688,6 +688,31 @@ export class Fx {
   // ---------------- M4 generic cues ----------------
 
   /** Projectile tracer from (x0,y0) to (x1,y1): a bright streak that travels, then a pop. */
+  /** clock for the Gacha device spark budget */
+  private clock = 0;
+  private deviceSparkTimes: number[] = [];
+
+  /**
+   * A Gacha device shot (turret nail, drone bolt, bumper spark): a slim tracer from the device's own
+   * muzzle, a small muzzle flash, and an impact puff. Impact puffs are capped (at most 6 in any
+   * 0.35 s) so several turrets and drones at once in Tag or Royale never fog the fighters.
+   */
+  deviceShot(x0: number, y0: number, x1: number, y1: number, color: number, dur = 0.12, flash = false) {
+    this.timedGfx(dur + 0.06, this.over, (p, g) => {
+      const t = Math.min(1, p * 1.3);
+      const hx = x0 + (x1 - x0) * t, hy = y0 + (y1 - y0) * t;
+      const tx = x0 + (x1 - x0) * Math.max(0, t - 0.3), ty = y0 + (y1 - y0) * Math.max(0, t - 0.3);
+      g.clear().moveTo(tx, ty).lineTo(hx, hy).stroke({ width: 3.5, color, alpha: 0.85 * (1 - p * 0.5) });
+      g.moveTo(tx, ty).lineTo(hx, hy).stroke({ width: 1.5, color: 0xffffff, alpha: 1 - p * 0.5 });
+      g.circle(hx, hy, 3.5).fill({ color: 0xffffff, alpha: 1 - p * 0.3 });
+      if (flash && p < 0.4) g.circle(x0, y0, 3 + 8 * (1 - p / 0.4)).fill({ color: 0xfff1b8, alpha: 0.9 * (1 - p / 0.4) });
+    }, true);
+    this.deviceSparkTimes = this.deviceSparkTimes.filter(at => at > this.clock - 0.35);
+    if (this.deviceSparkTimes.length >= 6) return;
+    this.deviceSparkTimes.push(this.clock);
+    this.burstRing(x1, y1, 3, color, 220, 6);
+  }
+
   tracer(x0: number, y0: number, x1: number, y1: number, color: number, dur = 0.15, prop?: string, straight = false) {
     const tex = propTex(prop);
     if (tex) {
@@ -883,6 +908,7 @@ export class Fx {
   }
 
   update(dt: number, simDt = dt) {
+    this.clock += dt;
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;

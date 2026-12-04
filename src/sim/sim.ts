@@ -46,9 +46,13 @@ export interface SkillHitOpts {
   /** can the target's evasion roll avoid it? (actives: yes, specials: no) */
   dodgeable?: boolean;
   canCrit?: boolean;
+  /** a tick, echo, turret shot or zone pulse: never spends "next hero skill hit" passives (Hard Hat, Objection) */
+  tick?: boolean;
   /** knockback impulse along the direction (default: away from the caster) */
   knock?: number;
   dir?: { x: number; y: number };
+  /** where the hit comes from (a placed device such as a turret) instead of the attacker's body */
+  from?: { x: number; y: number };
   /** a guaranteed crit (X-Ray Technician's fracture point) */
   crit?: boolean;
   stun?: number;
@@ -540,8 +544,8 @@ export class Sim {
     return f.def.evasion + f.aug.eva + (kitOf(f).evasionBonus?.(this, f) ?? 0) + deviceEvasion(this, f);
   }
 
-  critOf(f: Fighter) {
-    return f.def.critChance + f.aug.crit + (kitOf(f).critBonus?.(this, f) ?? 0);
+  critOf(f: Fighter, target?: Fighter) {
+    return f.def.critChance + f.aug.crit + (kitOf(f).critBonus?.(this, f, target) ?? 0);
   }
 
   /** untouchable right now (burrowed, invulnerable) */
@@ -706,6 +710,9 @@ export class Sim {
       }
     }
   }
+
+  /** true while skillHit resolves a tick (opts.tick): "next skill hit" passives ignore it */
+  skillChip = false;
 
   private updateHazards() {
     for (const h of this.hazards) {
@@ -1122,7 +1129,9 @@ export class Sim {
         f.vx = vx;
         f.vy = vy;
       }
-      if (impact > C.wallSlamSpeed) {
+      // a slam needs knockback: a fighter cruising at its own speed (fast jobs with Haste or speed cards)
+      // only bounces, instead of stunning and hurting itself on every wall
+      if (impact > Math.max(C.wallSlamSpeed, this.cruise(f) * 1.1)) {
         const dmg = Math.round(f.maxHp * 0.025 + impact * 0.035);
         this.emit({ type: 'wallSlam', b: f.idx, dmg, x: f.x - nx * r, y: f.y - ny * r, nx, ny });
         this.damage(f, dmg, -1);
@@ -1220,7 +1229,7 @@ export class Sim {
 
   // ---------- combat ----------
 
-  private hitPoint(a: Fighter, b: Fighter) {
+  private hitPoint(a: { x: number; y: number }, b: Fighter) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const d = dhypot(dx, dy) || 0.001;
     const ux = dx / d, uy = dy / d;
@@ -1362,6 +1371,8 @@ export class Sim {
       return;
     }
 
+    // swing resources (Watch, prints, sugar, guaranteed crits) are only spent when the swing lands: block / parry restore them
+    const kitBefore = { ...a.kit };
     const bonus = followUp?.power ?? kit.strikeBonus?.(this, a, b, heavy) ?? 1;
     let dmg = this.atkOf(a) * (heavy ? a.def.chargeMult : 1) * bonus * (100 / (100 + this.defOf(b))) * rng.range(0.92, 1.08);
     // Sharp Eye: every Nth basic attack that connects is a weak-spot crit
@@ -1374,7 +1385,7 @@ export class Sim {
         this.cardProc(a, 'critEvery', 'sharp-eye', b.idx);
       }
     }
-    const crit = !followUp && (weakSpot || !!kit.forceCrit?.(this, a) || rng.chance(this.critOf(a)));
+    const crit = !followUp && (weakSpot || !!kit.forceCrit?.(this, a, b) || rng.chance(this.critOf(a, b)));
     if (crit) dmg *= C.critMult + a.aug.critDmg + (weakSpot ? 1 : 0);
     // Running Shoes: the hit after a dash lands harder
     if (!followUp && a.augS.dashHit) {
@@ -1396,6 +1407,7 @@ export class Sim {
         return;
       }
       if (rng.chance(b.def.parryShare * (kitOf(b).parryMul ?? 1))) {
+        Object.assign(a.kit, kitBefore);
         b.stats.parries++;
         kitOf(b).onParryOrDodge?.(this, b);
         b.guard = Math.min(C.guardMax, b.guard + 10);
@@ -1412,6 +1424,7 @@ export class Sim {
         if (!forced) this.trackFollowUp(a, b, 'blocked');
         return;
       }
+      Object.assign(a.kit, kitBefore);
       b.stats.blocks++;
       kitOf(b).onBlock?.(this, b);
       const chip = Math.max(1, Math.round(dmg * C.blockChip));
@@ -1494,9 +1507,9 @@ export class Sim {
     kitOf(b).onDodge?.(this, b, a);
   }
 
-  skillDodged(a: Fighter, b: Fighter): boolean {
+  skillDodged(a: Fighter, b: Fighter, from: { x: number; y: number } = a): boolean {
     if (b.state === 'stun' || b.state === 'stagger' || b.state === 'charge' || !this.rng.chance(this.evasionOf(b))) return false;
-    const { ux, uy } = this.hitPoint(a, b);
+    const { ux, uy } = this.hitPoint(from, b);
     this.dodge(a, b, ux, uy);
     return true;
   }
@@ -1506,16 +1519,18 @@ export class Sim {
    */
   skillHit(a: Fighter, b: Fighter, pct: number, opts: SkillHitOpts = {}): boolean {
     if (!this.alive(b) || !this.alive(a) || this.untargetable(b) || this.battlefield(b) !== this.battlefield(a)) return false;
-    const { ux, uy, hx, hy } = this.hitPoint(a, b);
+    const { ux, uy, hx, hy } = this.hitPoint(opts.from ?? a, b);
     const device = opts.source === 'device';
     const special = a.kit.specialPinTarget === b.idx && a.kit.specialPinUntil + DT >= this.t;
-    if (device && opts.dodgeable && this.skillDodged(a, b)) return false;
+    if (device && opts.dodgeable && this.skillDodged(a, b, opts.from)) return false;
     if (!device && special) a.kit.specialLanded = 1;
     const def = this.defOf(b) * (1 - (opts.pierce ?? 0));
     let dmg = this.atkOf(a, device ? a.def.atk : a.def.skillAtk, !device) * pct * (100 / (100 + def)) * this.rng.range(0.95, 1.05);
+    // chip damage (turret ticks, zone pulses, echoes, beats) is not a "hero skill hit": it never spends Hard Hat or Objection
     if (!device) {
+      this.skillChip = !!opts.tick;
       dmg *= kitOf(b).skillTakenMul?.(this, b, a) ?? 1;
-      if (!opts.sure && kitOf(b).mitigateSkill?.(this, b, a)) dmg *= .55;
+      if (!this.skillChip && !opts.sure && kitOf(b).mitigateSkill?.(this, b, a)) dmg *= .55;
     }
     const crit = !!opts.crit || (opts.canCrit !== false && this.rng.chance(this.critOf(a)));
     if (crit) dmg *= C.critMult + a.aug.critDmg;
@@ -1650,6 +1665,12 @@ export class Sim {
       f.statuses = [];
       f.special = 'locked';
       f.rage = 0;
+      // a knocked-out fighter's own hazards (zones, walls, turrets, crops, summons) end with them
+      for (const h of this.hazards) {
+        if (h.owner !== f.idx || h.dead) continue;
+        h.dead = true;
+        this.emit({ type: 'hazard', action: 'expire', id: h.id, kind: h.kind, x: h.x, y: h.y });
+      }
       this.emit(source !== f.idx && this.fighters[source]
         ? { type: 'ko', b: f.idx, by: source }
         : { type: 'ko', b: f.idx });

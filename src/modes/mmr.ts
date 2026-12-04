@@ -6,6 +6,8 @@
  * Note: PvP is peer-to-peer with no server, so the rating lives in this browser (localStorage).
  * It's honest-play matchmaking, not an anti-cheat ladder.
  */
+import { PVP_MODES, type PvpMode } from '../net/pvpModes';
+
 export interface Profile {
   mmr: number;
   wins: number;
@@ -13,6 +15,8 @@ export interface Profile {
   draws: number;
   peak: number;
   history: { at: number; mode: string; result: 'W' | 'L' | 'D'; delta: number; opp: number }[];
+  /** rating movement already applied per match id, newest first: a repeated or replayed result reuses it */
+  applied?: { id: string; before: number; after: number }[];
 }
 
 export const RANKS = [
@@ -57,9 +61,27 @@ export interface RatingChange {
   after: number;
 }
 
-/** Record a finished PvP match and return its applied rating movement. */
-export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string): RatingChange {
+/** How a match report shows rating: a confirmed movement, an unranked match, or a rating with no known movement. */
+export type ReportRating = RatingChange | { after: number } | 'unranked';
+
+const APPLIED_KEEP = 50;
+
+/** Ranked PvP: auto Duel and Tag Team (Classic and Gacha). Battle Royale and manual modes are unranked. */
+export const isRankedPvp = (mode: PvpMode) => !PVP_MODES[mode].royale && !PVP_MODES[mode].manual;
+
+/** One room match: the room code, its match counter and seed survive reconnects and repeated result messages. */
+export const roomMatchId = (code: string | undefined, match: number, seed: number) => `room:${code ?? '-'}:${match}:${seed}`;
+
+/**
+ * Record a finished PvP match and return its applied rating movement. With a match id the update is
+ * idempotent: a repeated result message, a reconnect or a re-rendered report returns the movement that
+ * was already applied for that match instead of applying it again.
+ */
+export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string, matchId?: string): RatingChange {
   const p = loadProfile();
+  const applied = Array.isArray(p.applied) ? p.applied : [];
+  const done = matchId ? applied.find((entry) => entry?.id === matchId) : undefined;
+  if (done && Number.isFinite(done.before) && Number.isFinite(done.after)) return { before: done.before, after: done.after };
   const games = p.wins + p.losses + p.draws;
   const before = p.mmr;
   p.mmr = Math.max(0, before + delta(before, opp, score, games));
@@ -70,6 +92,7 @@ export function recordResult(opp: number, score: 0 | 0.5 | 1, mode: string): Rat
   else p.draws++;
   p.history.unshift({ at: Date.now(), mode, result: score === 1 ? 'W' : score === 0 ? 'L' : 'D', delta: d, opp });
   p.history = p.history.slice(0, 30);
+  if (matchId) p.applied = [{ id: matchId, before, after: p.mmr }, ...applied.filter((entry) => entry?.id !== matchId)].slice(0, APPLIED_KEEP);
   save(p);
   return { before, after: p.mmr };
 }

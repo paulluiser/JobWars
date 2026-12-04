@@ -37,4 +37,15 @@ Optional `sr2-identity.png` uses a 2 × 2 grid for avatar, headbust, knockout an
 - `orbit-deck.png` is a standalone dark-slate arena with brass trim, a planet and measured combat floor. It is selectable in the normal arena list. Floor calibration lives in `art/rig.json`.
 - `moon-crater.png` is natural lunar regolith with an irregular crater rim and distant Earth. It is the temporary scenery for Low Orbit. The original camera coordinates and combat boundaries are maintained during the transition.
 
+### Moon crater: dedicated orientation paintings (missing)
+
+Today only the square `moon-crater.png` (1254 x 1254) exists, so full-bleed layouts mirror it outward. Painted variants are still needed, matching the other arenas' `-landscape` / `-portrait` convention (same perspective, rim and Earth as `moon-crater.png`; attach it plus a shipped arena landscape/portrait as references):
+
+| File (`art/raw/arena-special/`) | Orientation | Size | Content |
+|---|---|---|---|
+| `moon-crater-landscape.png` | landscape | 2560 x 1440 | Natural lunar regolith. Irregular crater rim framing a clear central combat floor (same floor rect proportions as the other `-landscape` paintings, about x .315 y .25 w .37 h .55). Distant Earth over the rear rim, stars above. No characters, no UI, no text. |
+| `moon-crater-portrait.png` | portrait | 1440 x 2560 | Same scene recomposed tall: Earth and stars in the upper band, rim behind the floor, regolith foreground below (floor rect about x .17 y .36 w .65 h .31). No characters, no UI, no text. |
+
+After ingest, register both in `public/art/manifest.json` props (`sr-moon-crater-landscape`, `sr-moon-crater-portrait`) and the floor rects in `art/rig.json`; the renderer (`drawLunarBackdrop` in `src/render/scene.ts`) must then be pointed at them per layout.
+
 Run `npm run art` and inspect the frames in motion. Verify the mounted Guard at arena scale, both side perspectives of Low Orbit, and the standalone Orbital Deck.

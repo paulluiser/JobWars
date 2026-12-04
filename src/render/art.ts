@@ -1,4 +1,4 @@
-import { Assets, Rectangle, Texture } from 'pixi.js';
+import { Assets, Rectangle, Texture, type TextureSource } from 'pixi.js';
 import { redoKitAlias, redoKitKey } from './redoKit';
 import { skillArtKey, type SkillSheet } from './skillSheet';
 import { filterLegacyFighterSprites, MOTION_COLUMNS, MOTION_POSES, REDO_COLUMNS, SSR_COMBAT_NAMES, type CombatSheet, type MotionPose, type MotionSheet, type RedoArt, type RedoSheet, type SsrArt, type SsrSheet } from './motionPose';
@@ -135,7 +135,8 @@ async function loadSsrArt(id: string, ssr: SsrArt, art: CharArt, version: string
 }
 
 const BASE = `${import.meta.env.BASE_URL}art/`;
-export const arenaCoverUrl = (id: string) => `${BASE}arena/${id}-cover.webp`;
+let coverStamp = '';
+export const arenaCoverUrl = (id: string) => `${BASE}arena/${id}-cover.webp${coverStamp}`;
 const chars = new Map<string, CharArt>();
 const arenas = new Map<string, ArenaArt>();
 const arenaSources = new Map<string, { art: string; sheet?: string; variants?: Manifest["arenas"][string]["variants"]; stamp: string }>();
@@ -167,8 +168,20 @@ type PendingAtlas = { url: string; atlas: NonNullable<SkillSheet['atlas']>; pose
 const pendingSkillAtlases = new Map<string, PendingAtlas[]>();
 const pendingRedoExtras = new Map<string, () => Promise<void>>();
 
-/** Load the supplemental atlas when the fighter first enters the arena. */
-export async function loadSkillArt(id: string) {
+const skillLoads = new Map<string, Promise<void>>();
+/**
+ * Load the supplemental atlas when the fighter first enters the arena. A second call while the first is
+ * still loading returns the same promise, so callers can wait for the art to be complete.
+ */
+export function loadSkillArt(id: string) {
+  let load = skillLoads.get(id);
+  if (!load) {
+    load = loadSkillArtOnce(id).finally(() => skillLoads.delete(id));
+    skillLoads.set(id, load);
+  }
+  return load;
+}
+async function loadSkillArtOnce(id: string) {
   const art = chars.get(id);
   const knockout = art?.knockoutUrl && !art.knockout
     ? Assets.load<Texture>(art.knockoutUrl).then(texture => { art.knockout = texture; }).catch(() => undefined)
@@ -193,6 +206,43 @@ export async function loadSkillArt(id: string) {
   const loadRedoExtras = pendingRedoExtras.get(id);
   pendingRedoExtras.delete(id);
   await Promise.all([knockout, loadSr?.(), loadRedoExtras?.(), ...supplemental]);
+}
+
+/** props that belong to one hero without a `skill/<id>/` or `combat/<id>/` key (its SR props) */
+const heroPropNames = new Map<string, Set<string>>();
+/** props any fight can show: hazards, tools and card effect sprites */
+const sharedPropNames = new Set<string>();
+
+/**
+ * Every texture source a hero's art draws from (rig frames, poses, effects, props), so the scene can upload
+ * them to the GPU before the fight instead of on first use. Call after loadSkillArt for the complete set.
+ */
+export function heroTextureSources(id: string): Set<TextureSource> {
+  const out = new Set<TextureSource>();
+  const visit = (value: unknown, depth: number) => {
+    if (!value || typeof value !== 'object' || depth > 4) return;
+    if (value instanceof Texture) {
+      out.add(value.source);
+      return;
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  };
+  visit(chars.get(id), 0);
+  const own = heroPropNames.get(id);
+  for (const [key, texture] of props) {
+    if (key.startsWith(`skill/${id}/`) || key.startsWith(`combat/${id}/`) || own?.has(key)) out.add(texture.source);
+  }
+  return out;
+}
+
+/** Texture sources of the props every fight can use (hazards, tools, card effects). */
+export function sharedTextureSources(): Set<TextureSource> {
+  const out = new Set<TextureSource>();
+  for (const name of sharedPropNames) {
+    const texture = props.get(name);
+    if (texture) out.add(texture.source);
+  }
+  return out;
 }
 export const combatArtKey = (id: string, part: string) => `combat/${id}/${part}`;
 export const combatIconUrl = (id: string, kind: string) => combatIcons.get(combatArtKey(id, `${kind}-icon`));
@@ -225,6 +275,9 @@ export async function loadArt(): Promise<void> {
   combatIcons.clear();
   pendingSkillAtlases.clear();
   pendingRedoExtras.clear();
+  skillLoads.clear();
+  heroPropNames.clear();
+  sharedPropNames.clear();
   cardUrls.clear();
   let m: Manifest;
   try {
@@ -245,6 +298,7 @@ export async function loadArt(): Promise<void> {
     return;
   }
   const v = `?v=${m.stamp ?? 0}`;
+  coverStamp = v;
   const redoProps = new Set<string>();
   for (const [id, src] of Object.entries(m.cards ?? {})) cardUrls.set(id, BASE + src + v);
   for (const [id, src] of Object.entries(m.ui ?? {})) uiUrls.set(id, BASE + src + v);
@@ -277,6 +331,9 @@ export async function loadArt(): Promise<void> {
               ...(id === 'pharmacist' ? Object.fromEntries(Object.entries(m.characters.priest?.srProps ?? {}).filter(([name]) => name.startsWith('sr-pharmacist-'))) : {}),
             }).map(async ([name, url]) => {
               const texture = await Assets.load<Texture>(BASE + url + v);
+              let own = heroPropNames.get(id);
+              if (!own) heroPropNames.set(id, own = new Set());
+              own.add(name);
               if (!redoProps.has(name)) props.set(name, texture);
             }),
           ]),
@@ -382,6 +439,7 @@ export async function loadArt(): Promise<void> {
     Object.entries(m.props ?? {}).filter(([name]) => !name.endsWith('-interactions')).map(async ([name, src]) => {
       try {
         props.set(name, await track(Assets.load<Texture>(BASE + src + v)));
+        sharedPropNames.add(name);
       } catch {}
     }),
   );
@@ -390,6 +448,7 @@ export async function loadArt(): Promise<void> {
     Object.entries(m.cards ?? {}).filter(([id]) => id.startsWith('fx-')).map(async ([id, src]) => {
       try {
         props.set(id, await track(Assets.load<Texture>(BASE + src + v)));
+        sharedPropNames.add(id);
       } catch {}
     }),
   );

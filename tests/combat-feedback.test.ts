@@ -6,6 +6,7 @@ import { FighterView, ROYALE_FIGHTER_SCALE, VIS } from '../src/render/fighterVie
 import { Fx } from '../src/render/fx';
 import { Container, Text, Texture, type Renderer } from 'pixi.js';
 import { FrameBlend } from '../src/render/playback';
+import { FramePacer } from '../src/render/pacing';
 import { Juice } from '../src/render/juice';
 import { Sim } from '../src/sim/sim';
 import type { SimEvent } from '../src/sim/types';
@@ -16,7 +17,7 @@ function battle() {
     update: vi.fn(), charge: vi.fn(), mood: vi.fn(), tick: vi.fn(), heartbeat: vi.fn(), special: vi.fn(), bell: vi.fn(), skill: vi.fn(), jingle: vi.fn(),
   };
   const hud = { update: vi.fn(), trackFighters: vi.fn(), skillFired: vi.fn(), callout: vi.fn(), announce: vi.fn() };
-  const cutscene = { sequence: vi.fn(), play: vi.fn() };
+  const cutscene = { sequence: vi.fn(), play: vi.fn(), enqueueLive: vi.fn() };
   const intro = { stop: vi.fn() };
   const telegraph = vi.fn();
   const reticle = vi.fn();
@@ -24,7 +25,7 @@ function battle() {
   const point = () => ({ x: 100, y: 100 });
   const game = Object.assign(Object.create(Game.prototype), {
     sim, sfx, hud, cutscene, intro,
-    juice: new Juice(), frameBlend: new FrameBlend(),
+    juice: new Juice(), frameBlend: new FrameBlend(), pacer: new FramePacer(),
     scene: {
       app: { screen: { width: 1920, height: 1080 } }, render: vi.fn(),
       syncBattlefield: () => sim.battlefield(sim.fighters[0]),
@@ -110,7 +111,8 @@ it('shows a local special move highlight when the cutscene ends', () => {
   expect(cutscene.play).toHaveBeenCalledTimes(1);
   expect(hud.skillFired).not.toHaveBeenCalled();
 
-  game.frame(1);
+  // a second of frames (the frame pacer caps one frame's step, so no single 1 s frame)
+  for (let i = 0; i < 30; i++) game.frame(1 / 30);
   expect(cutscene.play).toHaveBeenCalledTimes(1);
   expect(sfx.special).toHaveBeenCalledTimes(1);
   expect(hud.skillFired).toHaveBeenCalledExactlyOnceWith(0, 'special');

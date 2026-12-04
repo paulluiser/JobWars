@@ -123,6 +123,65 @@ it('Grand Parade deploys the gorilla as an attacker', () => {
   expect(gorilla?.data.screen).toBeUndefined();
 });
 
+it('Calder spawns exactly the animals each cast calls for, and every one leaves (repeated casts, KO, replay)', () => {
+  const animals = (sim: Sim, owner: number) => sim.hazards.filter(h => h.kind === 'ssr-actor' && h.owner === owner);
+  const cast = (special: boolean, feeding: number, range: number) => {
+    const { sim, a, b } = fight('zookeeper');
+    const born = new Map<number, number>();
+    const log: number[][] = [];
+    // three casts in a row: no animal is spawned twice and none outlives its run
+    for (let i = 0; i < 3; i++) {
+      Object.assign(b, { x: 250 + range, y: 350, vx: 0, vy: 0 });
+      sim.setState(a, 'move');
+      a.kit.ssrFeeding = feeding;
+      if (special) Object.assign(a, { special: 'ready', rage: 100 });
+      else a.activeCd = 0;
+      if (special) sim.castSpecial(a); else sim.castActive(a);
+      const kinds: number[] = [];
+      for (let t = 0; t < 240; t++) {
+        b.attackCd = 9;
+        sim.step();
+        Object.assign(b, { x: 250 + range, y: 350 });
+        for (const h of animals(sim, a.idx)) if (!born.has(h.id)) { born.set(h.id, sim.tick); kinds.push(h.data.actor); }
+      }
+      expect(animals(sim, a.idx).filter(h => !h.dead)).toHaveLength(0);
+      log.push(kinds.sort());
+    }
+    return log;
+  };
+  // rhino 6, gorilla 7, macaw 8. Off schedule: one animal; on schedule (Stampede): it charges twice, one after the other
+  expect(cast(false, 1, 330)[0]).toEqual([6]);
+  expect(cast(false, 0, 330)[0]).toEqual([6, 6]);
+  expect(cast(false, 0, 120)[0]).toEqual([7]);
+  expect(cast(false, 1, 120)[0]).toEqual([7, 7]);
+  // Grand Parade: one rhino, one macaw, one gorilla per cast, every cast
+  expect(cast(true, 0, 200)).toEqual([[6, 7, 8], [6, 7, 8], [6, 7, 8]]);
+
+  // a KO ends Calder's animals with him
+  const { sim, a, b } = fight('zookeeper');
+  sim.castSpecial(a);
+  for (let t = 0; t < 120 && !animals(sim, a.idx).some(h => !h.dead); t++) sim.step();
+  expect(animals(sim, a.idx).some(h => !h.dead)).toBe(true);
+  a.hp = 1;
+  sim.skillHit(b, a, 5, { sure: true });
+  expect(sim.alive(a)).toBe(false);
+  expect(animals(sim, a.idx).filter(h => !h.dead)).toHaveLength(0);
+
+  // a replay re-simulates the same animals with the same ids at the same ticks
+  const run = () => {
+    const replay = new Sim([[byId('zookeeper')!], [byId('chef')!]], 31);
+    const seen = new Map<number, string>();
+    for (let t = 0; t < 60 * 30 && !replay.over; t++) {
+      replay.step();
+      for (const h of animals(replay, 0)) if (!seen.has(h.id)) seen.set(h.id, `${h.data.actor}@${replay.tick}`);
+    }
+    return [...seen];
+  };
+  const first = run();
+  expect(first.length).toBeGreaterThan(0);
+  expect(run()).toEqual(first);
+});
+
 it('uses the controlled fighter’s swing against an ally without spending their rage', () => {
   const { a, b } = fight('mentalist');
   const sim = new Sim([[a.def], [{ ...b.def, accuracy: 1 }, b.def]], 27, { manual: [0, 1], arenaSize: 700 });

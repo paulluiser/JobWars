@@ -2,6 +2,9 @@
 //   npm run art                      process art/raw into public/art
 //   npm run art -- --raw X --out Y   custom folders (used by tests)
 import sharp, { type Sharp } from 'sharp';
+
+// Windows: sharp's file cache keeps input files open, so rewriting/removing an output that was just read fails with EBUSY.
+sharp.cache(false);
 import { redoKitKey } from '../../src/render/redoKit';
 import { ATTACK_SHEET_LAYOUT, skillSheetLayout, SKILL_SHEETS, SKILL_TIPS, type SkillSheet } from '../../src/render/skillSheet';
 import { filterLegacyFighterSprites, MOTION_COLUMNS, MOTION_POSES, type CombatSheet, type MotionSheet, type RedoArt, type SsrArt } from '../../src/render/motionPose';
@@ -184,7 +187,7 @@ async function clean(path: string, warnings: string[], allowBottom = false) {
   return { img, box, bgRemoved };
 }
 
-export async function processArt(opts: { raw: string; out: string; rigPath?: string; knownIds?: string[] }): Promise<ProcessReport> {
+export async function processArt(opts: { raw: string; out: string; rigPath?: string; knownIds?: string[]; /** process only these art/raw folders (partial regeneration into a scratch --out) */ only?: string[] }): Promise<ProcessReport> {
   const report: ProcessReport = { files: [], warnings: [] };
   const rigs: Record<string, Partial<Rig>> = opts.rigPath && existsSync(opts.rigPath) ? JSON.parse(readFileSync(opts.rigPath, 'utf8')) : {};
   const manifestFile = join(opts.out, 'manifest.json');
@@ -196,7 +199,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
   const manifest: Manifest = { version: 1, stamp: Date.now(), characters: {}, arenas: {}, props: {} };
   mkdirSync(opts.out, { recursive: true });
   // Drop stale atlas output. The skills folder and fallback catalog have separate sources.
-  const rawIds = existsSync(opts.raw) ? new Set(readdirSync(opts.raw, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) : new Set<string>();
+  const rawIds = existsSync(opts.raw) ? new Set(readdirSync(opts.raw, { withFileTypes: true }).filter((d) => d.isDirectory() && (!opts.only || opts.only.includes(d.name))).map((d) => d.name)) : new Set<string>();
   for (const d of readdirSync(opts.out, { withFileTypes: true })) {
     if (d.name === 'skills') continue;
     if (d.name === 'premium' && existsSync(join(opts.out, d.name, 'manifest.json'))) continue;
@@ -370,7 +373,7 @@ export async function processArt(opts: { raw: string; out: string; rigPath?: str
       const nativeBust = part === 'bust' && has('redo-body');
       const file = nativeBust ? 'redo-bust.png' : `${part}.${EXT}`;
       const outPath = join(outDir, file);
-      const buf = await (nativeBust ? sharp(padded).png({ compressionLevel: 0 })
+      const buf = await (nativeBust ? sharp(padded).png({ compressionLevel: 9, adaptiveFiltering: true, palette: false })
         : pngOut(sharp(padded).resize({ height: H, withoutEnlargement: part === 'bust' && has('sr2-main') }))).toBuffer({ resolveWithObject: true });
       writeFileSync(outPath, buf.data);
       entry[part] = `${id}/${file}`;

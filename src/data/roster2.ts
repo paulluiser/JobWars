@@ -30,7 +30,7 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'farmer', displayName: 'Rowan', name: 'Farmer', title: 'Sunny Acres', role: 'Fighter', mergedFrom: 'farmer, gardener, rancher',
     quirk: 'Plants crops in the arena and snacks on the harvest.', color: 0x3d6fa5, accent: 0xe3c16f, skin: 0xe9b98c,
-    passive: { name: 'Harvest Season', simple: 'Plants seeds while fighting. Rolling over grown crops heals.', detailed: 'Every 8 s plants a seed where it stands (max 4). Seeds ripen after 6 s; touching a ripe crop heals 6% max HP. Enemies trample unripe seeds.' },
+    passive: { name: 'Harvest Season', simple: 'Plants seeds while fighting. Rolling over grown crops heals.', detailed: 'Every 5.6 s plants a seed where it stands (max 4). Seeds ripen after 6 s; touching a ripe crop heals 6% max HP. Enemies trample unripe seeds.' },
     active: { name: 'Scythe Sweep', cooldown: 11.5, simple: 'Spin three times, slowing nearby enemies and flinging harvested crops at them.', detailed: 'Brace for 0.22 s, then sweep three times during a 1.25 s cast. Each sweep deals 45% skill power and slows by 30% for 1.25 s. Harvests ripe crops within 220 px for a 6% heal each, and each harvested crop is flung at a rival within 450 px for 30% skill power. Interrupting the cast stops remaining sweeps.' },
     special: { name: 'Bountiful Harvest', quote: 'Harvest time!', simple: 'Giant pumpkins drop on marked ground, then roll on.', detailed: 'Ripens all crops and heals 9% max HP. Five pumpkins mark the ground and hit within 72 units for 99% skill power each, then roll on: a rival within 140 units of a landing spot is bowled over for 30% more.' },
   }),
@@ -58,7 +58,7 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'plumber', displayName: 'Nico', name: 'Plumber', title: 'Emergency call-outs', role: 'Tank', mergedFrom: 'plumber, pipefitter',
     quirk: 'Leaves pipes around the arena and warps between them.', color: 0x2a9d8f, accent: 0x264653, skin: 0xe2b48c,
-    passive: { name: 'Pipe Network', simple: 'Leaves pipes behind and pops out of another one.', detailed: 'Every 12 s places a pipe (max 3). Rolling into a pipe warps the Plumber to another one (1.5 s cooldown).' },
+    passive: { name: 'Pipe Network', simple: 'Leaves pipes behind and pops out of another one.', detailed: 'Every 8.4 s places a pipe (max 3). Rolling into a pipe warps the Plumber to another one (1.5 s cooldown).' },
     active: { name: 'Plunger Yank', cooldown: 6.5, simple: 'Sticks a plunger on the enemy so it can’t use skills, and pulls it in.', detailed: 'Used when the foe is within 300 px. 75% ATK, Silence 1 s, and yanks the foe toward the Plumber.' },
     special: { name: 'Flood', quote: 'Pipes burst!', simple: 'Every pipe bursts in turn, then a wave washes the enemy away.', detailed: 'Each placed pipe bursts in turn, hitting rivals within 90 units of it for 35% skill power and Wet 3 s. Then a forward wave reaches 260 units and deals 260% skill power, dispels buffs, pushes back and applies Wet for 4 s.' },
   }),
@@ -79,7 +79,7 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'pilot', displayName: 'Skye', name: 'Pilot', title: 'Flight 7, captain', role: 'Marksman', mergedFrom: 'pilot, flight crew',
     quirk: 'Left alone, it takes off where swings can’t reach.', color: 0x7b4a2a, accent: 0xf2f2f2, skin: 0xe8b48a,
-    passive: { name: 'Altitude', simple: 'If nobody hits it for a while, it flies out of reach of the next swing.', detailed: 'After 7 s without taking damage becomes Airborne: the next swing aimed at it misses automatically, which brings it back down.' },
+    passive: { name: 'Altitude', simple: 'If nobody hits it for a while, it flies out of reach of the next swing.', detailed: 'After 4.9 s without taking damage becomes Airborne: the next swing aimed at it misses automatically, which brings it back down.' },
     active: { name: 'Flare Barrage', cooldown: 13.5, simple: 'Shoots bright flares that blind the enemy.', detailed: 'Used when the foe is within 460 px. 3 flares × 78% ATK, each applying Blind 1.5 s (accuracy halved).' },
     special: { name: 'Airstrike', quote: 'Bombs away!', simple: 'A plane flies over and bombs the enemy.', detailed: 'Three marked bombs land along the flight path. Outer bombs deal 110% skill power, the center bomb deals 160%, and all burn for 3 s.' },
   }),
@@ -100,7 +100,7 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'cleaner', displayName: 'Tess', name: 'Cleaner', title: 'Facilities, night crew', role: 'Support', mergedFrom: 'janitor, housekeeper',
     quirk: 'Wipes off bad effects and makes the floor slippery.', color: 0x4361ee, accent: 0xffd60a, skin: 0xc98f62,
-    passive: { name: 'Spotless', simple: 'Regularly mops off a bad effect, leaving a wet patch.', detailed: 'Every 6 s removes one debuff from itself and leaves a 55 px wet patch for 2 s that soaks rivals who step in.' },
+    passive: { name: 'Spotless', simple: 'Regularly mops off a bad effect, leaving a wet patch.', detailed: 'Every 4.2 s removes one debuff from itself and leaves a 55 px wet patch for 2 s that soaks rivals who step in.' },
     active: { name: 'Wet Floor', cooldown: 11, simple: 'Mops the floor so enemies slip and slide.', detailed: 'Used when the foe is within 300 px. A 115 px wet zone for 5.5 s: enemies inside are Slowed 30%, with a 30% chance every 0.5 s to slip (Stun 0.5 s).' },
     special: { name: 'Deep Clean', quote: 'Spotless!', simple: 'A blast of bleach wipes the enemy’s buffs, poisons it and leaves the floor slippery.', detailed: 'Cleanses self. A rival hit within 260 units loses buffs and takes 160% skill power plus 3 Poison stacks for 4 s, and an 80 px bleach slick (slow and slip) stays for 3 s.' },
   }),
@@ -142,21 +142,21 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'programmer', displayName: 'Theo', name: 'Programmer', title: 'Backend, on call', role: 'Mage', mergedFrom: 'software developer, IT',
     quirk: 'Can undo a big hit.', color: 0x3a0ca3, accent: 0x4cc9f0, skin: 0xe8b48a,
-    passive: { name: 'Ctrl+Z', simple: 'Sometimes undoes a big hit.', detailed: 'Once every 30 s, a single hit bigger than 10% max HP rewinds HP to what it was 2 s ago.' },
+    passive: { name: 'Ctrl+Z', simple: 'Sometimes undoes a big hit.', detailed: 'Once every 21 s, a single hit bigger than 10% max HP rewinds HP to what it was 2 s ago.' },
     active: { name: 'Inject Bug', cooldown: 12.5, simple: 'Sends a bug crawling to the enemy that makes it glitch.', detailed: 'Used when the foe is within 420 px. The bug arrives after 0.3 s: 125% ATK; the foe’s skill cooldown gets +2 s and it Glitches for 3.4 s (swings 30% slower).' },
     special: { name: 'Blue Screen', quote: 'Blue screen!', simple: 'Crashes the enemy, then reboots with a speed boost.', detailed: 'Dispels the rival and stuns for 1.35 s. 0.5 s later Theo reboots with Haste for 3.5 s.' },
   }),
   make({
     id: 'accountant', displayName: 'Elise', name: 'Accountant', title: 'Audit & tax', role: 'Marksman', mergedFrom: 'accountant, banker, clerk',
     quirk: 'Keeps a tally and makes the enemy pay it back with interest.', color: 0x6c757d, accent: 0x43aa8b, skin: 0xf6d3b3,
-    passive: { name: 'Compound Interest', simple: 'Pays back part of the damage it takes, with interest.', detailed: '15% of damage taken is stored as Debt. Every 6 s the Debt is paid out to the foe ×1.5, ignoring DEF.' },
+    passive: { name: 'Compound Interest', simple: 'Pays back part of the damage it takes, with interest.', detailed: '15% of damage taken is stored as Debt. Every 4.2 s the Debt is paid out to the foe ×1.5, ignoring DEF.' },
     active: { name: 'Audit', cooldown: 11.75, simple: 'Taxes away the enemy’s buffs, and each one hurts.', detailed: 'Used when the foe is within 420 px. Removes every buff from the foe: 108% ATK + 60% ATK per buff removed.' },
     special: { name: 'Foreclosure', quote: 'Pay up!', simple: 'Stamps the debt as foreclosed, then a giant calculator collects it.', detailed: 'A 0.4 s warning, then deals 22% of the rival’s missing HP plus twice the stored Debt as true damage, capped at 32% of the rival’s max HP.' },
   }),
   make({
     id: 'lawyer', displayName: 'Vera', name: 'Lawyer', title: 'Partner, 30th floor', role: 'Controller', mergedFrom: 'lawyer, judge',
     quirk: 'Objects to the enemy’s skills.', color: 0x1d3557, accent: 0xe9c46a, skin: 0xd9a377,
-    passive: { name: 'Objection!', simple: 'When ready, softens the next enemy skill hit and silences its caster.', detailed: 'When ready, takes 45% less damage from the next incoming hero skill hit and silences its caster for 1 s.' },
+    passive: { name: 'Objection!', simple: 'When ready, softens the next enemy skill hit and silences its caster.', detailed: 'When ready (9.8 s cooldown), takes 45% less damage from the next incoming hero skill hit and silences its caster for 1 s.' },
     active: { name: 'Cross-Examine', cooldown: 12.75, simple: 'Puts the enemy on trial: using a skill soon after gets it punished.', detailed: 'Used when the foe is within 130% of reach. 170% ATK. If the foe uses its active skill within 4.5 s: Contempt, 225% ATK.' },
     special: { name: 'Verdict: Guilty', quote: 'Guilty!', simple: 'A giant gavel: the more bad effects the enemy has, the harder it hits.', detailed: 'After a 0.3 s warning, deals 200% skill power plus 40% per debuff counted, up to four. Stuns for 1.1 s.' },
   }),
@@ -184,7 +184,7 @@ export const ROSTER2: FighterDef[] = [
   make({
     id: 'musician', displayName: 'Zuri', name: 'Musician', title: 'Tonight: sold out', role: 'Support', mergedFrom: 'musician, singer, performer',
     quirk: 'Fights to a beat: on-beat hits hit harder.', color: 0x2b2d42, accent: 0xef233c, skin: 0xe2b48c,
-    passive: { name: 'On Beat', simple: 'Hits on the beat do extra damage, and the chorus heals.', detailed: 'The arena pulses at 120 BPM. Swings that land within 0.12 s of a beat deal +30%. Every 8 beats the Chorus heals 4% max HP (allies too).' },
+    passive: { name: 'On Beat', simple: 'Hits on the beat do extra damage, and the chorus heals.', detailed: 'The arena pulses at 120 BPM. Swings that land within 0.12 s of a beat deal +30%. Every 6 beats the Chorus heals 4% max HP (allies too).' },
     active: { name: 'Power Chord', cooldown: 10.25, simple: 'A sound wave that pushes the enemy away and silences it.', detailed: 'Used when the foe is within 260 px. Shockwave: 155% ATK, big knockback, Silence 1.1 s.' },
     special: { name: 'Encore', quote: 'Encore!', simple: 'A concert! The enemy dances closer, then a final chord blasts it back.', detailed: 'Charms the target for 2 s, then a final chord within 260 units deals 60% skill power and knocks back. For 6 s, nearby rivals take 19% skill power per beat, with a wider 58% shockwave on every fourth beat.' },
   }),

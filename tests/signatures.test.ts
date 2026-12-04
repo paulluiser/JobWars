@@ -78,6 +78,19 @@ describe('S and SR signature cards', () => {
     expect(plain.owner.kit.vesperStars).toBe(3);
   });
 
+  it('Clear Skies counts one extra star in Falling Star, so the card changes real fights', () => {
+    const hit = (cards: string[]) => {
+      const { sim, owner, rival } = duel('observatory-keeper', cards);
+      owner.kit.vesperStars = 1;
+      const hp = rival.hp;
+      sim.castActive(owner);
+      stepFor(sim, 1);
+      return hp - rival.hp;
+    };
+    // 1.30 + .22 per star: one stored star hits for 1.52, with Clear Skies as if two were stored (1.74)
+    expect(hit(['clear-skies']) / hit([])).toBeGreaterThan(1.08);
+  });
+
   it('Corner Man heals Malik once below 30% HP', () => {
     const { sim, owner } = duel('boxer', ['corner-man']);
     owner.hp = owner.maxHp * .25;

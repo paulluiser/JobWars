@@ -37,7 +37,7 @@ export interface Kit {
   saveLethal?(sim: Sim, f: Fighter): boolean;
   onDamaged?(sim: Sim, f: Fighter, dmg: number): void;
   onBump?(sim: Sim, f: Fighter, other: Fighter, force: number): void;
-  critBonus?(sim: Sim, f: Fighter): number;
+  critBonus?(sim: Sim, f: Fighter, target?: Fighter): number;
   speedMul?(sim: Sim, f: Fighter): number;
   immune?: StatusKind[];
   atkMul?(sim: Sim, f: Fighter): number;
@@ -57,7 +57,7 @@ export interface Kit {
   /** return true when one of this fighter's kit objects takes an incoming swing instead (`ranged`: a shot, not a melee swing) */
   interceptSwing?(sim: Sim, f: Fighter, attacker: Fighter, ranged: boolean): boolean;
   /** guaranteed crit on the next swing (Waiter) */
-  forceCrit?(sim: Sim, f: Fighter): boolean;
+  forceCrit?(sim: Sim, f: Fighter, target?: Fighter): boolean;
   /** damage multiplier this attacker gets against a marked target */
   markBonus?: number;
   healMul?: number;
@@ -218,7 +218,8 @@ const electrician: Kit = {
     a.kit.armed = ((a.kit.landed ?? 0) + 1) % 4 === 0 && (a.kit.passiveReadyAt ?? 0) <= sim.t ? 1 : 0;
     return a.kit.armed ? 1.6 : 1;
   },
-  onLanded(sim, a, b) {
+  onLanded(sim, a, b, blocked) {
+    if (blocked) return;
     a.kit.landed = (a.kit.landed ?? 0) + 1;
     if (!a.kit.armed) return;
     a.kit.armed = 0;
@@ -347,8 +348,8 @@ const courier: Kit = {
     }
   },
   strikeBonus: (_sim, a) => 1 + 0.1 * (a.kit.momentum ?? 0),
-  onLanded(_sim, a) {
-    a.kit.momentum = 0;
+  onLanded(_sim, a, _b, blocked) {
+    if (!blocked) a.kit.momentum = 0;
   },
   speedMul: (_sim, f) => (f.state === 'cast' && f.casting === 'active' ? 2.6 : 1),
   active: {

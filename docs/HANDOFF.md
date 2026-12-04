@@ -522,8 +522,16 @@ Combat feel (`render/juice.ts`, `render/fx.ts`, `game.ts → handle`):
   clip (and which slice of it) becomes each key; `tools/sfx/build.ts` trims silence, loudness-levels and encodes
   mono MP3 (`npm run sfx -- --src "<unzipped pack>"`). `src/audio/sfxmap.ts` maps every job (swing family + pitch,
   hit material, active layers, special layers), event, status and hazard to keys.
-- **Procedural** (`src/audio/sfx.ts`): fire, explosions, thunder, zaps, the charge hum, heartbeat and fallback for
-  any missing clip.
+- **Mixer** (`src/audio/mixer.ts`): world / UI / music buses → master (mute) → glue compressor → brick-wall limiter.
+  Heavy hits, crits, KOs, specials and win jingles duck the music; a generated-impulse room reverb (bigger sends on
+  big cues); world sounds are panned by the event's arena x (`sfx.at()`, called once per sim event in
+  `Game.handle`) and slightly dulled at the far wall; a voice budget caps pile-ups.
+- **Samples** (`src/audio/samples.ts`): round-robin variants (never the same twice running), ±4.5 % pitch and ±1 dB
+  drift, 35 ms retrigger guard, max 3 voices per clip / 36 total (oldest stolen with a fade), nodes disconnected
+  on end. `sfxmap.ts` covers every hero (premium ones hand-mapped, anything else falls back by attack style).
+- **Procedural** (`src/audio/sfx.ts`): layered hits (transient click + clip + tool material + damage-scaled sub
+  thump + tail for heavies/crits), gunshots for shooters, fire, explosions, thunder, FM zaps, the charge hum,
+  heartbeat and fallback for any missing clip.
 - **Music** (`src/audio/music.ts`): procedural 16-step sequencer, moods `menu` / `fight` / `tense` (low HP or last
   15 s) plus jingles; the Oculus stingers replace the jingles when loaded.
 - **Voice lines**: intentionally none (decision 2026-11-26). An ElevenLabs pipeline was built and removed.
