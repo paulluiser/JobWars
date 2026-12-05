@@ -3,30 +3,30 @@ import { Room, type RoomState } from '../src/net/roomState';
 import { COMBAT_TICKS_PER_SECOND } from '../src/sim/constants';
 import { roomCheckpoint, roomSimulation, stepRoom } from '../src/net/roomSim';
 import { byId } from '../src/data/roster';
-import { randomArena, resolveMatchArena } from '../src/data/arenas';
+import { randomArena, resolveMatchArena, type ArenaChoice } from '../src/data/arenas';
 import { draftTick, offersFor } from '../src/modes/gacha';
 import { loadoutOf, REVAMP } from '../src/modes/gachaDraft';
 import { SPECIAL } from '../src/sim/manual';
 
 const now = 10_000;
 const specialInput = { t: 'input', match: 1, x: 0, y: 0, buttons: SPECIAL } as const;
-function settleArena(room: Room) {
-  expect(room.act(0, { t: 'arena', match: room.match, choice: 'auto' }, now)).toBe(true);
+function settleArena(room: Room, choice: ArenaChoice = 'auto') {
+  expect(room.act(0, { t: 'arena', match: room.match, choice }, now)).toBe(true);
   expect(room.elapse(room.at)).toBe(true);
 }
 
-const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse', fighter = 'chef') => {
+const locked = (mode: RoomState['mode'] = 'classic1', opponent = 'nurse', fighter = 'chef', arena: ArenaChoice = 'auto') => {
   const room = new Room(mode, now);
   room.sit(1000, now, 'blue');
   room.sit(1000, now, 'red');
   room.act(0, { t: 'lock', ids: [fighter], match: 1 }, now);
   room.act(1, { t: 'lock', ids: [opponent], match: 1 }, now);
-  settleArena(room);
+  settleArena(room, arena);
   return room;
 };
 
 function liveKeeperDraft() {
-  const room = locked('manualGacha', 'zookeeper', 'zookeeper');
+  const room = locked('manualGacha', 'zookeeper', 'zookeeper', 'hospital');
   room.seed = 15;
   for (let i = 0; i < 12 && (room.pick !== 6 || !room.live); i++) room.elapse(room.alarmAt);
   expect(room.pick).toBe(6);

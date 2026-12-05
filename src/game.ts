@@ -2,17 +2,23 @@ import { FrameBlend, playbackRate, type OfflineSpeed } from './render/playback';
 import { FramePacer } from './render/pacing';
 import { pilotCastPose } from './sim/pilotMoves';
 import { redoCueName, redoKitKey } from './render/redoKit';
+import { laneVehicleArt, truckArt } from './render/vehicleArt';
 import { srStrikeWarning } from './sim/kitsSrForms';
 import { srVariant } from './render/srArt';
 import { COMMON_MOTIFS, PREMIUM_MOTIFS } from './render/skillMotifs';
 import { MANUAL_INPUT_INTERVAL_MS, type ManualInput } from './sim/manual';
 import { PvpChat } from './ui/pvpChat';
 import { ManualControls } from './ui/manualControls';
+import { STATUS_EFFECTS, statusInfo } from './ui/combatStatus';
+import type { DamageSource } from './render/fx';
 import { Sfx } from './audio/sfx';
 import { ROSTER, byId } from './data/roster';
 import { ARENA_NAMES, DEFAULT_ARENA, MATCH_ARENA_SIZE, MANUAL_ARENA_SIZE, isArenaId, randomArena, resolveMatchArena, storyArena, type ArenaId, type ArenaChoice } from './data/arenas';
 import { ARENA_TRAITS } from './data/arenaTraits';
 import { COMBAT_PACE, DT } from './sim/constants';
+import { devMode } from './dev/devMode';
+import { captureMatch } from './dev/matchCapture';
+import { logInput, makeRecipe, RecipeRunner, type ReplayRecipe } from './dev/replayRecipe';
 import { Sim, type SimOpts } from './sim/sim';
 import type { BattleSide, FighterDef, SimEvent, Team } from './sim/types';
 import { CARD_BY_ID, type Card } from './data/cardsLegacy';
@@ -145,6 +151,8 @@ export class Game {
   private intro!: Intro;
   /** KO replay: the last seconds before the final blow, re-simulated from the seed */
   replaying = false;
+  /** last time (sim seconds) a buff/debuff pop showed, per target × effect */
+  private statusPopAt = new Map<number, number>();
   private replayed = false;
   private ko: { tick: number; victim: number; killer: number } | null = null;
   private lastTick = -1;
@@ -165,8 +173,10 @@ export class Game {
   private buffsEl!: HTMLElement;
   private ended = false;
 
-  async init(stage: HTMLElement, layout: Layout, portraitH: number) {
-    await loadArt(); // real art where the pipeline has produced it; placeholders everywhere else
+  async init(stage: HTMLElement, layout: Layout, portraitH: number, startBoot?: () => Promise<void>) {
+    let bootMinimum: Promise<void> | undefined;
+    await loadArt({ onCatalog: () => { bootMinimum = startBoot?.(); } });
+    bootMinimum ??= startBoot?.(); // real art where the pipeline has produced it; placeholders everywhere else
     await this.scene.init(stage, layout, portraitH);
     this.manualControls = new ManualControls(stage);
     this.chat = new PvpChat(stage, () => this.manualControls.reset());
@@ -219,6 +229,7 @@ export class Game {
     const arena = q.get('arena');
     if (arena !== null && isArenaId(arena)) this.spec = { ...this.spec, arena };
     this.newFight(this.urlSeed ?? this.randomSeed());
+    await bootMinimum;
     // a shared link (?seed=…&blue=…&red=…) opens straight into that exact fight
     if (this.urlSeed !== null && blue.length && red.length && mode !== 'tourney') {
       this.start(this.urlSeed, true);
@@ -243,6 +254,11 @@ export class Game {
     const h = this.blueCount;
     this.sim = simulation ?? new Sim([this.picks.slice(0, h), this.picks.slice(h)], seed, this.simOpts(seed));
     const royale = !!this.sim.opts.royale;
+    // dev video export: keep how to re-run this match (offline matches only)
+    this.devLastInput = {};
+    this.devRecipe = !simulation && this.spec.kind !== 'pvp' && !this.roomLink
+      ? makeRecipe(this.teams(), seed, this.sim.opts, this.draftLog, royale ? 'royale' : this.spec.gacha ? 'gacha' : this.picks.length > 2 ? 'tag' : 'duel', this.spec.names)
+      : null;
     this.ended = false;
     document.body.classList.toggle('tag', !royale && this.picks.length > 2);
     document.body.classList.toggle('royale', royale);
@@ -254,8 +270,8 @@ export class Game {
     document.body.classList.toggle('gacha', this.spec.gacha);
     this.hideBuffs();
     const arena = this.sim.opts.arena ?? DEFAULT_ARENA;
-    this.scene.setArena(arena);
-    this.scene.setFighters(this.sim);
+    this.scene.setArena(arena, this.started);
+    this.scene.setFighters(this.sim, this.started);
     this.hud.setup(this.sim, TEAM_HEX, this.spec.localSide ?? (this.spec.kind === 'story' || this.spec.gacha && this.spec.control[0] === 'human' ? 0 : undefined),
       this.spec.kind === 'pvp' || this.manualBattle ? this.spec.names : undefined);
     this.acc = 0;
@@ -270,6 +286,7 @@ export class Game {
     this.sfx.stopAll();
     this.panel.classList.remove('show', 'wide');
     document.body.classList.remove('selecting', 'replaying');
+    this.statusPopAt.clear();
     this.replaying = false;
     this.replayed = false;
     this.ko = null;
@@ -365,6 +382,7 @@ export class Game {
     this.scene.setFighters(r);
     this.hud.setup(r, TEAM_HEX);
     this.replaying = true;
+    this.statusPopAt.clear();
     this.acc = 0;
     this.endT = -1;
     this.juice.slowmoT = 0;
@@ -415,8 +433,8 @@ export class Game {
     this.manualControls?.show(false);
     if (hadFight) {
       this.sim = new Sim([[ROSTER[7]], [ROSTER[16]]], 1);
-      this.scene.setArena(DEFAULT_ARENA);
-      this.scene.setFighters(this.sim);
+      this.scene.setArena(DEFAULT_ARENA, false);
+      this.scene.setFighters(this.sim, false);
       this.hud.setup(this.sim, TEAM_HEX);
     }
   }
@@ -1754,7 +1772,7 @@ export class Game {
           this.acc += wallDt * COMBAT_PACE * speed * this.pacer.timeScale(this.juice.timeScale, dt) * this.draftWindDown();
           while (this.acc >= DT && !this.sim.over) {
             const pending = this.sim.pendingDraft;
-            if (pending?.live && !this.sim.cinematic) {
+            if (!this.recording && pending?.live && !this.sim.cinematic) {
               const seconds = Math.max(0, (pending.applyAt - this.sim.tick) * DT);
               this.liveDraft.update(seconds);
               if (!seconds) {
@@ -1768,14 +1786,16 @@ export class Game {
             }
             this.acc -= DT;
             simDt += DT;
-            if (this.manualBattle) {
-              this.sim.setManualInput(0, this.manualControls.sample());
+            if (this.manualBattle && !this.recording) {
+              const input = this.manualControls.sample();
+              if (this.devRecipe && !this.replaying) logInput(this.devRecipe, this.sim.tick, input, this.devLastInput);
+              this.sim.setManualInput(0, input);
               this.manualControls.consume();
             }
-            const events = this.sim.step();
+            const events = this.recording ? this.recording.runner.step() : this.sim.step();
             this.handle(events);
             const live = events.find(event => event.type === 'draft');
-            if (live?.type === 'draft' && !this.replaying) void this.draftRound(live.n, true);
+            if (live?.type === 'draft' && !this.replaying && !this.recording) void this.draftRound(live.n, true);
             if (this.sim.over) this.liveDraft.cancel();
             if (this.manualBattle && !this.sim.over) this.juice.hitstop = Math.min(0.03, this.juice.hitstop);
             if (this.sim.paused) {
@@ -1854,9 +1874,20 @@ export class Game {
 
     if (!room && this.endT >= 0 && this.cutT <= 0) {
       this.endT -= dt;
-      if (!this.manualBattle && this.endT < 0 && this.ko && !this.replaying && !this.replayed && this.juice.enabled && this.replayOn && this.sim.over && this.sim.tick === this.ko.tick) {
+      if (!this.recording && !this.manualBattle && this.endT < 0 && this.ko && !this.replaying && !this.replayed && this.juice.enabled && this.replayOn && this.sim.over && this.sim.tick === this.ko.tick) {
         this.startReplay();
       } else if (this.endT < 0) {
+        const recording = this.recording;
+        if (recording) {
+          recording.finish();
+          this.recording = undefined;
+          this.devRecipe = recording.recipe;
+          this.speed = recording.speed;
+          this.cutMode = recording.cutMode;
+          this.sfx.setMuted(recording.muted);
+          document.body.classList.remove('recording-match');
+          recording.applyLayout();
+        }
         this.chat.close(false);
         this.replaying = false;
         this.scene.focus = null;
@@ -1868,7 +1899,53 @@ export class Game {
           this.panel.innerHTML = this.spec.result();
           this.panel.classList.add('show');
         } else renderResults(this.panel, this.sim, TEAM_HEX, inBracket ? { tourney: roundName(this.tourney!, this.match!.r), cardReport: this.cardReport() } : { actions: this.spec.resultActions, names: this.spec.names, localSide: this.spec.localSide, winner: this.legacyWinner, rating: this.legacyRating, cardReport: this.cardReport() });
+        if (devMode() && this.devRecipe) this.panel.querySelector('.actions')?.insertAdjacentHTML('beforeend', '<button data-act="devexport">Export video</button>');
       }
+    }
+  }
+
+  /** dev video export: the current offline match's recipe and its last logged input */
+  private devRecipe: ReplayRecipe | null = null;
+  private devLastInput: { v?: ManualInput } = {};
+  private recording?: {
+    runner: RecipeRunner;
+    recipe: ReplayRecipe;
+    finish: () => void;
+    speed: OfflineSpeed;
+    cutMode: CutsceneMode;
+    muted: boolean;
+    applyLayout: () => void;
+  };
+  private requestingCapture = false;
+  get recordingMatch() { return !!this.recording; }
+
+  async exportVideo(applyLayout: () => void) {
+    const recipe = this.devRecipe;
+    const stage = document.getElementById('stage');
+    if (!recipe || !stage || this.recording || this.requestingCapture) return;
+    this.requestingCapture = true;
+    try {
+      const capture = await captureMatch(stage, recipe.mode, () => this.sfx.captureOutput());
+      if (this.devRecipe !== recipe) { capture.finish(); return; }
+      const runner = new RecipeRunner(recipe);
+      const speed = this.speed;
+      const cutMode = this.cutMode;
+      this.paused = false;
+      this.started = true;
+      this.speed = 1;
+      this.cutMode = 'full';
+      this.recording = { runner, recipe, finish: capture.finish, speed, cutMode, muted: this.sfx.muted, applyLayout };
+      this.sfx.setMuted(false);
+      document.body.classList.add('recording-match');
+      applyLayout();
+      this.newFight(recipe.seed, runner.sim);
+      requestAnimationFrame(() => requestAnimationFrame(() => capture.start()));
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
+        window.alert(error instanceof Error ? error.message : 'Could not record this match.');
+      }
+    } finally {
+      this.requestingCapture = false;
     }
   }
 
@@ -1950,8 +2027,8 @@ export class Game {
     const royale = !!this.sim.opts.royale;
     const view = (i: number) => this.scene.views[i];
     const sc = (i: number) => this.scene.views[i].visualSize / DEPTH.k;
-    const showDamage = (target: number, amount: number, critical = false) =>
-      fx.damage(target, () => view(target).point('chest'), amount, critical);
+    const showDamage = (target: number, amount: number, critical = false, source: DamageSource = 'basic') =>
+      fx.damage(target, () => view(target).point('chest'), amount, critical, source);
 
     const localAction = (i: number) => this.manualBattle && F[i].team === (this.spec.localSide ?? 0);
     const battlefield = this.scene.syncBattlefield(this.sim, this.spec.localSide);
@@ -1998,9 +2075,13 @@ export class Game {
             const projectile = [srBasic, art, prop, skillArt, combat].find(key => propTex(key));
             if (style === 'shoot') {
               this.sfx.shot(a.def.id, e.heavy);
-              fx.propPop(propTex(art) && !e.heavy ? art : undefined, origin.x, origin.y, 40, .1, { flip });
+              const rifle = a.def.id === 'soldier';
+              const muzzle = rifle ? redoKitKey(a.def.id, e.heavy ? 'rifle-heavy-muzzle' : 'rifle-muzzle') : !e.heavy ? art : undefined;
+              const rifleTracer = e.heavy ? 'rifle-heavy-tracer' : a.kit.shots % 2 ? 'rifle-tracer' : 'rifle-tracer-alt';
+              const tracer = rifle ? redoKitKey(a.def.id, rifleTracer) : e.heavy ? art : undefined;
+              fx.propPop(muzzle, origin.x, origin.y, 40, .1, { flip });
               fx.tracer(origin.x, origin.y, x, y, e.heavy ? 0xffbc69 : 0xffefc5, .075,
-                e.heavy && propTex(art) ? art : undefined, true);
+                tracer && propTex(tracer) ? tracer : undefined, true);
             } else {
               this.sfx.whoosh(e.heavy, e.inReach ? .75 : .42, a.def.id);
               fx.tracer(origin.x, origin.y, x, y, e.heavy ? 0xffd16e : a.def.accent,
@@ -2069,7 +2150,10 @@ export class Game {
           if (e.skill) view(e.a).skillContact();
           const important = heavy || e.crit || specialLanded;
           this.sfx.hit(heavy, e.crit, F[e.a].def.id, e.skill, e.dmg / Math.max(1, b.maxHp));
-          const drawnImpact = on && !e.skill && view(e.a).impactStrip(e.x, y, heavy);
+          const drawnImpact = on && !e.skill && (
+            (attacker.def.id === 'soldier' && fx.propPop(redoKitKey(attacker.def.id, 'rifle-impact'), e.x, y, heavy ? 64 : 40, .13)) ||
+            view(e.a).impactStrip(e.x, y, heavy)
+          );
           if (localAction(e.a)) this.manualControls.outcome(e.crit ? 'Critical hit' : e.heavy ? 'Heavy hit' : 'Hit', 'hit', e.dmg);
           if (!this.firstBlood && !this.replaying) {
             this.firstBlood = true;
@@ -2107,7 +2191,8 @@ export class Game {
             if (heavy || e.crit) fx.ring(e.x, y, e.crit ? 0xffe066 : 0xffffff, heavy ? 140 : 90, 0.3, heavy ? 10 : 6);
             if (heavy) fx.dust(b.x, b.y, 8, e.dx, e.dy);
           }
-          showDamage(e.b, e.dmg, e.crit);
+          showDamage(e.b, e.dmg, e.crit, !e.skill ? 'basic'
+            : attacker.state === 'cast' && attacker.casting === 'special' ? 'special' : 'skill');
 
           break;
         }
@@ -2118,7 +2203,7 @@ export class Game {
           if (localAction(e.a)) this.manualControls.outcome('Blocked', 'guard', e.dmg);
           view(e.b).squash(4, -2);
           if (on) fx.sparks(e.x, y, F[e.a].x - F[e.b].x, 0, 3, 0x8fd3ff, 350);
-          showDamage(e.b, e.dmg);
+          showDamage(e.b, e.dmg, false, 'blocked');
           break;
         }
         case 'parry': {
@@ -2197,16 +2282,26 @@ export class Game {
             fx.shards(e.x, e.y - 40, 0x8a7560, 8);
             fx.propPop('dust', e.x, e.y - 30, 110, 0.5, { rise: 20 });
           }
-          showDamage(e.b, e.dmg);
+          showDamage(e.b, e.dmg, false, 'impact');
           break;
         }
-        case 'status':
+        case 'status': {
           if (e.kind === 'stun') this.sfx.stun();
           else this.sfx.status(e.kind);
+          // visible cue: one pop per effect per target every 0.6 s, so stacking ticks don't spam it
+          const key = e.b * 64 + STATUS_EFFECTS.indexOf(e.kind);
+          const now = this.sim.t;
+          if (on && (this.statusPopAt.get(key) ?? -9) + .6 <= now) {
+            this.statusPopAt.set(key, now);
+            const info = statusInfo(e.kind);
+            const b = F[e.b];
+            fx.statusPop(() => view(e.b).point('head'), { x: b.x, y: b.y }, info.label, info.path, info.harmful);
+          }
           break;
+        }
         case 'dot': {
           this.sfx.dot(e.kind);
-          showDamage(e.b, e.dmg);
+          showDamage(e.b, e.dmg, false, e.kind === 'burn' || e.kind === 'poison' || e.kind === 'bleed' ? e.kind : 'dot');
           break;
         }
         case 'heal': {
@@ -2278,7 +2373,7 @@ export class Game {
         }
         case 'skillLane':
           fx.skillLane(e.from, e.to, e.width, e.duration, TEAM_COLORS[F[e.a].team],
-            e.impact ? skillArtKey(F[e.a].def.id, 'special-effect') : undefined);
+            e.impact ? laneVehicleArt(F[e.a].def.id) : undefined);
           break;
         case 'areaWarning':
           fx.areaWarning(e.x, e.y, e.radius, e.duration, TEAM_COLORS[F[e.a].team]);
@@ -2396,7 +2491,7 @@ export class Game {
           if (this.roomLink) break; // only display the room-confirmed result
           if (!this.replaying && !this.ended) {
             this.ended = true;
-            this.spec.onEnd?.(this.sim);
+            if (!this.recording) this.spec.onEnd?.(this.sim);
           }
           if (this.replaying) {
             this.endT = 2.4;
@@ -2404,7 +2499,7 @@ export class Game {
           }
           if (e.reason === 'time') this.hud.callout('TIME!', '#ffb02e');
           this.endT = 2.6;
-          this.reportMatch();
+          if (!this.recording) this.reportMatch();
           this.sfx.mood('off');
           // winners cheer and celebrate; a draw gets a sad trombone
           const winners = F.filter((f) => f.team === e.winner && f.state !== 'ko');
@@ -2437,8 +2532,9 @@ export class Game {
     const hasSequence = ext || (special
       ? !!propTex(skillArtKey(a.def.id, 'mech-impact'))
       : ['scythe-spin', 'hose-jet', 'hook-lure'].some((part) => propTex(skillArtKey(a.def.id, part))));
-    const painted = hasSequence || (!a.def.premium && !!propTex(key) && fx.propPop(key, c.x, c.y, special ? 128 : 83, special ? .38 : .27, {
-      flip: Math.cos(a.face) < 0 ? -1 : 1, layer: 'under', alpha: .76,
+    const painted = hasSequence || (!a.def.premium && !!propTex(key) && fx.propPop(key, c.x, c.y - 24, special ? 90 : 58, special ? .38 : .27, {
+      // the cast badge stays small and see-through so it never hides the fight (playtest 2026-12-05)
+      flip: Math.cos(a.face) < 0 ? -1 : 1, layer: 'under', alpha: .53,
     }));
     if (!painted) {
       if (special && !propTex(key)) fx.castBurst(c.x, c.y, tint, true);
@@ -2522,10 +2618,10 @@ export class Game {
         }
         const active = e.fx === 'premium-active';
         const key = art ?? combatArtKey(a.def.id, active ? 'active' : 'special');
-        const size = active ? 104 : a.def.id === 'blacksmith' ? 232 : 198;
+        const size = active ? 73 : a.def.id === 'blacksmith' ? 232 : 198;
         const delay = e.dur > .34 ? e.dur : 0;
-        const painted = (art || this.juice.enabled) && fx.propPop(key, e.x, e.y - (active ? 35 : 20), size, active ? .3 : .36, {
-          delay, layer: 'under', alpha: .9,
+        const painted = (art || this.juice.enabled) && fx.propPop(key, e.x, e.y - (active ? 60 : 20), size, active ? .3 : .36, {
+          delay, layer: 'under', alpha: active ? .63 : .9,
         });
         const motif = PREMIUM_MOTIFS[e.prop ?? ''];
         if (motif && (!painted || delay)) {
@@ -2618,7 +2714,8 @@ export class Game {
           break;
         }
         this.sfx.horn();
-        fx.truck(this.sim.arenaSize, e.y, flip, e.dur, art);
+        // Kai's delivery van is a redo kit cell; the generic cast art for his special is an explosion
+        fx.truck(this.sim.arenaSize, e.y, flip, e.dur, truckArt(a.def.id) ?? art);
         j.addTrauma(0.25);
         break;
       case 'shot': {
@@ -2629,6 +2726,26 @@ export class Game {
           const c = at(e.b, 'chest');
           this.sfx.whoosh(false, 0.3);
           fx.deviceShot(o.x, o.y, c.x, c.y, e.color ?? 0xffffff, e.dur || 0.12, deviceTool === 'nail-turret');
+          break;
+        }
+        if (e.prop === 'rifle-volley' || e.prop === 'rifle-volley-heavy') {
+          const heavy = e.prop === 'rifle-volley-heavy';
+          const origin = this.scene.views[e.a].point('attack');
+          const target = at(e.b, 'chest');
+          const muzzle = redoKitKey(a.def.id, heavy ? 'rifle-heavy-muzzle' : 'rifle-muzzle');
+          const tracer = redoKitKey(a.def.id, heavy ? 'rifle-heavy-tracer' : 'rifle-tracer');
+          this.sfx.shot(a.def.id, heavy);
+          fx.propPop(muzzle, origin.x, origin.y, 40, .1, { flip });
+          fx.tracer(origin.x, origin.y, target.x, target.y, e.color ?? 0xffefc5, .075,
+            propTex(tracer) ? tracer : undefined, true);
+          break;
+        }
+        if (a.def.id === 'mechanic' && !e.prop) {
+          // Joe's turret fires (the sim marks the shot at the turret, 30 above its base): from its barrel, not Joe
+          const o = this.scene.heroTurretMuzzle(this.sim, e.a, e.x, e.y + 30) ?? { x: e.x, y: e.y };
+          const c = at(e.b, 'chest');
+          this.sfx.whoosh(false, 0.35);
+          fx.deviceShot(o.x, o.y, c.x, c.y, e.color ?? 0xffd23f, e.dur || 0.12, true);
           break;
         }
         const drone = e.prop === 'sr-drone-bolt' || e.prop === 'sr-drone-bolt-amber';
@@ -2704,7 +2821,8 @@ export class Game {
         break;
       case 'splash':
         this.sfx.splash();
-        fx.splash(e.x, e.y);
+        // Finn's leaping fish is his redo kit's giant fish; the shared props-sheet fish is older art
+        fx.splash(e.x, e.y, redoKitKey(a.def.id, 'giant-fish'));
         j.addTrauma(0.45);
         this.hud.flash(0.3, 120);
         break;

@@ -2,13 +2,13 @@ import { groundDepth } from './depthOrder';
 import { pilotCastPose } from '../sim/pilotMoves';
 import { followUpFor } from '../sim/heroMoves';
 import { ARCHITECT_KIT_POSES, REDO_SPECIAL_POSES, redoFxShown, redoKitKey } from './redoKit';
-import { formPoseFallback, redoVariant, specialKitFrame, srVariant } from './srArt';
+import { formPose, formPoseFallback, mechPose, redoVariant, specialKitFrame, srVariant } from './srArt';
 import { availableRedoPose, followUpFallback, IDLE_ENTER, IDLE_SPEED, motionPose, redoPose, ssrCombatPose } from './motionPose';
 import { attackStyle } from '../data/attackStyles';
 import { skillPose } from './skillSheet';
 import { armIsBehind, WEAPON_POSES, type WeaponPose } from './rigPose';
 import { BlurFilter, ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { charArt, loadSkillArt, hasSprites, propTex, redoFxKey, type CharArt } from './art';
+import { charArt, hasSprites, propTex, redoFxKey, type CharArt } from './art';
 import { DEPTH } from './depth';
 import type { Fighter } from '../sim/types';
 import { kitMeter } from '../sim/meters';
@@ -376,7 +376,6 @@ export class FighterView {
       this.root.addChildAt(this.knockoutSprite, this.root.getChildIndex(this.puppet) + 1);
     }
     this.skillFrames = this.knockoutArt?.skillPoses;
-    if (this.knockoutArt) void loadSkillArt(d.id);
     this.skillTips = charArt(d.id)?.skillTips;
     if (this.skillFrames) {
       this.skillSprite = new Sprite();
@@ -734,10 +733,16 @@ export class FighterView {
     const nextForm = redoVariant(f, now);
     const forms = this.knockoutArt?.redoForms;
     const form = nextForm && forms?.[nextForm] ? nextForm : undefined;
+    const mechChanged = form !== this.form && (form === 'mech' || this.form === 'mech');
     if (form !== this.form) {
       const changing = form ?? this.form;
       if (changing && st !== 'ko') {
-        this.transform = { form: changing, entering: !!form, elapsed: 0 };
+        this.transform = changing === 'mech' ? undefined : { form: changing, entering: !!form, elapsed: 0 };
+        if (changing === 'mech') {
+          this.ghostT = this.smearT = 0;
+          if (this.ghost) this.ghost.visible = false;
+          if (this.smear) this.smear.visible = false;
+        }
         this.strip([`${changing}-fx`], x, y - 68 * this.visualSize, .22, 168);
       }
       this.form = form;
@@ -753,7 +758,7 @@ export class FighterView {
     const prevState = this.lastState;
     if (redo && (st !== this.lastState || followUpRelease)) {
       const s = this.visualSize, ax = x + 46 * this.dir * s, ay = y - 70 * s;
-      if (st === 'recover') this.strip(heavyRelease ? ['charged-1', 'charged-2', 'charged-3'] : ['trail-1', 'trail-2', 'trail-3'], ax, ay, .05, 170);
+      if (st === 'recover' && f.def.id !== 'soldier') this.strip(heavyRelease ? ['charged-1', 'charged-2', 'charged-3'] : ['trail-1', 'trail-2', 'trail-3'], ax, ay, .05, 170);
       if (st === 'cast' && f.casting === 'active' && !pilotCastPose(f.def.id, 0))
         this.strip(['active-1', 'active-2', 'active-3', 'active-4', 'active-5', 'active-6'], ax, ay, Math.max(.06, f.stateDur / 6), 190);
       if (st === 'cast' && f.casting === 'special') {
@@ -851,20 +856,26 @@ export class FighterView {
       const authoredPose = st === 'cast' && f.casting === 'active' ? pilotCastPose(f.def.id, f.stateT) : undefined;
       const kitFrame = followUpPhase ? undefined : authoredPose ? propTex(redoKitKey(f.def.id, authoredPose))
         : kitPose ? propTex(redoKitKey(f.def.id, kitPose)) : undefined;
+      const rifleVolley = f.def.id === 'soldier' && (f.kit.rifleVolleyUntil ?? 0) > now
+        && (st === 'move' || (st === 'cast' && f.casting === 'special'));
       const bodyPose = authoredPose === 'active-ready' || authoredPose === 'active-cast' ? authoredPose
+        : rifleVolley ? 'special-cast'
         : castConnected ? f.casting === 'special' ? 'special-cast' : 'active-cast' : redoName;
-      const redoFrame = !cinematic ? transitionFrame ?? kitFrame ?? availableRedoPose(formFrames, bodyPose) ??
+      const remapped = formPose(form, bodyPose);
+      const formFrame = remapped !== bodyPose ? formFrames?.[remapped] : undefined;
+      const suitedFrame = form === 'mech' ? mechPose(formFrames, bodyPose) : undefined;
+      const redoFrame = !cinematic ? suitedFrame ?? transitionFrame ?? kitFrame ?? formFrame ?? availableRedoPose(formFrames, bodyPose) ??
         (variant ? formPoseFallback(formFrames, bodyPose) : undefined) ?? availableRedoPose(redo, bodyPose) ??
         followUpFallback(formFrames, bodyPose) ?? followUpFallback(redo, bodyPose)
         : undefined;
       drawnFrame = redoFrame ?? cinematic;
       const frame = drawnFrame ?? (ssrPose ? ssr?.frames[ssrPose] : undefined) ??
         (variant ? this.knockoutArt?.sr?.frames[variant]?.[pose] : undefined) ?? this.motion.frames[pose];
-      const poseName = redoFrame ? (transitionFrame ? 'transform' : kitFrame ? `kit:${authoredPose ?? kitPose}` : bodyPose) : '';
+      const poseName = redoFrame ? (transitionFrame ? 'transform' : kitFrame && !suitedFrame ? `kit:${authoredPose ?? kitPose}` : bodyPose) : '';
       const layered = feel && !!redoFrame && this.sequenceElapsed >= this.sequenceDuration;
       if (this.motion.sprite.texture !== frame) {
         const old = this.motion.sprite.texture;
-        if (layered && old && this.lastPoseName && poseName !== this.lastPoseName) {
+        if (layered && !mechChanged && old && this.lastPoseName && poseName !== this.lastPoseName) {
           const into = poseName, from = this.lastPoseName;
           const strike = into === 'attack-strike' || into === 'charge-release' || (followUpRelease && into !== from);
           if (strike) {
@@ -916,7 +927,7 @@ export class FighterView {
       : this.sequenceKey;
     const poseKey = this.sequenceElapsed < this.sequenceDuration ? sequence
       : f.def.id === 'astronaut' && f.kit.srOrbit && st === 'move' && Math.hypot(f.vx, f.vy) < 25 ? 'sr-astronaut-float' : undefined;
-    const poseTexture = st !== 'ko' && poseKey && !transitionFrame
+    const poseTexture = st !== 'ko' && poseKey && !transitionFrame && form !== 'mech'
       ? propTex(redo ? redoKitKey(f.def.id, poseKey) : poseKey) : undefined;
     if (poseTexture) {
       if (!this.sequencePose) {
@@ -971,7 +982,8 @@ export class FighterView {
     // ---- KO ----
     if (st === 'ko' && redo?.['ko-down'] && this.motion) {
       this.koT = Math.min(1, this.koT + dt * 3.5);
-      const down = this.koT >= .42 ? redo['ko-down'] : redo['ko-fall'] ?? redo['ko-down'];
+      const koPose = this.koT >= .42 ? 'ko-down' : 'ko-fall';
+      const down = (form === 'mech' ? mechPose(formFrames, koPose) : undefined) ?? redo[koPose] ?? redo['ko-down'];
       if (this.motion.sprite.texture !== down) this.motion.sprite.texture = down;
       this.motion.sprite.visible = true;
       this.puppet.visible = true;

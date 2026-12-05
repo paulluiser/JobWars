@@ -43,6 +43,14 @@ const FOLLOW_UP_FALLBACKS: Partial<Record<RedoFrame, readonly RedoFrame[]>> = {
   'attack-recover': ['attack-windup', 'attack-follow'],
   'charge-hold': ['attack-windup', 'attack-recover'],
   'charge-release': ['attack-strike', 'attack-follow'],
+  // a hero whose skill cells were both dropped (Omar) holds a drawn strike pose instead of vanishing
+  'active-ready': ['charge-hold', 'attack-windup'],
+  'active-cast': ['charge-release', 'attack-strike'],
+  'special-ready': ['charge-hold', 'attack-windup'],
+  'special-cast': ['charge-release', 'attack-strike'],
+  'hit-light': ['stunned', 'block'],
+  'hit-heavy': ['stunned', 'block'],
+  'ko-fall': ['knockdown', 'ko-down'],
 };
 
 /** Use the closest available drawn pose when a source frame was rejected during the cut. */

@@ -1,6 +1,7 @@
 import { MAX_DISPLAY_NAME_LENGTH, type RoomView } from '../net/roomWire';
 import { bindShowdownCards, fighterProfileHtml, manualGuide, pickSlate, ROLE_COLORS, showdownCard, slatePortrait } from './screens';
 import type { SkillKind } from './skillArt';
+import { devSettingsHtml } from '../dev/devMode';
 import { COMMON_ROSTER, ROSTER } from '../data/roster';
 import { PVP_MODES, type PvpMode } from '../net/pvp';
 import { RANKS, rankOf, type Profile } from '../modes/mmr';
@@ -9,8 +10,9 @@ import type { FighterDef } from '../sim/types';
 import { face } from './face';
 import { randomFighterLock, randomFighterTile, randomSpotlight, startFighterRandom } from './fighterRandom';
 import { cardIcon, cardOf } from './cards';
-import { posterUrl, uiArtUrl } from '../render/art';
+import { posterUrl, uiArtUrl, warmPickedFighters } from '../render/art';
 import { icon, type IconName } from './icons';
+import { showMapGallery } from './mapGallery';
 import { tierBadge, tierOf } from './tiers';
 import { bindFilterBar, emptyFilter, filterBarHtml, rosterScrollCueHtml, type RosterFilter } from './rosterFilter';
 
@@ -114,11 +116,13 @@ export function renderMenu(panel: HTMLElement, profile: Profile, story: Progress
         </div>
         <nav class="m-tools" aria-label="More ways to play">
           <button data-m="heroes">${icon('heroes')}<span>All heroes</span></button>
+          <button data-m="maps"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>All maps</span></button>
           ${SHOW_MANUAL_MODE_CHOICES ? `<button data-m="manual">${icon('manual')}<span>Manual vs CPU</span></button>` : ''}
         </nav>
       </div>
       <div class="m-feature" aria-label="Featured heroes">${order.map((d, i) => `<div class="mf" style="--i:${i};--hero-light:${hex(d.accent)}"><div class="mf-bust">${face(d, 'bust')}</div><div class="mf-tag"><b>${esc(d.displayName)}</b><span>${esc(d.name)} · ${esc(d.role)}</span></div></div>`).join('')}</div>
-    </div>`, (t) => go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual'));
+    </div>`, (t) => t.dataset.m === 'maps' ? showMapGallery(panel, () => renderMenu(panel, profile, story, go))
+    : go(t.dataset.m as 'pvp' | 'story' | 'cpu' | 'heroes' | 'manual'));
   // cards lean toward the pointer
   for (const card of panel.querySelectorAll<HTMLElement>('.m-card')) {
     card.addEventListener('pointermove', (e) => {
@@ -166,6 +170,7 @@ export function renderSettings(panel: HTMLElement, settings: SettingsView, back:
           ${setting('layout', 'layout', 'Layout', 'Auto follows the shape of your screen.', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']])}
           ${setting('details', 'details', 'Descriptions', 'Short summaries or exact card and skill effects.', [['simple', 'Simple'], ['detailed', 'Detailed']])}
         </section>
+        <section class="desk-sheet settings-sheet" aria-label="Developer">${devSettingsHtml()}</section>
         <p class="desk-sheet settings-about">${icon('info')}<span>Sound effects from <a href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">Oculus Audio Pack 01</a> by Oculus VR, LLC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</span></p>
         <p class="settings-version">Version ${import.meta.env.VITE_BUILD_VERSION ?? 'dev'}</p>
       </div>
@@ -415,6 +420,7 @@ export function renderHeroLibrary(panel: HTMLElement, detailed: boolean, back: (
 }
 
 export function renderRoyaleLobby(panel: HTMLElement, view: RoomView, code: string, pick: FighterDef | undefined, notice: string, preview: HeroPreview, act: (action: string, id?: string) => void) {
+  warmPickedFighters([...(pick ? [pick.id] : []), ...(view.pickingSlates ?? []).flat()]);
   const occupied = view.occupied ?? [];
   const joined = occupied.filter(Boolean).length;
   const ready = occupied.filter((taken, i) => taken && view.present[i] && view.ready[i]).length;
@@ -463,6 +469,7 @@ export function renderPvpPick(panel: HTMLElement, opts: {
   need: number; picks: FighterDef[]; oppPicks: FighterDef[]; oppReady: boolean; ready: boolean; mode: PvpMode;
   myName: string; oppName: string; preview: HeroPreview;
 }, act: (action: string, id?: string) => void) {
+  warmPickedFighters([...opts.picks, ...opts.oppPicks].map(fighter => fighter.id));
   const mode = PVP_MODES[opts.mode];
   const spotlight = opts.preview.fighter && opts.picks.includes(opts.preview.fighter) ? opts.preview.fighter : opts.picks[0];
   const previousCard = panel.querySelector<HTMLDetailsElement>('.showdown-card[open]');
@@ -558,6 +565,7 @@ export function renderLevel(panel: HTMLElement, l: Level, p: Progress, picks: Fi
     return `<div class="dl ${ln.who === 'you' ? 'me' : ''}" style="--d:${i * 0.15}s"><span class="dl-face">${face(d, 'icon')}</span><div><b>${ln.who === 'you' ? 'You' : esc(d.displayName)}</b><p>${esc(ln.text)}</p></div></div>`;
   }).join('');
   const need = l.yours;
+  warmPickedFighters([...picks.map(fighter => fighter.id), ...l.enemies, ...(l.partner ? [l.partner] : [])]);
   const crew = COMMON_ROSTER.filter((d) => p.unlocked.includes(d.id));
   const spotlight = preview.fighter && picks.includes(preview.fighter) ? preview.fighter : picks[0];
   const detailed = preview.detailed;

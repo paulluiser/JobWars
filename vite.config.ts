@@ -29,6 +29,7 @@ async function buildVersion(): Promise<string> {
   }
 }
 process.env.VITE_BUILD_VERSION ||= await buildVersion();
+process.env.VITE_ART_RELEASE ||= process.env.VERCEL_GIT_COMMIT_SHA ?? '';
 
 /**
  * Dev-only: POST /__rig from /rig.html saves art/rig.json and patches the rig values into

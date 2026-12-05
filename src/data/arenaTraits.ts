@@ -4,8 +4,9 @@ import type { Role } from '../sim/types';
 export interface ArenaTrait {
   name: string;
   description: string;
-  favored: Role;
-  hindered: Role;
+  /** role bonus (only the original ten trait arenas have one) */
+  favored?: Role;
+  hindered?: Role;
 }
 
 export const ARENA_ROLE_BONUS = .08;
@@ -21,4 +22,12 @@ export const ARENA_TRAITS: Partial<Record<ArenaId, ArenaTrait>> = {
   'frost-vault': { name: 'Glaze Ice', description: 'Glazed patches reduce traction and make turns wider.', favored: 'Marksman', hindered: 'Assassin' },
   'clockwork-court': { name: 'Moving Cover', description: 'A moving pillar redirects fighters and blocks ranged basic attacks.', favored: 'Fighter', hindered: 'Marksman' },
   'fungal-grotto': { name: 'Spore Bloom', description: 'Blooming clouds weaken the attack and skill power of fighters inside them.', favored: 'Support', hindered: 'Tank' },
+  market: { name: 'Rolling Crates', description: 'A crate slides across a lane, shoving and stunning anyone it hits, then stays as cover.' },
+  downtown: { name: 'Plaza Sprinkler', description: 'A sprinkler jet sweeps the plaza and leaves the paving slippery.' },
+  construction: { name: 'Safety Barricades', description: 'Barricades rise on marked spots and block routes for a few seconds.' },
+  hospital: { name: 'Recovery Station', description: 'A marked station heals every fighter standing inside it.' },
+  'city-hall': { name: 'Civic Bollards', description: 'Two bollards rise and split the central lane for a while.' },
+  'farm-harbour': { name: 'Runaway Bale', description: 'A hay bale rolls down a lane, shoving and stunning anyone in its path.' },
+  theatre: { name: 'Spotlight', description: 'A sweeping spotlight reveals hidden fighters and boosts the damage of anyone in it.' },
+  'orbit-deck': { name: 'Low Gravity', description: 'A gravity field lifts fighters into the air, then drops them with a landing shock.' },
 };

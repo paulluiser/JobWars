@@ -5,7 +5,7 @@ import { face } from './face';
 import { cardIcon, cardOf, stars } from './cards';
 import { skillIcon, type SkillKind } from './skillArt';
 import { OVERTIME_HP_DRAIN, RAGE } from '../sim/constants';
-import { statusBadges } from './combatStatus';
+import { statusBadges, statusInfo, type StatusEffect } from './combatStatus';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -107,7 +107,8 @@ class Banner {
   private down: boolean;
 
   constructor(readonly el: HTMLElement, readonly f: Fighter, teamColor: string, playerLabel: string | undefined,
-    inspect: (f: Fighter, kind: SkillKind, button: HTMLButtonElement) => void, loadout?: HTMLElement) {
+    inspect: (f: Fighter, kind: SkillKind, button: HTMLButtonElement) => void, loadout?: HTMLElement,
+    inspectStatus?: (kinds: StatusEffect[], button: HTMLButtonElement) => void) {
     const d = f.def;
     el.style.setProperty('--team-color', teamColor);
     const compact = el.classList.contains('hud-royale-rival');
@@ -163,6 +164,13 @@ class Banner {
     this.num = el.querySelector('.hpnum')!;
     this.guard = el.querySelector('.gbar > div')!;
     this.chips = el.querySelector('.chips')!;
+    // tap a buff/debuff badge (or the +N overflow) to read what it does
+    this.chips.addEventListener('click', event => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('[data-status], [data-status-more]');
+      if (!button || !inspectStatus) return;
+      const kinds = (button.dataset.status ?? button.dataset.statusMore ?? '').split(' ').filter(Boolean) as StatusEffect[];
+      inspectStatus(kinds, button);
+    });
     this.kitReadout = el.querySelector('.sr-readout')!;
     this.cardsEl = loadout?.querySelector('.hcards') ?? null;
     this.ghost = f.hp;
@@ -344,7 +352,7 @@ export class Hud {
     this.inspector.querySelector('button')!.onclick = () => this.closeSkillInfo(true);
     stage.addEventListener('pointerdown', event => {
       const target = event.target as Element;
-      if (!target.closest('#hud-inspector, [data-skill-info]')) this.closeSkillInfo();
+      if (!target.closest('#hud-inspector, [data-skill-info], [data-status], [data-status-more]')) this.closeSkillInfo();
       if (!target.closest('#hud-inspector, .hud-royale-rival')) this.closeRivalCard();
     });
   }
@@ -387,7 +395,7 @@ export class Hud {
       }
       const banner = new Banner(el, f, teamColors[f.team], label(f.team), (fighter, kind, button) => {
         this.openSkillInfo(fighter, kind, button);
-      }, loadout);
+      }, loadout, (kinds, button) => this.openStatusInfo(f, kinds, button));
       const summary = el.querySelector<HTMLButtonElement>('.hud-rival-summary');
       if (summary) summary.onclick = () => {
         const wasOpen = this.rivalCard === summary;
@@ -438,6 +446,31 @@ export class Hud {
     if (button.matches(':focus-visible')) this.inspector.querySelector('h2')!.focus({ preventScroll: true });
   }
 
+  private openStatusInfo(f: Fighter, kinds: StatusEffect[], button: HTMLButtonElement) {
+    if (this.inspected?.button === button) return void this.closeSkillInfo();
+    this.closeSkillInfo();
+    if (!kinds.length) return;
+    // a status panel never relabels itself from a skill meter: kind 'status' skips updateSkillInfo
+    this.inspected = { f, kind: 'status' as SkillKind, button, label: 'status' };
+    const rival = this.rivals.contains(button) && this.north.contains(button);
+    this.inspector.classList.toggle('hud-inspector-rival', rival);
+    (rival ? this.north : this.north.parentElement!).append(this.inspector);
+    const infos = kinds.map(statusInfo);
+    const first = infos[0];
+    const icon = this.inspector.querySelector<HTMLElement>('.hud-inspect-icon')!;
+    icon.innerHTML = `<span class="status-badge ${first.harmful ? 'harmful' : 'helpful'} hud-status-icon">${first.icon}</span>`;
+    this.inspector.querySelector('h2')!.textContent = infos.length > 1 ? 'More effects' : first.label;
+    this.inspector.querySelector('p')!.textContent = infos.map(i => infos.length > 1 ? `${i.label}: ${i.description}` : i.description).join('\n');
+    const stacks = infos.length === 1 ? f.statuses.find(s => s.kind === kinds[0]) : undefined;
+    this.inspector.querySelector('.hud-inspect-meta')!.textContent = [f.def.displayName, first.harmful ? 'Debuff' : 'Buff',
+      stacks && stacks.remaining < 99 ? `${stacks.remaining.toFixed(1)}s left` : '', stacks && stacks.stacks > 1 ? `${stacks.stacks} stacks` : '']
+      .filter(Boolean).join(' · ');
+    this.inspector.hidden = false;
+    window.clearTimeout(this.statusTimer);
+    this.statusTimer = window.setTimeout(() => { if (this.inspected?.button === button) this.closeSkillInfo(); }, 4000);
+  }
+  private statusTimer = 0;
+
   closeSkillInfo(restoreFocus = false) {
     if (!this.inspected) return false;
     const { button } = this.inspected;
@@ -463,7 +496,7 @@ export class Hud {
   }
 
   private updateSkillInfo() {
-    if (!this.inspected) return;
+    if (!this.inspected || this.inspected.label === 'status') return;
     const { f, kind, button } = this.inspected;
     const rule = kind === 'special' ? 'Ready at full rage' : kind === 'active' ? `${f.def.active.cooldown}s base cooldown`
       : f.def.passive.cooldown === undefined ? '' : `${f.def.passive.cooldown}s passive timer`;

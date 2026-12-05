@@ -130,7 +130,7 @@ export const ROSTER2: FighterDef[] = [
     quirk: 'Random experiments, and repeated results get stronger.', color: 0x7209b7, accent: 0x80ffdb, skin: 0xf0c4a0,
     passive: { name: 'Hypothesis', simple: 'Hits apply a potion effect, and the flask on the belt shows which one is next.', detailed: 'Each connecting swing applies the next potion: Poison, Slow 20% or Weaken 15% for 3 s, rolled ahead and shown on the belt. The same effect twice in a row is Confirmed: 6 s.' },
     active: { name: 'Volatile Mixture', cooldown: 12.25, simple: 'Throws an acid puddle that poisons and melts armour.', detailed: 'The flask lands after 0.3 s, leaving an acid puddle with a 108-unit radius for 4.5 s. Enemies inside suffer Armor Break and gain a Poison stack every 0.5 s.' },
-    special: { name: 'Eureka!', quote: 'Eureka!', simple: 'Drinks a strange serum and turns into a monster.', detailed: 'For 7 s: ATK +80% and 30% of all damage dealt heals the Scientist.' },
+    special: { name: 'Eureka!', quote: 'Eureka!', simple: 'Summons a lab monster that fights alongside Felix for 7 seconds.', detailed: 'The monster inherits 25% of Felix’s max HP and 100% of his Attack at summon. It pursues nearby enemies and can be knocked out early. Felix can have only one monster at a time.' },
   }),
   make({
     id: 'teacher', displayName: 'Elias', name: 'Teacher', title: 'Room 204', role: 'Controller', mergedFrom: 'teacher, professor, tutor',
@@ -169,10 +169,10 @@ export const ROSTER2: FighterDef[] = [
   }),
   make({
     id: 'soldier', displayName: 'Soren', name: 'Soldier', title: 'Unit 3, squad B', role: 'Fighter', mergedFrom: 'soldier, marine',
-    quirk: 'Has to reload, but gets tougher when hurt.', color: 0x606c38, accent: 0x283618, skin: 0xd9a377, stats: { range: 185, accuracy: 0.9 },
-    passive: { name: 'Battle Hardened', simple: 'Has longer reach than other Fighters but must reload. Gets tougher when hurt.', detailed: 'Longest reach among Fighters. After every 6 shots, including misses, reloads for 1.2 s (no swings). Below 50% HP: DEF +20%.' },
+    quirk: 'Fires a rifle and gets tougher when hurt.', color: 0x606c38, accent: 0x283618, skin: 0xd9a377, stats: { range: 185, accuracy: 0.9 },
+    passive: { name: 'Battle Hardened', simple: 'His rifle gives him longer reach. He reloads after six shots and gets tougher when hurt.', detailed: 'Longest reach among Fighters. After every 6 shots, including misses, reloads for 1.2 s (no swings). Below 50% HP: DEF +20%.' },
     active: { name: 'Frag Grenade', cooldown: 14.5, simple: 'A grenade that blasts the enemy back and makes it bleed.', detailed: 'Used when the foe is within 420 px. Thrown at the foe, explodes after 0.6 s in a 98 px radius: 225% ATK, big knockback, Bleed 3.5 s.' },
-    special: { name: 'Last Stand', quote: 'Hold the line!', simple: 'Drops sandbags, plants its feet and unloads.', detailed: 'Reloads, gains Super Armor for 4 s and takes 30% less damage behind sandbags for 3.3 s. Seven shots deal 48% skill power each within 310 units, with a 120% knockback finisher.' },
+    special: { name: 'Last Stand', quote: 'Hold the line!', simple: 'Drops sandbags and fires a sustained rifle volley.', detailed: 'Reloads, gains Super Armor for 4 s and takes 30% less damage behind sandbags for 3.3 s. Seven shots deal 48% skill power each within 310 units, with a 120% knockback finisher.' },
   }),
   make({
     id: 'artist', displayName: 'Yara', name: 'Artist', title: 'Studio loft', role: 'Mage', mergedFrom: 'painter, illustrator, designer',

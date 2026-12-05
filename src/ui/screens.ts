@@ -5,7 +5,7 @@ import { followUpDescription, followUpFor } from '../sim/heroMoves';
 import type { BattleSide, Fighter, FighterDef, Role } from '../sim/types';
 import { face } from './face';
 import { randomFighterLock, randomFighterTile, randomSpotlight, startFighterRandom } from './fighterRandom';
-import { uiArtUrl } from '../render/art';
+import { uiArtUrl, warmPickedFighters } from '../render/art';
 import { rankOf, type ReportRating } from '../modes/mmr';
 import './matchReport.css';
 import { icon } from './icons';
@@ -391,6 +391,7 @@ export function renderSelect(panel: HTMLElement, st: SelectState, onGo: (r: Sele
 
   const draw = () => {
     const { picks, slot, focus, detailed, mode } = st;
+    warmPickedFighters(mode === 'tourney' ? [] : picks.flatMap(fighter => fighter ? [fighter.id] : []));
     const tag = mode === 'tag';
     const tourney = mode === 'tourney';
     screen.className = `select picker-screen mode-${mode}${tag ? ' fighter-spotlight' : tourney ? '' : ' split-showdown'}${screen.classList.contains('p-enter') ? ' p-enter' : ''}`;

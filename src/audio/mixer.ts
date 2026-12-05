@@ -34,6 +34,7 @@ export class Mixer {
   /** reverb input */
   readonly verb: GainNode;
   private master: GainNode;
+  private output: DynamicsCompressorNode;
   private duckLevel = 1;
   private duckEnd = 0;
   /** voices currently sounding */
@@ -41,7 +42,7 @@ export class Mixer {
 
   constructor(private ctx: AudioContext, muted: boolean) {
     const c = ctx;
-    const limiter = c.createDynamicsCompressor();
+    const limiter = this.output = c.createDynamicsCompressor();
     limiter.threshold.value = -3;
     limiter.knee.value = 0;
     limiter.ratio.value = 20;
@@ -105,6 +106,15 @@ export class Mixer {
       }
     }
     return buf;
+  }
+
+  captureOutput() {
+    const destination = this.ctx.createMediaStreamDestination();
+    this.output.connect(destination);
+    return {
+      track: destination.stream.getAudioTracks()[0],
+      disconnect: () => this.output.disconnect(destination),
+    };
   }
 
   setMuted(m: boolean) {

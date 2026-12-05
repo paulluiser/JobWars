@@ -112,3 +112,43 @@ export function trimPaleRim({ data, width: w, height: h }: Img, opts: { passes?:
   }
   return total;
 }
+
+/**
+ * Remove the soft pale halo some redo kit cells came back with (a whitish, half-transparent backdrop around a
+ * speaker or a plant): flood in from the transparent surround through pale, neutral, translucent pixels and clear
+ * them. Solid paint (alpha >= maxAlpha) and coloured glows stop the flood. Returns the number of pixels cleared.
+ */
+export function trimHalo({ data, width: w, height: h }: Img, opts: { maxAlpha?: number; minLum?: number; maxChroma?: number } = {}) {
+  const { maxAlpha = 245, minLum = 135, maxChroma = 55 } = opts;
+  const n = w * h;
+  const pale = (p: number) => {
+    const i = p * 4, a = data[i + 3];
+    if (a >= maxAlpha) return false;
+    if (a < 8) return true;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    return .3 * r + .59 * g + .11 * b >= minLum && Math.max(r, g, b) - Math.min(r, g, b) <= maxChroma;
+  };
+  const seen = new Uint8Array(n);
+  const stack: number[] = [];
+  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
+  let cleared = 0;
+  while (stack.length) {
+    const p = stack.pop()!;
+    if (seen[p] || !pale(p)) continue;
+    seen[p] = 1;
+    if (data[p * 4 + 3] >= 8) { data[p * 4 + 3] = 0; cleared++; }
+    const x = p % w;
+    if (x > 0) stack.push(p - 1);
+    if (x < w - 1) stack.push(p + 1);
+    if (p >= w) stack.push(p - w);
+    if (p < n - w) stack.push(p + w);
+  }
+  // feather the new edge: a kept pixel beside a cleared one keeps half its alpha
+  for (let p = 0; p < n; p++) {
+    if (seen[p] || data[p * 4 + 3] < 8) continue;
+    const x = p % w;
+    if ((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (p >= w && seen[p - w]) || (p < n - w && seen[p + w])) data[p * 4 + 3] >>= 1;
+  }
+  return cleared;
+}

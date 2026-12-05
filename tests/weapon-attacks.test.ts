@@ -64,3 +64,15 @@ test('Soldier spends ammunition on a miss and reloads after six shots', () => {
   expect(a.kit.reloadUntil).toBeGreaterThan(sim.t);
   expect(b.hp).toBe(b.maxHp);
 });
+
+test('Last Stand emits seven rifle shots and a heavier finisher from Soren', () => {
+  const { sim, a } = encounter('soldier');
+  a.special = 'ready';
+  sim.castSpecial(a);
+  const events = Array.from({ length: 180 }, () => sim.step()).flat();
+  const shots = events.filter(e => e.type === 'fx' && e.fx === 'shot');
+  expect(shots.map(e => e.type === 'fx' && e.prop)).toEqual([
+    ...Array(7).fill('rifle-volley'), 'rifle-volley-heavy',
+  ]);
+  expect(shots[0]).toMatchObject({ a: a.idx, x: a.x, y: a.y });
+});

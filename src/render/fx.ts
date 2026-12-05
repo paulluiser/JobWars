@@ -4,6 +4,7 @@ import { IMPACT_COLORS, type ImpactKind } from './feel';
 import { Container, Graphics, Sprite, Text, Texture, type Renderer } from 'pixi.js';
 import { DEPTH } from './depth';
 import { propTex } from './art';
+import { laneArtFacesLeft, laneArtScale } from './vehicleArt';
 
 interface Particle {
   s: Sprite;
@@ -19,6 +20,16 @@ interface Particle {
   stretch: number;
   spin: number;
 }
+
+/** Where a damage number came from; each gets its own colour (docs/BUGFIX_PLAN_2026-12.md A3). */
+export type DamageSource = 'basic' | 'skill' | 'special' | 'burn' | 'poison' | 'bleed' | 'dot' | 'blocked' | 'impact';
+export const DAMAGE_SOURCES: readonly DamageSource[] = ['basic', 'skill', 'special', 'burn', 'poison', 'bleed', 'dot', 'blocked', 'impact'];
+export const DAMAGE_COLORS: Record<DamageSource, number> = {
+  basic: 0xffffff, skill: 0x6fd3ff, special: 0xc58bff, burn: 0xff8a2a, poison: 0x9be15d, bleed: 0xff4d5e,
+  dot: 0xe0a0ff, blocked: 0xa9b4c2, impact: 0xd8c3a5,
+};
+export const CRIT_COLOR = 0xffd23f;
+export const damageColor = (source: DamageSource, critical: boolean) => critical ? CRIT_COLOR : DAMAGE_COLORS[source];
 
 interface DamageLabel { label: Text; timer: Timed; amount: number; critical: boolean }
 
@@ -37,7 +48,7 @@ export class Fx {
   private particles: Particle[] = [];
   private pool: Sprite[] = [];
   private timed: Timed[] = [];
-  private damageLabels = new Map<number, DamageLabel>();
+  private damageLabels = new Map<string, DamageLabel>();
   private circle: Texture;
   private square: Texture;
   constructor(renderer: Renderer, readonly under: Container, readonly over: Container) {
@@ -165,9 +176,11 @@ export class Fx {
     if (!texture) return;
     const sprite = new Sprite(texture);
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    const scale = (width * 2.1) / Math.max(texture.width, texture.height);
+    const scale = (width * 2.1 * laneArtScale(art)) / Math.max(texture.width, texture.height);
     sprite.anchor.set(.5);
-    sprite.scale.set(scale, scale / DEPTH.k);
+    // keep the vehicle upright on leftward lanes, nose first (art drawn facing left is mirrored)
+    const upright = Math.cos(angle) < 0 ? -1 : 1;
+    sprite.scale.set(scale * (laneArtFacesLeft(art) ? -1 : 1), scale / DEPTH.k * upright);
     sprite.rotation = angle;
     this.over.addChild(sprite);
     this.timed.push({ obj: sprite, life: duration, max: duration, simulationTimed: true, update: (p) => {
@@ -311,11 +324,55 @@ export class Fx {
     });
   }
 
+  /**
+   * A buff or debuff just landed: its icon pops over the head (overshoot, then settles and rises), with the name
+   * under it, a coloured ring at the feet and sparks (falling red for debuffs, rising green for buffs).
+   */
+  statusPop(at: () => { x: number; y: number }, feet: { x: number; y: number }, label: string, iconPath: string, harmful: boolean) {
+    const color = harmful ? 0xff5a3a : 0x5fe08a;
+    const box = new Container();
+    const badge = new Graphics().roundRect(-17, -17, 34, 34, 9)
+      .fill({ color: harmful ? 0xffe1ca : 0xd9eed7 }).stroke({ color, width: 3 });
+    const icon = new Graphics().svg(`<svg viewBox="0 0 16 16"><path d="${iconPath}" fill="none" stroke="#${(harmful ? 0x812e17 : 0x28533c).toString(16).padStart(6, '0')}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+    icon.scale.set(1.6);
+    icon.position.set(-12.8, -12.8);
+    const name = new Text({
+      text: label.toUpperCase(), resolution: 2,
+      style: { fontFamily: FONT, fontSize: 15, fill: color, stroke: { color: 0x1d140d, width: 4, join: 'round' }, letterSpacing: 1 },
+    });
+    name.anchor.set(0.5, 0);
+    name.position.set(0, 20);
+    box.addChild(badge, icon, name);
+    this.over.addChild(box);
+    const dur = 1.1;
+    this.timed.push({
+      obj: box, life: dur, max: dur, update: (p, o: Container) => {
+        const point = at();
+        const pop = p < .12 ? .4 + p / .12 * 1.0 : p < .22 ? 1.4 - (p - .12) / .1 * .4 : 1;
+        o.position.set(point.x, point.y - (70 + 26 * p) / DEPTH.k);
+        o.scale.set(pop, pop / DEPTH.k);
+        o.alpha = p > .75 ? 1 - (p - .75) / .25 : 1;
+      },
+    });
+    this.ring(feet.x, feet.y, color, 46, .45, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.spawn({
+        x: feet.x + Math.cos(a) * 26, y: feet.y - 40 - Math.random() * 60, vx: Math.cos(a) * 30,
+        vy: harmful ? 60 + Math.random() * 60 : -110 - Math.random() * 80, life: .6, color, size: 9, endSize: 2,
+        grav: harmful ? 300 : -60, add: !harmful,
+      });
+    }
+  }
+
   /** A short group of hits shares one readout per target, including blocked and lingering damage. */
-  damage(target: number, at: () => { x: number; y: number }, amount: number, critical = false) {
+  damage(target: number, at: () => { x: number; y: number }, amount: number, critical = false, source: DamageSource = 'basic') {
     if (amount <= 0) return;
     const duration = 0.65;
-    let entry = this.damageLabels.get(target);
+    // one readout per target and source, so a skill hit never merges into the basic-attack number
+    const key = `${target}:${source}`;
+    const slot = DAMAGE_SOURCES.indexOf(source);
+    let entry = this.damageLabels.get(key);
     if (!entry || entry.label.destroyed) {
       const label = new Text({
         text: '', resolution: 2,
@@ -323,16 +380,19 @@ export class Fx {
       });
       label.anchor.set(0.5);
       this.over.addChild(label);
+      const side = slot === 0 ? 0 : (slot % 2 ? 1 : -1) * (14 + 10 * Math.floor(slot / 2));
       const timer: Timed = {
         obj: label, life: duration, max: duration, update: (p, o: Text) => {
           const point = at();
-          o.position.set(point.x, point.y - (8 + 38 * p) / DEPTH.k);
-          o.scale.set(1, 1 / DEPTH.k);
+          const big = entry!.critical ? 1.3 : 1;
+          const pop = p < .1 ? 1 + (1 - p / .1) * .35 : 1;
+          o.position.set(point.x + side, point.y - (8 + 38 * p + Math.abs(side) * .6) / DEPTH.k);
+          o.scale.set(big * pop, big * pop / DEPTH.k);
           o.alpha = Math.min(1, (1 - p) * 4);
         },
       };
       entry = { label, timer, amount: 0, critical: false };
-      this.damageLabels.set(target, entry);
+      this.damageLabels.set(key, entry);
       this.timed.push(timer);
     }
     if (duration - entry.timer.life >= 0.28) {
@@ -343,7 +403,7 @@ export class Fx {
     entry.amount += amount;
     entry.critical ||= critical;
     entry.label.text = `${Math.round(entry.amount)}${entry.critical ? '!' : ''}`;
-    entry.label.style.fill = entry.critical ? 0xffd23f : 0xffffff;
+    entry.label.style.fill = damageColor(source, entry.critical);
   }
 
   // ---------------- skill visuals ----------------
@@ -540,9 +600,9 @@ export class Fx {
     });
   }
 
-  splash(x: number, y: number) {
+  splash(x: number, y: number, fish = 'fish') {
     const c = new Container();
-    const fishTex = propTex('fish');
+    const fishTex = propTex(fish) ?? propTex('fish');
     if (fishTex) {
       const sp = new Sprite(fishTex);
       sp.anchor.set(0.5);

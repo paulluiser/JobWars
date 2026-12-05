@@ -169,7 +169,7 @@ export interface Fighter {
 /** Things on the floor or in the air that kits spawn (traps, hooks, …). */
 export interface Hazard {
   id: number;
-  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow' | 'ssr-actor'
+  kind: 'trap' | 'hook' | 'crop' | 'wall' | 'gem' | 'pipe' | 'turret' | 'beam' | 'tray' | 'zone' | 'grenade' | 'ball' | 'prism' | 'stellar-core' | 'gravity-well' | 'pursuit-drone' | 'puppet' | 'sr-fossil' | 'scientist-monster' | 'sr-bulldog' | 'sr-orbit' | 'sr-weather' | 'sr-remedy' | 'med-kit' | 'wet-sign' | 'device-follow' | 'ssr-actor'
     | 'sr-decoy' | 'sr-steam' | 'sr-skeleton' | 'sr-banner'
     | 'ssr2-snare' | 'ssr2-rubble' | 'ssr2-blocks' | 'ssr2-gadget' | 'ssr2-bot' | 'ssr2-tile' | 'ssr2-ink' | 'ssr2-plant' | 'ssr2-wheel' | 'ssr2-quantum'
     | 'signal-post' | 'blueprint' | 'beacon' | 'bloom' | 'greenhouse' | 'customs-gate' | 'wind-key' | 'clock-face' | 'scent' | 'survey-stake' | 'map-pin' | 'speaker';

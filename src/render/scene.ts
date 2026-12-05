@@ -3,8 +3,8 @@ import { redoCueName, redoKitKey } from './redoKit';
 import { ACTIVE_HAZARD_ART, skillArtKey } from './skillSheet';
 import { COMBAT_PACE, DT } from '../sim/constants';
 import { GORILLA_SLAM_TIME, SSR_ACTOR } from '../sim/kitsSsr';
-import { Application, Container, Graphics, Sprite } from 'pixi.js';
-import { arenaArt, heroTextureSources, loadSkillArt, propTex, sharedTextureSources, warmArena, type ArenaArt } from './art';
+import { Application, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { arenaArt, fighterArtPending, heroTextureSources, loadSharedArt, loadSkillArt, propTex, sharedTextureSources, warmArena, type ArenaArt } from './art';
 import { TextureWarmer, warmShaders, warmText } from './warm';
 import { DEFAULT_ARENA, isArenaId, type ArenaId } from '../data/arenas';
 import { DEPTH } from './depth';
@@ -97,7 +97,7 @@ export class Scene {
 
   constructor(private juice: Juice) {}
 
-  async init(parent: HTMLElement, layout: Layout, portraitH = 1920) {
+  async init(parent: HTMLElement, layout: Layout, portraitH = 1920, { observeCanvas = true } = {}) {
     this.layout = layout;
     this.portraitH = portraitH;
     const L = layoutDims(layout, portraitH);
@@ -112,7 +112,7 @@ export class Scene {
     });
     this.app.canvas.id = 'game-canvas';
     parent.prepend(this.app.canvas);
-    new ResizeObserver(() => this.fitResolution()).observe(this.app.canvas);
+    if (observeCanvas) new ResizeObserver(() => this.fitResolution()).observe(this.app.canvas);
     this.entities.sortableChildren = true;
     this.ssrBack.addChild(this.terrainAir, this.terrainSprites.layer);
     const groundFx = new Container();
@@ -153,20 +153,22 @@ export class Scene {
   }
 
   private get arenaPainting() {
-    return this.arena?.variants?.[this.layout] ?? this.arena;
+    const art = this.arena?.variants?.[this.layout] ?? this.arena;
+    return art?.texture === Texture.EMPTY ? undefined : art;
   }
 
   get arenaId() {
     return this.arena?.name ?? DEFAULT_ARENA;
   }
 
-  setArena(id: ArenaId) {
+  setArena(id: ArenaId, prepareArt = true) {
     const art = arenaArt(id) ?? arenaArt();
     if (art !== this.arena) {
       this.arena = art;
       this.drawArena();
       this.snapCamera();
     }
+    if (!prepareArt) return;
     const layout = this.layout;
     this.artLoading++;
     void warmArena(id, layout).finally(() => this.artLoading--).then(() => {
@@ -333,7 +335,7 @@ export class Scene {
     this.floor.addChild(g);
   }
 
-  setFighters(sim: Sim) {
+  setFighters(sim: Sim, prepareArt = true) {
     if (this.arenaSize !== sim.arenaSize) {
       this.arenaSize = sim.arenaSize;
       this.drawArena();
@@ -347,7 +349,8 @@ export class Scene {
     const size = sim.opts.royale ? ROYALE_FIGHTER_SCALE : tag ? TAG_SCALE : 1;
     this.views = sim.fighters.map((f) => new FighterView(f, this.fx, this.juice, size));
     for (const v of this.views) this.entities.addChild(v.root);
-    this.warmFighters(sim);
+    if (prepareArt) this.warmFighters(sim, size);
+    else this.warmer.reset();
     this.fx.clear();
     for (const { sprite } of this.ssrLayers) sprite?.destroy();
     this.ssrLayers = [];
@@ -365,15 +368,28 @@ export class Scene {
    * Upload this fight's textures during the VS splash instead of on first use mid-fight: what's loaded now
    * first, then each hero's skill and effect sheets as they arrive, then the shared hazard and card props.
    */
-  private warmFighters(sim: Sim) {
+  private warmFighters(sim: Sim, size: number) {
     const views = this.views;
     const ids = [...new Set(sim.fighters.map(f => f.def.id))];
     this.warmer.reset();
     for (const id of ids) this.warmer.add(heroTextureSources(id), true);
     this.artLoading++;
-    void Promise.all(ids.map(id => loadSkillArt(id).catch(() => undefined).then(() => {
-      if (this.views === views) this.warmer.add(heroTextureSources(id), true);
-    }))).then(() => {
+    const fighters = ids.map(async id => {
+      const pending = fighterArtPending(id);
+      try { await loadSkillArt(id); } catch { return; }
+      if (this.views !== views) return;
+      this.warmer.add(heroTextureSources(id), true);
+      if (!pending) return;
+      // FighterView builds its rig once. Swap out provisional rigs when their real sheets arrive.
+      for (const [index, view] of views.entries()) {
+        if (view.f.def.id !== id) continue;
+        const replacement = new FighterView(view.f, this.fx, this.juice, size);
+        this.entities.addChildAt(replacement.root, this.entities.getChildIndex(view.root));
+        view.root.destroy({ children: true });
+        views[index] = replacement;
+      }
+    });
+    void Promise.all([...fighters, loadSharedArt()]).then(() => {
       if (this.views === views) this.warmer.add(sharedTextureSources());
     }).finally(() => this.artLoading--);
   }
@@ -402,6 +418,79 @@ export class Scene {
       if (d <= best) { found = m; best = d; }
     }
     return found && { x: found.x, y: found.y };
+  }
+
+  /** Mack's walls as drawn: end caps and middle span along the wall's axis, by hazard id */
+  private wallViews = new Map<number, { axis: number; parts: Sprite[]; lost: number }>();
+  private wallPieces = new Map<Texture, Texture[]>();
+
+  /**
+   * Mack's wall stands across the line between him and his rival (as it was when he raised it). The painted wall is
+   * cut into a left cap, a middle span and a right cap laid along that axis: face-on it reads as the whole painting,
+   * turned toward the camera the pieces foreshorten and stack in depth. As its time runs out it crumbles, a cap at a
+   * time. False when the kit art isn't loaded.
+   */
+  private segmentedWall(h: Hazard, sim: Sim, key: string, sink: number, alpha: number) {
+    const tex = propTex(key);
+    if (!tex) return false;
+    let pieces = this.wallPieces.get(tex);
+    if (!pieces) {
+      const { x, y, width, height } = tex.frame;
+      const cuts = [0, .24, .76, 1];
+      pieces = cuts.slice(0, 3).map((from, i) => new Texture({
+        source: tex.source, frame: new Rectangle(x + Math.round(width * from), y, Math.round(width * (cuts[i + 1] - from)), height),
+      }));
+      this.wallPieces.set(tex, pieces);
+    }
+    let view = this.wallViews.get(h.id);
+    if (!view) {
+      const o = sim.fighters[h.owner], foe = sim.foeOf(o);
+      const facing = foe ? Math.atan2(foe.y - o.y, foe.x - o.x) : 0;
+      view = { axis: facing + Math.PI / 2, parts: pieces.map(piece => { const sp = new Sprite(piece); this.entities.addChild(sp); return sp; }), lost: 0 };
+      this.wallViews.set(h.id, view);
+    }
+    const length = 2 * h.r + 30;
+    const cos = Math.cos(view.axis), sin = Math.sin(view.axis);
+    // screen-left end first, so the left cap is always on the left
+    const dir = cos < 0 || (cos === 0 && sin < 0) ? -1 : 1;
+    const k = length / tex.frame.width;
+    const squeeze = Math.max(.34, Math.abs(cos));
+    // crumbling: the last 40% of its time takes the caps off one by one
+    const left = 1 - h.age / h.life;
+    const lost = left < .14 ? 2 : left < .28 ? 1 : 0;
+    let start = -length / 2;
+    view.parts.forEach((sp, i) => {
+      const span = (sp.texture.frame.width / tex.frame.width) * length;
+      const s = (start + span / 2) * dir;
+      start += span;
+      const gone = (i === 2 && lost >= 1) || (i === 0 && lost >= 2);
+      const px = h.x + cos * s, py = h.y + sin * s;
+      if (gone && sp.visible && h.age > .3) this.fx.shards(px, py - 30, 0xb5553a, 7);
+      sp.visible = !gone;
+      sp.anchor.set(.5, .85);
+      sp.scale.set(k * squeeze, k / DEPTH.k);
+      sp.position.set(px, py + sink);
+      sp.alpha = alpha;
+      // a crumbling wall shudders
+      if (lost) sp.x += Math.sin(this.time * 40 + i) * 1.2;
+      sp.zIndex = groundDepth(py, 8 + h.id % 8);
+    });
+    view.lost = lost;
+    return true;
+  }
+
+  /**
+   * The barrel tip of Joe's own turret standing at ground (x, y), as drawn: the painted turret faces its target, its
+   * barrel sits in the upper front of the sprite. Undefined when the turret isn't drawn.
+   */
+  heroTurretMuzzle(sim: Sim, owner: number, x: number, y: number) {
+    const h = sim.hazards.find(h => h.kind === 'turret' && !h.data.device && h.owner === owner && Math.hypot(h.x - x, h.y - y) < 40);
+    const sp = h && this.hazardProps.get(h.id);
+    if (!h || !sp?.parent) {
+      return h && { x: h.x, y: h.y - 30 * DEPTH.k };
+    }
+    const facing = Math.sign(sp.scale.x) || 1;
+    return { x: sp.x + facing * sp.width * .44, y: sp.y - sp.height * .42 };
   }
 
   /**
@@ -537,7 +626,7 @@ export class Scene {
       if (!g) {
         g = new Graphics();
         this.hazardViews.set(h.id, g);
-        const layer = h.data.device ? (h.kind === 'zone' ? this.groundLayer : this.entities) : ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam', 'puppet', 'pursuit-drone', 'stellar-core', 'gravity-well', 'sr-weather', 'sr-remedy', 'sr-fossil', 'sr-bulldog', 'sr-orbit', 'sr-steam', 'sr-banner', 'blueprint', 'bloom', 'greenhouse', 'clock-face', 'scent', 'survey-stake', 'map-pin', 'beacon'].includes(h.kind) ? this.groundLayer : ['wall', 'turret', 'signal-post', 'customs-gate', 'speaker', 'sr-decoy', 'sr-skeleton'].includes(h.kind) ? this.entities : this.overFx;
+        const layer = h.data.device ? (h.kind === 'zone' ? this.groundLayer : this.entities) : ['trap', 'crop', 'gem', 'pipe', 'zone', 'beam', 'puppet', 'pursuit-drone', 'stellar-core', 'gravity-well', 'sr-weather', 'sr-remedy', 'sr-fossil', 'sr-bulldog', 'scientist-monster', 'sr-orbit', 'sr-steam', 'sr-banner', 'blueprint', 'bloom', 'greenhouse', 'clock-face', 'scent', 'survey-stake', 'map-pin', 'beacon'].includes(h.kind) ? this.groundLayer : ['wall', 'turret', 'signal-post', 'customs-gate', 'speaker', 'sr-decoy', 'sr-skeleton'].includes(h.kind) ? this.entities : this.overFx;
         layer.addChild(g);
       }
       g.clear();
@@ -611,6 +700,11 @@ export class Scene {
     for (const id of this.hazardTrails.keys()) if (!live.has(id)) this.hazardTrails.delete(id);
     for (const id of this.deviceMuzzles.keys()) if (!live.has(id)) this.deviceMuzzles.delete(id);
     for (const id of this.turretKicks.keys()) if (!live.has(id)) this.turretKicks.delete(id);
+    for (const [id, view] of this.wallViews) {
+      if (live.has(id)) continue;
+      for (const sp of view.parts) sp.destroy();
+      this.wallViews.delete(id);
+    }
   }
 
   /**
@@ -792,6 +886,22 @@ export class Scene {
         if (hives) g.roundRect(h.x - 20, h.y + 7 * k, 40 * h.data.hp / h.data.maxHp, 3 * k, 1).fill(team);
         break;
       }
+      case 'scientist-monster': {
+        const moving = Math.abs(h.vx) + Math.abs(h.vy) > 25;
+        const pose = h.age < .3 ? 'spawn' : h.data.hitAt ? 'windup'
+          : h.data.strikeUntil > sim.t ? 'strike' : moving ? `run-${1 + Math.floor(h.age * 10) % 4}` : 'idle';
+        const team = TEAM_COLORS[sim.fighters[h.owner].team];
+        g.ellipse(h.x, h.y, 26, 11 * k).fill({ color: 0, alpha: .26 }).stroke({ color: team, width: 2 });
+        const hp = Math.max(0, h.data.hp / h.data.maxHp);
+        g.roundRect(h.x - 21, h.y + 8 * k, 42, 5 * k, 2).fill(INK);
+        if (hp > 0) g.rect(h.x - 19, h.y + 9 * k, 38 * hp, 3 * k).fill(team);
+        const art = kitArt(`monster-${pose}`, redoKitKey(owner, 'monster-idle'));
+        if (this.propFor(h, art, h.x, h.y, 155, this.entities, { anchorY: .95, alpha: Math.min(1, (h.life - h.age) * 5) })) {
+          const sprite = this.hazardProps.get(h.id)!;
+          sprite.scale.x = Math.abs(sprite.scale.x) * (Math.cos(h.data.heading) < 0 ? -1 : 1);
+        }
+        break;
+      }
       case 'sr-fossil':
       case 'sr-bulldog': {
         const dog = h.kind === 'sr-bulldog';
@@ -835,6 +945,9 @@ export class Scene {
           const px = len > 0 ? -dy * h.r / len : 0, py = len > 0 ? dx * h.r / len : h.r;
           g.poly([h.x + px, h.y + py, h.data.x2 + px, h.data.y2 + py, h.data.x2 - px, h.data.y2 - py, h.x - px, h.y - py])
             .fill({ color: 0x5794e1, alpha: .26 }).stroke({ color: 0xafdeff, width: 2, alpha: .65 });
+          // the painted puddle lies along the slippery lane
+          this.propFor(h, 'sr-rain-puddle', (h.x + h.data.x2) / 2, (h.y + h.data.y2) / 2, Math.max(len, h.r * 2), this.groundLayer,
+            { anchorY: .5, alpha: .7, rot: Math.atan2(dy, dx) });
           for (let i = 1; i < 5; i++) {
             const a = (t * .55 + i / 5) % 1;
             g.ellipse(h.x + dx * a, h.y + dy * a, 5 + 6 * a, 3 + 3 * a)
@@ -919,7 +1032,9 @@ export class Scene {
         const hp = h.data.hp ?? 1;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         const rise = Math.min(1, h.age / 0.2);
-        if (this.propFor(h, kitArt('brick-wall', painted ? active : 'wall'), h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise })) break;
+        const wallAlpha = h.life - h.age < 1 && Math.sin(t * 20) > 0 ? 0.5 : rise;
+        if (!painted && this.segmentedWall(h, sim, redoKitKey(owner, 'brick-wall'), (1 - rise) * 30, wallAlpha)) break;
+        if (this.propFor(h, kitArt('brick-wall', painted ? active : 'wall'), h.x, h.y + (1 - rise) * 30, 84, this.entities, { alpha: wallAlpha })) break;
         const w = h.r * 2, H = 70 * k;
         g.ellipse(h.x, h.y, h.r + 6, (h.r + 6) * 0.4).fill({ color: 0x000000, alpha: 0.25 });
         g.rect(h.x - w / 2, h.y - H, w, H).fill(0xb5553a).stroke({ width: 4, color: INK });
@@ -1043,6 +1158,46 @@ export class Scene {
     if (h.kind === 'wall' || h.kind === 'turret' || h.kind === 'signal-post' || h.kind === 'customs-gate' || h.kind === 'speaker') g.zIndex = groundDepth(h.y, 8 + h.id % 8);
   }
 
+  /**
+   * Arjun's flytrap faces the rival it would snap at, and bites in three beats around each snap (the sim snaps every
+   * 0.9 s at a rival in reach): its jaws open just before, snap forward on it, then chew. The painted plant has one
+   * cell, so the beats are poses of that cell (stretch and lean back, lunge and squash, wobble).
+   */
+  private flytrapBite(h: Hazard, sim: Sim) {
+    const sp = this.hazardProps.get(h.id);
+    if (!sp) return;
+    const owner = sim.fighters[h.owner];
+    let prey: Fighter | undefined, best = Infinity;
+    for (const rival of sim.enemiesOf(owner)) {
+      const d = Math.hypot(rival.x - h.x, rival.y - h.y);
+      if (d < best) { best = d; prey = rival; }
+    }
+    const facing = prey && prey.x < h.x ? -1 : 1;
+    const inReach = !!prey && best <= h.r + prey.def.radius * .5;
+    const next = h.data.next ?? 0, since = h.age - (next - .9), until = next - h.age;
+    let sx = 1, sy = 1, rot = 0, lunge = 0;
+    if (inReach && h.age >= .5 && until < .2) {
+      const p = 1 - until / .2; // open
+      sx = 1 - .04 * p; sy = 1 + .14 * p; rot = -.16 * p;
+    } else if (inReach && since >= 0 && since < .12) {
+      const p = since / .12; // snap
+      sx = 1.14 - .04 * p; sy = .84 + .04 * p; rot = .2; lunge = 12 * (1 - p * .5);
+    } else if (since >= .12 && since < .42 && h.age >= .62) {
+      const p = (since - .12) / .3; // chew
+      sx = 1 + .05 * Math.sin(p * Math.PI * 4) * (1 - p); sy = 1 - .06 * Math.sin(p * Math.PI * 4) * (1 - p); rot = .06 * (1 - p);
+    } else {
+      sy = 1 + Math.sin(this.time * 3 + h.id) * .025; // idle sway
+    }
+    sp.scale.x = Math.abs(sp.scale.x) * sx * facing;
+    sp.scale.y *= sy;
+    sp.rotation = rot * facing;
+    if (prey && lunge) {
+      const a = Math.atan2(prey.y - h.y, prey.x - h.x);
+      sp.x += Math.cos(a) * lunge;
+      sp.y += Math.sin(a) * lunge;
+    }
+  }
+
   /** S tier kit objects: simple code-drawn shapes until their painted art lands (art/SPRITE_STANDARD.md). */
   private drawKitObject(g: Graphics, h: Sim['hazards'][number], sim: Sim) {
     const t = this.time;
@@ -1057,7 +1212,10 @@ export class Scene {
     if (kit && painted(kit[0], kit[1] || h.r * 2, kit[2])) return;
     if (h.kind === 'scent' && painted(h.data.cloud ? 'perfume-cloud' : 'scent-trail', h.r * 2, true)) return;
     if (h.kind === 'ssr2-gadget' && painted(h.data.gadget === 3 ? 'tesla-coil' : 'giant-contraption', 104)) return;
-    if (h.kind === 'ssr2-plant' && painted(['seedlings', 'flytrap-idle', 'healing-aloe'][h.data.plant] ?? 'seedlings', 76)) return;
+    if (h.kind === 'ssr2-plant' && painted(['seedlings', 'flytrap-idle', 'healing-aloe'][h.data.plant] ?? 'seedlings', 76)) {
+      if (h.data.plant === 1) this.flytrapBite(h, sim);
+      return;
+    }
     if (h.kind === 'ssr2-quantum' && painted(h.data.type === 1 ? 'probability-clouds' : 'quantum-copy-shimmer', h.r * 2, h.data.type === 1)) return;
     if (h.kind === 'ssr2-ink' && painted(h.data.type === 0 ? 'ink-serpent' : 'ink-dragon', h.data.type === 0 ? 75 : 112)) return;
     switch (h.kind) {

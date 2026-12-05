@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stamp": 1796290302581,
+  "stamp": 1796455459887,
   "characters": {
     "accountant": {
       "rig": {
@@ -39,7 +39,7 @@
           }
         }
       },
-      "icon": "accountant/sr2-icon.png",
+      "icon": "accountant/icon.webp",
       "srMotion": {
         "base": {
           "src": "accountant/sr2-motion-base.png",
@@ -157,7 +157,8 @@
         ],
         "forms": {}
       },
-      "size": 0.92
+      "size": 0.92,
+      "bustScale": 0.995
     },
     "animal-trainer": {
       "rig": {
@@ -170,7 +171,7 @@
         "weaponAngle": 0
       },
       "bust": "animal-trainer/redo-bust.png",
-      "icon": "animal-trainer/sr2-icon.png",
+      "icon": "animal-trainer/icon.webp",
       "srMotion": {
         "base": {
           "src": "animal-trainer/sr2-motion-base.png",
@@ -410,7 +411,8 @@
         ],
         "forms": {}
       },
-      "size": 0.953
+      "size": 0.953,
+      "bustScale": 0.95
     },
     "architect": {
       "rig": {
@@ -423,7 +425,7 @@
         "weaponAngle": 0
       },
       "bust": "architect/redo-bust.png",
-      "icon": "architect/sr2-icon.png",
+      "icon": "architect/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -562,7 +564,8 @@
         ],
         "forms": {}
       },
-      "size": 0.922
+      "size": 0.922,
+      "bustScale": 0.987
     },
     "artist": {
       "rig": {
@@ -600,7 +603,7 @@
           }
         }
       },
-      "icon": "artist/sr2-icon.png",
+      "icon": "artist/icon.webp",
       "srMotion": {
         "base": {
           "src": "artist/sr2-motion-base.png",
@@ -723,7 +726,8 @@
         ],
         "forms": {}
       },
-      "size": 0.999
+      "size": 0.999,
+      "bustScale": 0.95
     },
     "astronaut": {
       "rig": {
@@ -748,7 +752,10 @@
         "attack": "astronaut/sr2-attack.png",
         "charge": "astronaut/sr2-charge.png",
         "impact": "astronaut/sr2-impact.png",
-        "active": "astronaut/sr2-active.png"
+        "active": "astronaut/sr2-active.png",
+        "passive-icon": "astronaut/sr2-passive-icon.webp",
+        "active-icon": "astronaut/sr2-active-icon.webp",
+        "special-icon": "astronaut/sr2-special-icon.webp"
       },
       "redo": {
         "body": {
@@ -889,7 +896,8 @@
         ],
         "forms": {}
       },
-      "size": 0.917
+      "size": 0.917,
+      "bustScale": 1.016
     },
     "athlete": {
       "rig": {
@@ -948,7 +956,7 @@
           }
         }
       },
-      "icon": "athlete/sr2-icon.png",
+      "icon": "athlete/icon.webp",
       "srMotion": {
         "base": {
           "src": "athlete/sr2-motion-base.png",
@@ -1052,7 +1060,8 @@
         ],
         "forms": {}
       },
-      "size": 0.93
+      "size": 0.93,
+      "bustScale": 0.934
     },
     "author": {
       "rig": {
@@ -1065,7 +1074,7 @@
         "weaponAngle": 0
       },
       "bust": "author/redo-bust.png",
-      "icon": "author/sr2-icon.png",
+      "icon": "author/icon.webp",
       "srMotion": {
         "base": {
           "src": "author/sr2-motion-base.png",
@@ -1266,7 +1275,8 @@
         ],
         "forms": {}
       },
-      "size": 0.939
+      "size": 0.939,
+      "bustScale": 0.94
     },
     "barber": {
       "rig": {
@@ -1325,7 +1335,7 @@
           }
         }
       },
-      "icon": "barber/sr2-icon.png",
+      "icon": "barber/icon.webp",
       "srMotion": {
         "base": {
           "src": "barber/sr2-motion-base.png",
@@ -1429,7 +1439,8 @@
         ],
         "forms": {}
       },
-      "size": 0.924
+      "size": 0.924,
+      "bustScale": 1.097
     },
     "beekeeper": {
       "rig": {
@@ -1633,7 +1644,7 @@
         }
       },
       "bust": "beekeeper/redo-bust.png",
-      "icon": "beekeeper/sr2-icon.png",
+      "icon": "beekeeper/icon.webp",
       "combat": {
         "passive-icon": "beekeeper/sr2-passive-icon.png",
         "active-icon": "beekeeper/sr2-active-icon.png",
@@ -1872,7 +1883,8 @@
         ],
         "forms": {}
       },
-      "size": 0.927
+      "size": 0.927,
+      "bustScale": 0.95
     },
     "blacksmith": {
       "rig": {
@@ -1900,7 +1912,7 @@
         "offhandAngle": -2.48
       },
       "bust": "blacksmith/redo-bust.png",
-      "icon": "blacksmith/sr2-icon.png",
+      "icon": "blacksmith/icon.webp",
       "combat": {
         "passive-icon": "blacksmith/sr2-passive-icon.png",
         "active-icon": "blacksmith/sr2-active-icon.png",
@@ -2218,7 +2230,8 @@
         "sr-rapier": "blacksmith/sr-rapier.webp",
         "sr-greatblade": "blacksmith/sr-greatblade.webp"
       },
-      "size": 0.968
+      "size": 0.968,
+      "bustScale": 1.182
     },
     "botanist": {
       "rig": {
@@ -2231,7 +2244,7 @@
         "weaponAngle": 0
       },
       "bust": "botanist/redo-bust.png",
-      "icon": "botanist/sr2-icon.png",
+      "icon": "botanist/icon.webp",
       "srMotion": {
         "base": {
           "src": "botanist/sr2-motion-base.png",
@@ -2406,7 +2419,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 0.85
     },
     "boxer": {
       "rig": {
@@ -2419,7 +2433,7 @@
         "weaponAngle": 0
       },
       "bust": "boxer/redo-bust.png",
-      "icon": "boxer/sr2-icon.png",
+      "icon": "boxer/icon.webp",
       "srMotion": {
         "base": {
           "src": "boxer/sr2-motion-base.png",
@@ -2558,7 +2572,8 @@
         ],
         "forms": {}
       },
-      "size": 0.937
+      "size": 0.937,
+      "bustScale": 1.1
     },
     "builder": {
       "rig": {
@@ -2596,7 +2611,7 @@
           }
         }
       },
-      "icon": "builder/sr2-icon.png",
+      "icon": "builder/icon.webp",
       "srMotion": {
         "base": {
           "src": "builder/sr2-motion-base.png",
@@ -2721,7 +2736,8 @@
         ],
         "forms": {}
       },
-      "size": 0.932
+      "size": 0.932,
+      "bustScale": 1.055
     },
     "butcher": {
       "rig": {
@@ -2925,7 +2941,7 @@
         }
       },
       "bust": "butcher/redo-bust.png",
-      "icon": "butcher/sr2-icon.png",
+      "icon": "butcher/icon.webp",
       "combat": {
         "passive-icon": "butcher/sr2-passive-icon.png",
         "active-icon": "butcher/sr2-active-icon.png",
@@ -2967,7 +2983,7 @@
             "attack-strike",
             "attack-follow",
             "attack-recover",
-            "charge-hold",
+            "",
             "charge-release",
             "knockdown",
             "get-up",
@@ -3004,7 +3020,7 @@
             "active-4",
             "active-5",
             "active-6",
-            "special-ground",
+            "",
             "special-back",
             "special-1",
             "special-2",
@@ -3137,7 +3153,8 @@
         ],
         "forms": {}
       },
-      "size": 0.945
+      "size": 0.945,
+      "bustScale": 1.192
     },
     "cartographer": {
       "rig": {
@@ -3150,7 +3167,7 @@
         "weaponAngle": 0
       },
       "bust": "cartographer/redo-bust.png",
-      "icon": "cartographer/sr2-icon.png",
+      "icon": "cartographer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -3276,7 +3293,8 @@
         ],
         "forms": {}
       },
-      "size": 0.945
+      "size": 0.945,
+      "bustScale": 0.94
     },
     "chef": {
       "rig": {
@@ -3293,7 +3311,7 @@
         }
       },
       "bust": "chef/redo-bust.png",
-      "icon": "chef/sr2-icon.png",
+      "icon": "chef/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -3424,7 +3442,8 @@
         ],
         "forms": {}
       },
-      "size": 0.924
+      "size": 0.924,
+      "bustScale": 1.089
     },
     "choreographer": {
       "rig": {
@@ -3437,7 +3456,7 @@
         "weaponAngle": 0
       },
       "bust": "choreographer/redo-bust.png",
-      "icon": "choreographer/sr2-icon.png",
+      "icon": "choreographer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -3590,7 +3609,8 @@
         ],
         "forms": {}
       },
-      "size": 0.934
+      "size": 0.934,
+      "bustScale": 0.947
     },
     "cleaner": {
       "rig": {
@@ -3628,7 +3648,7 @@
           }
         }
       },
-      "icon": "cleaner/sr2-icon.png",
+      "icon": "cleaner/icon.webp",
       "srMotion": {
         "base": {
           "src": "cleaner/sr2-motion-base.png",
@@ -3739,7 +3759,8 @@
         ],
         "forms": {}
       },
-      "size": 0.94
+      "size": 0.94,
+      "bustScale": 0.95
     },
     "clockmaker": {
       "rig": {
@@ -3752,7 +3773,7 @@
         "weaponAngle": 0
       },
       "bust": "clockmaker/redo-bust.png",
-      "icon": "clockmaker/sr2-icon.png",
+      "icon": "clockmaker/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -3878,7 +3899,8 @@
         ],
         "forms": {}
       },
-      "size": 0.935
+      "size": 0.935,
+      "bustScale": 1.024
     },
     "courier": {
       "rig": {
@@ -3928,7 +3950,10 @@
         "charge": "courier/sr2-charge.png",
         "impact": "courier/sr2-impact.png",
         "active": "courier/sr2-active.png",
-        "special": "courier/sr2-special.png"
+        "special": "courier/sr2-special.png",
+        "passive-icon": "courier/sr2-passive-icon.webp",
+        "active-icon": "courier/sr2-active-icon.webp",
+        "special-icon": "courier/sr2-special-icon.webp"
       },
       "redo": {
         "body": {
@@ -4029,7 +4054,8 @@
         ],
         "forms": {}
       },
-      "size": 0.953
+      "size": 0.953,
+      "bustScale": 0.859
     },
     "customs-inspector": {
       "rig": {
@@ -4042,7 +4068,7 @@
         "weaponAngle": 0
       },
       "bust": "customs-inspector/redo-bust.png",
-      "icon": "customs-inspector/sr2-icon.png",
+      "icon": "customs-inspector/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -4168,7 +4194,8 @@
         ],
         "forms": {}
       },
-      "size": 0.937
+      "size": 0.937,
+      "bustScale": 1.152
     },
     "deep-sea-diver": {
       "rig": {
@@ -4372,7 +4399,7 @@
         }
       },
       "bust": "deep-sea-diver/redo-bust.png",
-      "icon": "deep-sea-diver/sr2-icon.png",
+      "icon": "deep-sea-diver/icon.webp",
       "combat": {
         "passive-icon": "deep-sea-diver/sr2-passive-icon.png",
         "active-icon": "deep-sea-diver/sr2-active-icon.png",
@@ -4599,7 +4626,8 @@
         ],
         "forms": {}
       },
-      "size": 0.932
+      "size": 0.932,
+      "bustScale": 1.2
     },
     "doctor": {
       "rig": {
@@ -4659,7 +4687,7 @@
           }
         }
       },
-      "icon": "doctor/sr2-icon.png",
+      "icon": "doctor/icon.webp",
       "srMotion": {
         "base": {
           "src": "doctor/sr2-motion-base.png",
@@ -4762,7 +4790,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 1.089
     },
     "drone-operator": {
       "rig": {
@@ -4775,7 +4804,7 @@
         "weaponAngle": 0
       },
       "bust": "drone-operator/redo-bust.png",
-      "icon": "drone-operator/sr2-icon.png",
+      "icon": "drone-operator/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -5016,7 +5045,8 @@
         "sr-drone-launch": "drone-operator/sr-drone-launch.webp",
         "sr-drone-trails": "drone-operator/sr-drone-trails.webp"
       },
-      "size": 0.93
+      "size": 0.93,
+      "bustScale": 1.039
     },
     "electrician": {
       "rig": {
@@ -5076,7 +5106,7 @@
           }
         }
       },
-      "icon": "electrician/sr2-icon.png",
+      "icon": "electrician/icon.webp",
       "srMotion": {
         "base": {
           "src": "electrician/sr2-motion-base.png",
@@ -5174,7 +5204,8 @@
         ],
         "forms": {}
       },
-      "size": 0.945
+      "size": 0.945,
+      "bustScale": 1.009
     },
     "engineer": {
       "rig": {
@@ -5213,7 +5244,7 @@
           }
         }
       },
-      "icon": "engineer/sr2-icon.png",
+      "icon": "engineer/icon.webp",
       "srMotion": {
         "base": {
           "src": "engineer/sr2-motion-base.png",
@@ -5325,7 +5356,8 @@
         ],
         "forms": {}
       },
-      "size": 0.92
+      "size": 0.92,
+      "bustScale": 1.2
     },
     "epidemiologist": {
       "rig": {
@@ -5338,7 +5370,7 @@
         "weaponAngle": 0
       },
       "bust": "epidemiologist/redo-bust.png",
-      "icon": "epidemiologist/sr2-icon.png",
+      "icon": "epidemiologist/icon.webp",
       "srMotion": {
         "base": {
           "src": "epidemiologist/sr2-motion-base.png",
@@ -5510,7 +5542,8 @@
         ],
         "forms": {}
       },
-      "size": 0.947
+      "size": 0.947,
+      "bustScale": 0.898
     },
     "farmer": {
       "rig": {
@@ -5698,7 +5731,8 @@
         ],
         "forms": {}
       },
-      "size": 0.983
+      "size": 0.983,
+      "bustScale": 0.95
     },
     "firefighter": {
       "rig": {
@@ -5715,7 +5749,7 @@
         }
       },
       "bust": "firefighter/redo-bust.png",
-      "icon": "firefighter/sr2-icon.png",
+      "icon": "firefighter/icon.webp",
       "skill": {
         "poses": {},
         "effects": {
@@ -5755,7 +5789,7 @@
             "dash",
             "dodge",
             "block",
-            "hit-light",
+            "",
             "hit-heavy",
             "stunned",
             "attack-windup",
@@ -5817,7 +5851,7 @@
               "hose-recoil",
               "hose-sweep",
               "",
-              "hose-end",
+              "",
               "flying-door",
               "puddle"
             ],
@@ -5847,12 +5881,7 @@
                 320
               ],
               null,
-              [
-                1600,
-                0,
-                320,
-                320
-              ],
+              null,
               [
                 20,
                 365,
@@ -5870,7 +5899,8 @@
         ],
         "forms": {}
       },
-      "size": 0.95
+      "size": 0.95,
+      "bustScale": 1.2
     },
     "fisher": {
       "rig": {
@@ -5928,7 +5958,10 @@
         "charge": "fisher/sr2-charge.png",
         "impact": "fisher/sr2-impact.png",
         "active": "fisher/sr2-active.png",
-        "special": "fisher/sr2-special.png"
+        "special": "fisher/sr2-special.png",
+        "passive-icon": "fisher/sr2-passive-icon.webp",
+        "active-icon": "fisher/sr2-active-icon.webp",
+        "special-icon": "fisher/sr2-special-icon.webp"
       },
       "redo": {
         "body": {
@@ -6064,7 +6097,8 @@
         ],
         "forms": {}
       },
-      "size": 1.084
+      "size": 1.084,
+      "bustScale": 0.869
     },
     "florist": {
       "rig": {
@@ -6077,7 +6111,7 @@
         "weaponAngle": 0
       },
       "bust": "florist/redo-bust.png",
-      "icon": "florist/sr2-icon.png",
+      "icon": "florist/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -6233,7 +6267,8 @@
         ],
         "forms": {}
       },
-      "size": 0.924
+      "size": 0.924,
+      "bustScale": 0.864
     },
     "gambler": {
       "rig": {
@@ -6246,7 +6281,7 @@
         "weaponAngle": 0
       },
       "bust": "gambler/redo-bust.png",
-      "icon": "gambler/sr2-icon.png",
+      "icon": "gambler/icon.webp",
       "srMotion": {
         "base": {
           "src": "gambler/sr2-motion-base.png",
@@ -6405,7 +6440,8 @@
         ],
         "forms": {}
       },
-      "size": 0.941
+      "size": 0.941,
+      "bustScale": 1.08
     },
     "glassblower": {
       "rig": {
@@ -6418,7 +6454,7 @@
         "weaponAngle": 0
       },
       "bust": "glassblower/redo-bust.png",
-      "icon": "glassblower/sr2-icon.png",
+      "icon": "glassblower/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -6557,7 +6593,8 @@
         ],
         "forms": {}
       },
-      "size": 1.007
+      "size": 1.007,
+      "bustScale": 0.94
     },
     "gunsmith": {
       "rig": {
@@ -6570,7 +6607,7 @@
         "weaponAngle": 0
       },
       "bust": "gunsmith/redo-bust.png",
-      "icon": "gunsmith/sr2-icon.png",
+      "icon": "gunsmith/icon.webp",
       "srMotion": {
         "base": {
           "src": "gunsmith/sr2-motion-base.png",
@@ -6827,7 +6864,8 @@
           }
         }
       },
-      "size": 0.935
+      "size": 0.935,
+      "bustScale": 1.05
     },
     "hunter": {
       "rig": {
@@ -6840,7 +6878,7 @@
         "weaponAngle": 0
       },
       "bust": "hunter/redo-bust.png",
-      "icon": "hunter/sr2-icon.png",
+      "icon": "hunter/icon.webp",
       "srMotion": {
         "base": {
           "src": "hunter/sr2-motion-base.png",
@@ -7015,7 +7053,8 @@
           }
         }
       },
-      "size": 0.936
+      "size": 0.936,
+      "bustScale": 1.047
     },
     "inventor": {
       "rig": {
@@ -7028,7 +7067,7 @@
         "weaponAngle": 0
       },
       "bust": "inventor/redo-bust.png",
-      "icon": "inventor/sr2-icon.png",
+      "icon": "inventor/icon.webp",
       "srMotion": {
         "base": {
           "src": "inventor/sr2-motion-base.png",
@@ -7079,7 +7118,7 @@
             "special-cast",
             "victory",
             "intro",
-            "ko-fall",
+            "",
             "",
             "tool"
           ]
@@ -7209,7 +7248,8 @@
         ],
         "forms": {}
       },
-      "size": 0.95
+      "size": 0.95,
+      "bustScale": 0.95
     },
     "jeweler": {
       "rig": {
@@ -7222,7 +7262,7 @@
         "weaponAngle": 0
       },
       "bust": "jeweler/redo-bust.png",
-      "icon": "jeweler/sr2-icon.png",
+      "icon": "jeweler/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -7365,7 +7405,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 0.922
     },
     "lawyer": {
       "rig": {
@@ -7403,7 +7444,7 @@
           }
         }
       },
-      "icon": "lawyer/sr2-icon.png",
+      "icon": "lawyer/icon.webp",
       "srMotion": {
         "base": {
           "src": "lawyer/sr2-motion-base.png",
@@ -7516,7 +7557,8 @@
         ],
         "forms": {}
       },
-      "size": 0.925
+      "size": 0.925,
+      "bustScale": 0.967
     },
     "lighthouse-keeper": {
       "rig": {
@@ -7529,7 +7571,7 @@
         "weaponAngle": 0
       },
       "bust": "lighthouse-keeper/redo-bust.png",
-      "icon": "lighthouse-keeper/sr2-icon.png",
+      "icon": "lighthouse-keeper/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -7653,7 +7695,8 @@
         ],
         "forms": {}
       },
-      "size": 0.94
+      "size": 0.94,
+      "bustScale": 0.987
     },
     "locksmith": {
       "rig": {
@@ -7666,7 +7709,7 @@
         "weaponAngle": 0
       },
       "bust": "locksmith/redo-bust.png",
-      "icon": "locksmith/sr2-icon.png",
+      "icon": "locksmith/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -7796,7 +7839,8 @@
         ],
         "forms": {}
       },
-      "size": 0.924
+      "size": 0.924,
+      "bustScale": 1.016
     },
     "mechanic": {
       "rig": {
@@ -7819,7 +7863,7 @@
           "mech-impact": "mechanic/skill-mech-impact.webp"
         }
       },
-      "icon": "mechanic/sr2-icon.png",
+      "icon": "mechanic/icon.webp",
       "srMotion": {
         "base": {
           "src": "mechanic/sr2-motion-base.png",
@@ -7984,7 +8028,8 @@
           }
         }
       },
-      "size": 0.922
+      "size": 0.922,
+      "bustScale": 1.016
     },
     "mentalist": {
       "rig": {
@@ -8188,7 +8233,7 @@
         }
       },
       "bust": "mentalist/redo-bust.png",
-      "icon": "mentalist/sr2-icon.png",
+      "icon": "mentalist/icon.webp",
       "combat": {
         "passive-icon": "mentalist/sr2-passive-icon.png",
         "active-icon": "mentalist/sr2-active-icon.png",
@@ -8420,7 +8465,8 @@
         ],
         "forms": {}
       },
-      "size": 0.921
+      "size": 0.921,
+      "bustScale": 0.967
     },
     "merchant": {
       "rig": {
@@ -8458,7 +8504,7 @@
           }
         }
       },
-      "icon": "merchant/sr2-icon.png",
+      "icon": "merchant/icon.webp",
       "srMotion": {
         "base": {
           "src": "merchant/sr2-motion-base.png",
@@ -8502,8 +8548,8 @@
             "charge-release",
             "knockdown",
             "get-up",
-            "active-ready",
-            "active-cast",
+            "",
+            "",
             "special-ready",
             "special-cast",
             "victory",
@@ -8565,7 +8611,8 @@
         ],
         "forms": {}
       },
-      "size": 0.938
+      "size": 0.938,
+      "bustScale": 1.192
     },
     "meteorologist": {
       "rig": {
@@ -8578,7 +8625,7 @@
         "weaponAngle": 0
       },
       "bust": "meteorologist/redo-bust.png",
-      "icon": "meteorologist/sr2-icon.png",
+      "icon": "meteorologist/icon.webp",
       "srMotion": {
         "base": {
           "src": "meteorologist/sr2-motion-base.png",
@@ -8787,7 +8834,8 @@
         ],
         "forms": {}
       },
-      "size": 0.969
+      "size": 0.969,
+      "bustScale": 0.94
     },
     "miner": {
       "rig": {
@@ -8825,7 +8873,7 @@
           }
         }
       },
-      "icon": "miner/sr2-icon.png",
+      "icon": "miner/icon.webp",
       "srMotion": {
         "base": {
           "src": "miner/sr2-motion-base.png",
@@ -8932,7 +8980,8 @@
         ],
         "forms": {}
       },
-      "size": 0.969
+      "size": 0.969,
+      "bustScale": 0.967
     },
     "musician": {
       "rig": {
@@ -8992,7 +9041,7 @@
           }
         }
       },
-      "icon": "musician/sr2-icon.png",
+      "icon": "musician/icon.webp",
       "srMotion": {
         "base": {
           "src": "musician/sr2-motion-base.png",
@@ -9110,7 +9159,8 @@
         ],
         "forms": {}
       },
-      "size": 0.94
+      "size": 0.94,
+      "bustScale": 0.987
     },
     "nurse": {
       "rig": {
@@ -9149,7 +9199,7 @@
           }
         }
       },
-      "icon": "nurse/sr2-icon.png",
+      "icon": "nurse/icon.webp",
       "srMotion": {
         "base": {
           "src": "nurse/sr2-motion-base.png",
@@ -9251,7 +9301,8 @@
         ],
         "forms": {}
       },
-      "size": 0.932
+      "size": 0.932,
+      "bustScale": 0.934
     },
     "observatory-keeper": {
       "rig": {
@@ -9264,7 +9315,7 @@
         "weaponAngle": 0
       },
       "bust": "observatory-keeper/redo-bust.png",
-      "icon": "observatory-keeper/sr2-icon.png",
+      "icon": "observatory-keeper/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -9506,7 +9557,8 @@
         "sr-star-orbit": "observatory-keeper/sr-star-orbit.webp",
         "sr-star-fragments": "observatory-keeper/sr-star-fragments.webp"
       },
-      "size": 0.98
+      "size": 0.98,
+      "bustScale": 0.995
     },
     "paleontologist": {
       "rig": {
@@ -9519,7 +9571,7 @@
         "weaponAngle": 0
       },
       "bust": "paleontologist/redo-bust.png",
-      "icon": "paleontologist/sr2-icon.png",
+      "icon": "paleontologist/icon.webp",
       "srMotion": {
         "base": {
           "src": "paleontologist/sr2-motion-base.png",
@@ -9715,7 +9767,8 @@
         ],
         "forms": {}
       },
-      "size": 0.935
+      "size": 0.935,
+      "bustScale": 0.94
     },
     "pastry-sculptor": {
       "rig": {
@@ -9728,7 +9781,7 @@
         "weaponAngle": 0
       },
       "bust": "pastry-sculptor/redo-bust.png",
-      "icon": "pastry-sculptor/sr2-icon.png",
+      "icon": "pastry-sculptor/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -9895,7 +9948,8 @@
         ],
         "forms": {}
       },
-      "size": 0.976
+      "size": 0.976,
+      "bustScale": 1.089
     },
     "perfumer": {
       "rig": {
@@ -9908,7 +9962,7 @@
         "weaponAngle": 0
       },
       "bust": "perfumer/redo-bust.png",
-      "icon": "perfumer/sr2-icon.png",
+      "icon": "perfumer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -10034,7 +10088,8 @@
         ],
         "forms": {}
       },
-      "size": 0.927
+      "size": 0.927,
+      "bustScale": 1.002
     },
     "pharmacist": {
       "rig": {
@@ -10047,7 +10102,7 @@
         "weaponAngle": 0
       },
       "bust": "pharmacist/redo-bust.png",
-      "icon": "pharmacist/sr2-icon.png",
+      "icon": "pharmacist/icon.webp",
       "srMotion": {
         "base": {
           "src": "pharmacist/sr2-motion-base.png",
@@ -10217,7 +10272,8 @@
         ],
         "forms": {}
       },
-      "size": 0.927
+      "size": 0.927,
+      "bustScale": 0.94
     },
     "photographer": {
       "rig": {
@@ -10230,7 +10286,7 @@
         "weaponAngle": 0
       },
       "bust": "photographer/redo-bust.png",
-      "icon": "photographer/sr2-icon.png",
+      "icon": "photographer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -10368,7 +10424,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 1.047
     },
     "pilot": {
       "rig": {
@@ -10428,7 +10485,7 @@
           }
         }
       },
-      "icon": "pilot/sr2-icon.png",
+      "icon": "pilot/icon.webp",
       "srMotion": {
         "base": {
           "src": "pilot/sr2-motion-base.png",
@@ -10553,7 +10610,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 0.904
     },
     "plumber": {
       "rig": {
@@ -10687,7 +10745,8 @@
         ],
         "forms": {}
       },
-      "size": 0.918
+      "size": 0.918,
+      "bustScale": 0.947
     },
     "police": {
       "rig": {
@@ -10865,7 +10924,8 @@
         ],
         "forms": {}
       },
-      "size": 0.936
+      "size": 0.936,
+      "bustScale": 1.05
     },
     "priest": {
       "rig": {
@@ -10878,7 +10938,7 @@
         "weaponAngle": 0
       },
       "bust": "priest/redo-bust.png",
-      "icon": "priest/sr2-icon.png",
+      "icon": "priest/icon.webp",
       "srMotion": {
         "base": {
           "src": "priest/sr2-motion-base.png",
@@ -11062,7 +11122,8 @@
         ],
         "forms": {}
       },
-      "size": 1.003
+      "size": 1.003,
+      "bustScale": 0.95
     },
     "programmer": {
       "rig": {
@@ -11101,7 +11162,7 @@
           }
         }
       },
-      "icon": "programmer/sr2-icon.png",
+      "icon": "programmer/icon.webp",
       "srMotion": {
         "base": {
           "src": "programmer/sr2-motion-base.png",
@@ -11204,7 +11265,8 @@
         ],
         "forms": {}
       },
-      "size": 0.935
+      "size": 0.935,
+      "bustScale": 0.898
     },
     "puppeteer": {
       "rig": {
@@ -11217,7 +11279,7 @@
         "weaponAngle": 0
       },
       "bust": "puppeteer/redo-bust.png",
-      "icon": "puppeteer/sr2-icon.png",
+      "icon": "puppeteer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -11592,7 +11654,8 @@
         "sr-puppet-whip": "puppeteer/sr-puppet-whip.webp",
         "sr-puppet-snap": "puppeteer/sr-puppet-snap.webp"
       },
-      "size": 0.989
+      "size": 0.989,
+      "bustScale": 0.85
     },
     "quantum-physicist": {
       "rig": {
@@ -11605,7 +11668,7 @@
         "weaponAngle": 0
       },
       "bust": "quantum-physicist/redo-bust.png",
-      "icon": "quantum-physicist/sr2-icon.png",
+      "icon": "quantum-physicist/icon.webp",
       "srMotion": {
         "base": {
           "src": "quantum-physicist/sr2-motion-base.png",
@@ -11779,7 +11842,8 @@
         ],
         "forms": {}
       },
-      "size": 0.94
+      "size": 0.94,
+      "bustScale": 1.039
     },
     "robotics-engineer": {
       "rig": {
@@ -11792,7 +11856,7 @@
         "weaponAngle": 0
       },
       "bust": "robotics-engineer/redo-bust.png",
-      "icon": "robotics-engineer/sr2-icon.png",
+      "icon": "robotics-engineer/icon.webp",
       "srMotion": {
         "base": {
           "src": "robotics-engineer/sr2-motion-base.png",
@@ -12077,7 +12141,8 @@
           }
         }
       },
-      "size": 0.955
+      "size": 0.955,
+      "bustScale": 0.922
     },
     "royal-guard": {
       "rig": {
@@ -12090,7 +12155,7 @@
         "weaponAngle": 0
       },
       "bust": "royal-guard/redo-bust.png",
-      "icon": "royal-guard/sr2-icon.png",
+      "icon": "royal-guard/icon.webp",
       "srMotion": {
         "base": {
           "src": "royal-guard/sr2-motion-base.png",
@@ -12249,7 +12314,7 @@
               "dash",
               "dodge",
               "block",
-              "hit-light",
+              "",
               "",
               "stunned",
               "attack-windup",
@@ -12278,7 +12343,8 @@
           }
         }
       },
-      "size": 0.99
+      "size": 0.99,
+      "bustScale": 1.009
     },
     "scientist": {
       "rig": {
@@ -12317,7 +12383,7 @@
           }
         }
       },
-      "icon": "scientist/sr2-icon.png",
+      "icon": "scientist/icon.webp",
       "srMotion": {
         "base": {
           "src": "scientist/sr2-motion-base.png",
@@ -12445,52 +12511,75 @@
                 269
               ]
             ]
-          }
-        ],
-        "forms": {
-          "monster": {
-            "src": "scientist/redo-form-monster.png",
-            "cell": 320,
+          },
+          {
+            "src": "scientist/redo-kit-monster.png",
+            "cell": 431,
             "names": [
-              "idle-1",
-              "idle-2",
-              "run-1",
-              "run-2",
-              "run-3",
-              "run-4",
-              "dash",
-              "dodge",
-              "block",
-              "hit-light",
-              "hit-heavy",
-              "stunned",
-              "attack-windup",
-              "attack-strike",
-              "attack-follow",
-              "attack-recover",
-              "charge-hold",
-              "charge-release",
-              "knockdown",
-              "get-up",
-              "active-ready",
-              "active-cast",
-              "special-ready",
-              "special-cast",
-              "victory",
-              "intro",
-              "",
-              "ko-down",
-              "monster-in-1",
-              "monster-in-2",
-              "monster-in-3",
-              "monster-out-1",
-              "monster-out-2",
-              "monster-fx"
+              "monster-spawn",
+              "monster-idle",
+              "monster-run-1",
+              "monster-run-2",
+              "monster-run-3",
+              "monster-run-4",
+              "monster-windup",
+              "monster-strike"
+            ],
+            "rects": [
+              [
+                0,
+                0,
+                431,
+                453
+              ],
+              [
+                431,
+                0,
+                431,
+                453
+              ],
+              [
+                862,
+                0,
+                431,
+                453
+              ],
+              [
+                1293,
+                0,
+                431,
+                453
+              ],
+              [
+                0,
+                453,
+                431,
+                453
+              ],
+              [
+                431,
+                453,
+                431,
+                453
+              ],
+              [
+                862,
+                453,
+                431,
+                453
+              ],
+              [
+                1293,
+                453,
+                431,
+                453
+              ]
             ]
           }
-        }
+        ]
       },
-      "size": 1.063
+      "size": 1.063,
+      "bustScale": 0.934
     },
     "sculptor": {
       "rig": {
@@ -12503,7 +12592,7 @@
         "weaponAngle": 0
       },
       "bust": "sculptor/redo-bust.png",
-      "icon": "sculptor/sr2-icon.png",
+      "icon": "sculptor/icon.webp",
       "srMotion": {
         "base": {
           "src": "sculptor/sr2-motion-base.png",
@@ -12713,7 +12802,8 @@
         ],
         "forms": {}
       },
-      "size": 0.952
+      "size": 0.952,
+      "bustScale": 0.96
     },
     "soldier": {
       "rig": {
@@ -12730,7 +12820,7 @@
         },
         "weaponPose": "aim"
       },
-      "bust": "soldier/redo-bust.png",
+      "bust": "soldier/redo-rifle-bust.png",
       "skill": {
         "poses": {},
         "effects": {},
@@ -12752,49 +12842,26 @@
           }
         }
       },
-      "attack": {
-        "poses": {},
-        "effects": {},
-        "atlas": {
-          "src": "soldier/attack.webp",
-          "frames": {
-            "basic-effect": [
-              262,
-              262,
-              256,
-              107
-            ],
-            "heavy-effect": [
-              522,
-              262,
-              256,
-              82
-            ]
-          }
-        }
-      },
-      "icon": "soldier/sr2-icon.png",
+      "icon": "soldier/icon.webp",
       "srMotion": {
         "base": {
           "src": "soldier/sr2-motion-base.png",
-          "cell": 320
+          "cell": 280
         }
       },
       "combat": {
         "passive-icon": "soldier/sr2-passive-icon.png",
         "active-icon": "soldier/sr2-active-icon.png",
-        "special-icon": "soldier/sr2-special-icon.png",
-        "attack": "soldier/sr2-attack.png",
-        "charge": "soldier/sr2-charge.png",
+        "special-icon": "soldier/redo-rifle-special.png",
         "impact": "soldier/sr2-impact.png",
         "active": "soldier/sr2-active.png",
         "passive-prop": "soldier/sr2-passive-prop.png"
       },
-      "koPortrait": "soldier/sr2-ko.png",
+      "koPortrait": "soldier/redo-rifle-ko.png",
       "redo": {
         "body": {
-          "src": "soldier/redo-body.png",
-          "cell": 320,
+          "src": "soldier/redo-rifle-body.png",
+          "cell": 350,
           "names": [
             "idle-1",
             "idle-2",
@@ -12825,6 +12892,182 @@
             "ko-fall",
             "ko-down",
             "tool"
+          ],
+          "rects": [
+            [
+              0,
+              0,
+              350,
+              260
+            ],
+            [
+              350,
+              0,
+              350,
+              260
+            ],
+            [
+              700,
+              0,
+              350,
+              260
+            ],
+            [
+              1050,
+              0,
+              350,
+              260
+            ],
+            [
+              1400,
+              0,
+              350,
+              260
+            ],
+            [
+              1750,
+              0,
+              350,
+              260
+            ],
+            [
+              0,
+              260,
+              350,
+              260
+            ],
+            [
+              350,
+              260,
+              350,
+              260
+            ],
+            [
+              700,
+              260,
+              350,
+              260
+            ],
+            [
+              1050,
+              260,
+              350,
+              260
+            ],
+            [
+              1400,
+              260,
+              350,
+              260
+            ],
+            [
+              1750,
+              260,
+              350,
+              260
+            ],
+            [
+              0,
+              520,
+              350,
+              260
+            ],
+            [
+              350,
+              520,
+              350,
+              260
+            ],
+            [
+              700,
+              520,
+              350,
+              260
+            ],
+            [
+              1050,
+              520,
+              350,
+              260
+            ],
+            [
+              1400,
+              520,
+              350,
+              260
+            ],
+            [
+              1750,
+              520,
+              350,
+              260
+            ],
+            [
+              0,
+              780,
+              350,
+              260
+            ],
+            [
+              350,
+              780,
+              350,
+              260
+            ],
+            [
+              700,
+              780,
+              350,
+              260
+            ],
+            [
+              1050,
+              780,
+              350,
+              260
+            ],
+            [
+              1400,
+              780,
+              350,
+              260
+            ],
+            [
+              1750,
+              780,
+              350,
+              260
+            ],
+            [
+              0,
+              1040,
+              350,
+              260
+            ],
+            [
+              350,
+              1040,
+              350,
+              260
+            ],
+            [
+              700,
+              1040,
+              350,
+              260
+            ],
+            [
+              1050,
+              1040,
+              350,
+              260
+            ],
+            [
+              1400,
+              1040,
+              350,
+              260
+            ]
           ]
         },
         "fx": {
@@ -12879,11 +13122,62 @@
                 253
               ]
             ]
+          },
+          {
+            "src": "soldier/redo-rifle-effects.png",
+            "cell": 490,
+            "names": [
+              "rifle-muzzle",
+              "rifle-tracer",
+              "rifle-tracer-alt",
+              "rifle-heavy-muzzle",
+              "rifle-heavy-tracer",
+              "rifle-impact"
+            ],
+            "rects": [
+              [
+                0,
+                0,
+                490,
+                261
+              ],
+              [
+                490,
+                0,
+                490,
+                261
+              ],
+              [
+                980,
+                0,
+                490,
+                261
+              ],
+              [
+                0,
+                261,
+                490,
+                261
+              ],
+              [
+                490,
+                261,
+                490,
+                261
+              ],
+              [
+                980,
+                261,
+                490,
+                261
+              ]
+            ]
           }
         ],
         "forms": {}
       },
-      "size": 0.918
+      "size": 0.918,
+      "bustScale": 1.142
     },
     "sound-engineer": {
       "rig": {
@@ -12896,7 +13190,7 @@
         "weaponAngle": 0
       },
       "bust": "sound-engineer/redo-bust.png",
-      "icon": "sound-engineer/sr2-icon.png",
+      "icon": "sound-engineer/icon.webp",
       "skill": {
         "poses": {},
         "effects": {},
@@ -13028,7 +13322,8 @@
         ],
         "forms": {}
       },
-      "size": 0.929
+      "size": 0.929,
+      "bustScale": 1.08
     },
     "stage-magician": {
       "rig": {
@@ -13056,7 +13351,7 @@
         "offhandAngle": -1.95
       },
       "bust": "stage-magician/redo-bust.png",
-      "icon": "stage-magician/sr2-icon.png",
+      "icon": "stage-magician/icon.webp",
       "combat": {
         "passive-icon": "stage-magician/sr2-passive-icon.png",
         "active-icon": "stage-magician/sr2-active-icon.png",
@@ -13485,7 +13780,8 @@
         "sr-mirror-badge": "stage-magician/sr-mirror-badge.webp",
         "sr-ember-badge": "stage-magician/sr-ember-badge.webp"
       },
-      "size": 0.922
+      "size": 0.922,
+      "bustScale": 1
     },
     "tailor": {
       "rig": {
@@ -13524,7 +13820,7 @@
           }
         }
       },
-      "icon": "tailor/sr2-icon.png",
+      "icon": "tailor/icon.webp",
       "srMotion": {
         "base": {
           "src": "tailor/sr2-motion-base.png",
@@ -13627,7 +13923,8 @@
         ],
         "forms": {}
       },
-      "size": 0.939
+      "size": 0.939,
+      "bustScale": 1.089
     },
     "tattoo-artist": {
       "rig": {
@@ -13640,7 +13937,7 @@
         "weaponAngle": 0
       },
       "bust": "tattoo-artist/redo-bust.png",
-      "icon": "tattoo-artist/sr2-icon.png",
+      "icon": "tattoo-artist/icon.webp",
       "srMotion": {
         "base": {
           "src": "tattoo-artist/sr2-motion-base.png",
@@ -13998,7 +14295,8 @@
         ],
         "forms": {}
       },
-      "size": 0.982
+      "size": 0.982,
+      "bustScale": 1.1
     },
     "teacher": {
       "rig": {
@@ -14037,7 +14335,7 @@
           }
         }
       },
-      "icon": "teacher/sr2-icon.png",
+      "icon": "teacher/icon.webp",
       "srMotion": {
         "base": {
           "src": "teacher/sr2-motion-base.png",
@@ -14149,7 +14447,8 @@
         ],
         "forms": {}
       },
-      "size": 0.923
+      "size": 0.923,
+      "bustScale": 1.182
     },
     "train-conductor": {
       "rig": {
@@ -14167,7 +14466,7 @@
         }
       },
       "bust": "train-conductor/redo-bust.png",
-      "icon": "train-conductor/sr2-icon.png",
+      "icon": "train-conductor/icon.webp",
       "combat": {
         "passive-icon": "train-conductor/sr2-passive-icon.png",
         "active-icon": "train-conductor/sr2-active-icon.png",
@@ -14300,24 +14599,50 @@
             "src": "train-conductor/redo-05-kit.png",
             "cell": 320,
             "names": [
-              "",
-              "",
-              "",
-              "",
-              ""
+              "signal-post",
+              "lane-decal",
+              "locomotive",
+              "two-carriages",
+              "departure-board"
             ],
             "rects": [
-              null,
-              null,
-              null,
-              null,
-              null
+              [
+                62,
+                34,
+                196,
+                252
+              ],
+              [
+                342,
+                85,
+                275,
+                149
+              ],
+              [
+                650,
+                35,
+                300,
+                249
+              ],
+              [
+                978,
+                88,
+                284,
+                144
+              ],
+              [
+                1291,
+                47,
+                298,
+                225
+              ]
             ]
           }
         ],
         "forms": {}
       },
-      "size": 0.933
+      "size": 0.933,
+      "bustScale": 1.047
     },
     "waiter": {
       "rig": {
@@ -14356,7 +14681,7 @@
           }
         }
       },
-      "icon": "waiter/sr2-icon.png",
+      "icon": "waiter/icon.webp",
       "srMotion": {
         "base": {
           "src": "waiter/sr2-motion-base.png",
@@ -14457,7 +14782,8 @@
         ],
         "forms": {}
       },
-      "size": 0.928
+      "size": 0.928,
+      "bustScale": 0.967
     },
     "welder": {
       "rig": {
@@ -14496,7 +14822,7 @@
           }
         }
       },
-      "icon": "welder/sr2-icon.png",
+      "icon": "welder/icon.webp",
       "srMotion": {
         "base": {
           "src": "welder/sr2-motion-base.png",
@@ -14597,7 +14923,8 @@
         ],
         "forms": {}
       },
-      "size": 0.956
+      "size": 0.956,
+      "bustScale": 1.08
     },
     "x-ray-technician": {
       "rig": {
@@ -14610,7 +14937,7 @@
         "weaponAngle": 0
       },
       "bust": "x-ray-technician/redo-bust.png",
-      "icon": "x-ray-technician/sr2-icon.png",
+      "icon": "x-ray-technician/icon.webp",
       "srMotion": {
         "base": {
           "src": "x-ray-technician/sr2-motion-base.png",
@@ -14790,7 +15117,8 @@
         ],
         "forms": {}
       },
-      "size": 0.924
+      "size": 0.924,
+      "bustScale": 0.904
     },
     "zookeeper": {
       "rig": {
@@ -15143,7 +15471,7 @@
         }
       },
       "bust": "zookeeper/redo-bust.png",
-      "icon": "zookeeper/sr2-icon.png",
+      "icon": "zookeeper/icon.webp",
       "combat": {
         "passive-icon": "zookeeper/sr2-passive-icon.png",
         "active-icon": "zookeeper/sr2-active-icon.png",
@@ -15363,7 +15691,8 @@
         ],
         "forms": {}
       },
-      "size": 0.937
+      "size": 0.937,
+      "bustScale": 1.115
     }
   },
   "arenas": {

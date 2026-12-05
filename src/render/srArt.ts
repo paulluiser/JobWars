@@ -14,7 +14,6 @@ export function srVariant(f: Fighter) {
 export function redoVariant(f: Fighter, now: number) {
   const kit = f.kit;
   if ((kit.mechUntil ?? 0) > now) return 'mech';
-  if ((kit.hydeUntil ?? 0) > now) return 'monster';
   if ((kit.s2MacheteUntil ?? 0) > now) return 'machete';
   if ((kit.s2SuitUntil ?? 0) > now) return 'suit';
   if (f.def.id === 'gunsmith' && f.state === 'cast' && f.casting === 'active' && f.stateT >= .15) {
@@ -51,4 +50,23 @@ export function specialKitFrame(f: Fighter, frame: number): number | undefined {
   // gate (2), then his recovery (5)
   if (f.def.id === 'zookeeper' && (frame === 3 || frame === 4)) return frame === 3 ? 2 : 5;
   return frame;
+}
+
+/**
+ * Form sheets whose skill cells were drawn out of the form: Joe's mech sheet shows him unsuited in the active, special,
+ * victory, intro and KO cells, so while the suit is on those poses play suited cells instead.
+ */
+const FORM_POSE_REMAP: Record<string, Readonly<Record<string, string>>> = {
+  mech: {
+    'active-ready': 'attack-windup', 'active-cast': 'attack-strike', 'special-ready': 'charge-hold',
+    'special-cast': 'mech-in-3', victory: 'idle-1', intro: 'idle-1',
+    'ko-fall': 'hit-heavy', 'ko-down': 'knockdown',
+  },
+};
+export const formPose = (form: string | undefined, pose: string) => (form && FORM_POSE_REMAP[form]?.[pose]) ?? pose;
+
+
+/** While Mech Suit is active, even a missing pose stays inside Joe’s suit atlas. */
+export function mechPose<T>(frames: Record<string, T> | undefined, pose: string): T | undefined {
+  return frames?.[formPose('mech', pose)] ?? frames?.['idle-1'] ?? frames?.['mech-in-3'];
 }

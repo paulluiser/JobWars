@@ -74,3 +74,47 @@ test('a third Take Your Mark replaces the oldest live puppet', () => {
   expect(first.dead).toBe(true);
   expect(sim.hazards.filter(h => !h.dead)).toMatchObject([{ id: second.id }, { id: 3 }]);
 });
+
+test('Eureka summons one independent ally that pursues, attacks, and expires in seven seconds', () => {
+  const { sim, owner, rival } = setup('scientist');
+  const cast = () => {
+    Object.assign(owner, { state: 'move', special: 'ready' });
+    sim.castSpecial(owner);
+  };
+  cast();
+  const [monster] = sim.hazards;
+  expect(monster).toMatchObject({ kind: 'scientist-monster', life: 7, owner: owner.idx,
+    data: { hp: owner.maxHp * .25, maxHp: owner.maxHp * .25, attack: sim.atkOf(owner) } });
+  const inheritedAttack = monster.data.attack;
+  owner.aug.atk += 1;
+  expect(monster.data.attack).toBe(inheritedAttack);
+  const events = Array.from({ length: 120 }, () => sim.step()).flat();
+  expect(monster.x).toBeGreaterThan(owner.x + 60);
+  expect(events).toContainEqual(expect.objectContaining({ type: 'hit', a: owner.idx, b: rival.idx, skill: true }));
+  const age = monster.age;
+  cast();
+  expect(sim.hazards).toEqual([monster]);
+  expect(monster.age).toBe(age);
+  expect(owner.kit.hydeUntil).toBeUndefined();
+
+  for (let i = 0; i < 300 && monster.age < 6.9; i++) sim.step();
+  expect(monster.age).toBeGreaterThanOrEqual(6.9);
+  expect(sim.hazards).toContain(monster);
+  for (let i = 0; i < 9; i++) sim.step();
+  expect(sim.hazards).not.toContain(monster);
+  cast();
+  expect(sim.hazards).toMatchObject([{ kind: 'scientist-monster', age: 0 }]);
+});
+
+test('A rival can damage or knock out Felix’s summon with basic attacks', () => {
+  const { sim, owner, rival } = setup('scientist');
+  owner.special = 'ready';
+  sim.castSpecial(owner);
+  const [monster] = sim.hazards;
+  owner.x = 50;
+  Object.assign(rival, { x: monster.x + 25, y: monster.y, targetIdx: owner.idx });
+  monster.data.hp = 1;
+  sim.startAttack(rival);
+  for (let tick = 0; tick < 30; tick++) sim.step();
+  expect(sim.hazards).not.toContain(monster);
+});

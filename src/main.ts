@@ -1,14 +1,20 @@
 import { OFFLINE_SPEEDS, nextOfflineSpeed, type OfflineSpeed } from './render/playback';
 import { Game } from './game';
+import { ROSTER, byId } from './data/roster';
+import { charArt, combatIconUrl } from './render/art';
 import { portraitHeightFor, type Layout } from './render/scene';
-import { onArtProgress } from './render/art';
 import { renderSettings, type SettingsView } from './ui/menu';
 import { icon, type IconName } from './ui/icons';
+import { mountArenaQuirkButton } from './ui/arenaQuirk';
 import './ui/system.css'; // last: the shared screen frame overrides the feature sheets
 
+import { setDevMode, tryDevCode } from './dev/devMode';
 const game = new Game();
 const stage = document.getElementById('stage')!;
 const panelEl = document.getElementById('panel')!;
+// in battle: a round button with the arena quirk icon (only while a fight is on screen)
+mountArenaQuirkButton(() => game.sim && !document.body.classList.contains('selecting') && !panelEl.classList.contains('show')
+  ? game.sim.opts.arena : undefined);
 
 // ---- layout: auto follows the window shape; portrait can be forced for recording vertical clips ----
 type LayoutMode = SettingsView['layout'];
@@ -25,12 +31,13 @@ try {
 } catch {}
 
 function resolveLayout(): Layout {
+  if (game.recordingMatch) return 'portrait';
   if (layoutMode !== 'auto') return layoutMode;
   return window.innerWidth < window.innerHeight ? 'portrait' : 'landscape';
 }
 
 function portraitH() {
-  return portraitHeightFor(window.innerWidth, window.innerHeight);
+  return game.recordingMatch ? 1920 : portraitHeightFor(window.innerWidth, window.innerHeight);
 }
 
 function applyLayout() {
@@ -99,11 +106,25 @@ function setPreference(key: keyof SettingsView, value: string) {
 }
 
 function act(name: string, el?: HTMLElement | null) {
+  if (game.recordingMatch) return;
   switch (name) {
     case 'share':
       if (game.manualBattle) break;
       game.sfx.share();
       void game.share(el ?? document.querySelector<HTMLElement>('#controls [data-act="share"]'));
+      break;
+    case 'devcode': {
+      const input = panelEl.querySelector<HTMLInputElement>('#dev-code');
+      if (input && tryDevCode(input.value)) act('settings');
+      else if (input) { input.value = ''; input.placeholder = 'wrong code'; }
+      break;
+    }
+    case 'devoff':
+      setDevMode(false);
+      act('settings');
+      break;
+    case 'devexport':
+      void game.exportVideo(applyLayout);
       break;
     case 'skipreplay':
       game.endReplay();
@@ -211,6 +232,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keyup', (e) => { game.manualKey(e, false); });
 document.addEventListener('keydown', (e) => {
+  if (stage.inert || game.recordingMatch) return;
   if (game.chat?.open) {
     if (e.code === 'Escape') {
       e.preventDefault();
@@ -250,6 +272,69 @@ document.addEventListener('keydown', (e) => {
 });
 
 const boot = document.getElementById('boot');
+const SKILL_SPOTLIGHT_MS = 4_000;
+const spotlightKinds = ['passive', 'active', 'special'] as const;
+const bootDuration = SKILL_SPOTLIGHT_MS * spotlightKinds.length;
+
+function showBootSpotlight() {
+  const spotlight = boot?.querySelector<HTMLElement>('.boot-spotlight');
+  if (!spotlight) return;
+  let previous: string | null = null;
+  try { previous = sessionStorage.getItem('bootSpotlightFighter'); } catch {}
+  const candidates = ROSTER.filter(fighter => fighter.id !== previous && charArt(fighter.id)?.bustUrl
+    && spotlightKinds.every(kind => combatIconUrl(fighter.id, kind)));
+  const fighter = candidates[Math.floor(Math.random() * candidates.length)] ?? byId('chef')!;
+  try { sessionStorage.setItem('bootSpotlightFighter', fighter.id); } catch {}
+  const bust = new Image();
+  bust.alt = '';
+  bust.fetchPriority = 'high';
+  bust.src = charArt(fighter.id)?.bustUrl ?? `${import.meta.env.BASE_URL}art/chef/redo-bust.png`;
+  spotlight.querySelector('.boot-portrait')!.replaceChildren(bust);
+  spotlight.querySelector('.boot-name')!.textContent = fighter.displayName;
+  spotlight.querySelector('.boot-job')!.textContent = fighter.name;
+  const skills = spotlight.querySelector('.boot-skills')!;
+  const cards = spotlightKinds.map((kind, index) => {
+    const card = document.createElement('article');
+    card.className = 'boot-skill';
+    card.hidden = index !== 0;
+    const image = new Image(40, 40);
+    image.alt = '';
+    image.decoding = 'async';
+    image.src = combatIconUrl(fighter.id, kind) ?? `${import.meta.env.BASE_URL}art/${fighter.id}/sr2-${kind}-icon.png`;
+    const tag = document.createElement('span');
+    tag.className = 'boot-kind';
+    tag.textContent = kind;
+    const name = document.createElement('h3');
+    name.textContent = fighter[kind].name;
+    const description = document.createElement('p');
+    description.textContent = fighter[kind].simple;
+    const copy = document.createElement('div');
+    copy.append(tag, name, description);
+    card.append(image, copy);
+    return card;
+  });
+  skills.replaceChildren(...cards);
+  spotlight.hidden = false;
+  boot?.classList.add('has-spotlight');
+  return cards.slice(1).map((card, index) => window.setTimeout(() => {
+    cards[index].hidden = true;
+    card.hidden = false;
+  }, SKILL_SPOTLIGHT_MS * (index + 1)));
+}
+
+let skillTimers: number[] = [];
+let progressTimer: number | undefined;
+
+function startBootSpotlight() {
+  skillTimers = showBootSpotlight() ?? [];
+  const spotlightStarted = performance.now();
+  progressTimer = window.setInterval(() => {
+    const elapsed = Math.min(1, (performance.now() - spotlightStarted) / bootDuration);
+    setProgress(0.96 * elapsed);
+  }, 125);
+  return new Promise<void>(resolve => window.setTimeout(resolve, bootDuration));
+}
+
 const fill = boot?.querySelector<HTMLElement>('.fill');
 const pct = boot?.querySelector<HTMLElement>('.pct');
 const what = boot?.querySelector<HTMLElement>('.what');
@@ -258,8 +343,6 @@ const setProgress = (p: number) => {
   if (fill) fill.style.width = `${v}%`;
   if (pct) pct.textContent = `${v}%`;
 };
-onArtProgress((p) => setProgress(0.08 + p * 0.82));
-
 // Animate between screens while keeping updates to the current screen still.
 let previousScreen: string | null = null;
 new MutationObserver(() => {
@@ -271,7 +354,7 @@ new MutationObserver(() => {
 
 applyLayout();
 game
-  .init(stage, resolveLayout(), portraitH())
+  .init(stage, resolveLayout(), portraitH(), startBootSpotlight)
   .then(() => {
     setBtn('pause', 'Pause');
     setBtn('speed', `${game.speed}×`);
@@ -280,11 +363,17 @@ game
     if (cards) fightUtility(cards, 'cards', 'Cards');
     if (more) fightUtility(more, 'more', 'More');
     applyLayout();
+    window.clearInterval(progressTimer);
     setProgress(1);
-    setTimeout(() => boot?.classList.add('done'), 100);
-    setTimeout(() => boot?.remove(), 400);
+    window.setTimeout(() => {
+      boot?.classList.add('done');
+      stage.inert = false;
+      window.setTimeout(() => boot?.remove(), 400);
+    }, 150);
   })
   .catch((err) => {
+    window.clearInterval(progressTimer);
+    skillTimers.forEach(timer => window.clearTimeout(timer));
     console.error(err);
     if (what) what.textContent = 'Couldn’t load Job Wars. Reload to try again.';
     if (pct) pct.textContent = '';

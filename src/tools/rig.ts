@@ -14,7 +14,7 @@ const view = document.getElementById('view')!;
 const app = new Application();
 await app.init({ width: 800, height: 700, background: 0xc9b28d, antialias: true, resolution: Math.min(2, devicePixelRatio || 1) });
 view.appendChild(app.canvas);
-await loadArt();
+await loadArt({ eagerFighters: true });
 
 const world = new Container();
 const under = new Container();

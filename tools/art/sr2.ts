@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { MOTION_COLUMNS, MOTION_POSES, REDO_BODY, REDO_COLUMNS, REDO_FX, type RedoSheet, type RedoArt } from '../../src/render/motionPose';
 import { sliceGrid } from './props';
+import { trimHalo } from './peel';
+import { bustIcon, loadIconCrops } from './bustIcon';
 
 const icons = ['passive-icon', 'active-icon', 'special-icon'];
 const combat = ['attack', 'charge', 'impact', 'active', 'special', 'passive-prop'];
@@ -81,9 +83,17 @@ export async function processSr2Art(id: string, dir: string, out: string, source
     }
   }
   if (sources.bust && paths['sr2-bust']) rmSync(join(out, paths['sr2-bust']));
+  // The sheet's icon cell is unreliable (some sheets put a KO pose, a prop or a clipped medallion there), so a hero
+  // with its own bust always gets its icon cropped from that bust (tools/art/bustIcon.ts).
+  let icon = paths['sr2-icon'];
+  if (sources.bust) {
+    if (icon) rmSync(join(out, icon));
+    icon = `${id}/icon.webp`;
+    await bustIcon(join(out, sources.bust), join(out, icon), loadIconCrops()[id]);
+  }
   return {
     bust: sources.bust ?? paths['sr2-bust'],
-    icon: paths['sr2-icon'],
+    icon,
     ...(paths['sr2-ko'] ? { knockout: paths['sr2-ko'] } : {}),
     srMotion,
     srProps,
@@ -92,6 +102,17 @@ export async function processSr2Art(id: string, dir: string, out: string, source
 }
 
 /** The art redo's full frame set (tools/art/redoAdapt.ts writes redo-body.png and redo-fx.png into art/raw/<id>). */
+/** Kit props that came back on a pale translucent backdrop (tools/art/trimKitHalo.ts checks them). */
+const HALO_CELLS = new Set(['sound-engineer:speaker', 'botanist:flytrap-idle', 'botanist:seedlings', 'botanist:healing-aloe', 'botanist:cracking-root-ring']);
+/** Smallest share of a cell a footed pose may cover (tests/redo-frames.test.ts uses the same floor). */
+export const MIN_POSE_COVERAGE = .03;
+async function redoCoverage(png: Buffer) {
+  const { data } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let n = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 40) n++;
+  return n;
+}
+
 export async function processRedo(id: string, dir: string, out: string): Promise<RedoArt> {
   const outDir = join(out, id);
   const pack = async (file: string, names: readonly string[], footedCount: number, kind: 'icon' | 'glow', trimProps = false): Promise<RedoSheet> => {
@@ -102,7 +123,15 @@ export async function processRedo(id: string, dir: string, out: string): Promise
     await sliceGrid(join(dir, file), outDir, names, REDO_COLUMNS, rows, id, cell, {
       footed, nativePixels: true, strictCells: true, defringe: i => footed(i) ? 'glow' : kind,
       collect: async (i, sprite) => {
-        const { data: input, info: { width, height } } = await sprite.png({ compressionLevel: 1 }).toBuffer({ resolveWithObject: true });
+        let { data: input, info: { width, height } } = await sprite.png({ compressionLevel: 1 }).toBuffer({ resolveWithObject: true });
+        if (trimProps && HALO_CELLS.has(`${id}:${names[i]}`)) {
+          const raw = await sharp(input).ensureAlpha().raw().toBuffer();
+          trimHalo({ data: raw, width, height });
+          input = await sharp(raw, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 1 }).toBuffer();
+        }
+        // A footed pose that is only a smear of halo (a near-empty cut) would make the hero vanish for that frame:
+        // drop it, so the renderer falls back to a drawn sibling (tests/redo-frames.test.ts checks the result).
+        if (footed(i) && await redoCoverage(input) < MIN_POSE_COVERAGE * cell * cell) return;
         frames[i] = {
           input, width, height, left: i % REDO_COLUMNS * cell + Math.floor((cell - width) / 2),
           top: Math.floor(i / REDO_COLUMNS) * cell + Math.floor((cell - height) / 2),

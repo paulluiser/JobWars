@@ -40,7 +40,7 @@ export function randomArena(seed: number): ArenaId {
   return SELECTABLE_ARENAS[Math.floor(rng.range(0, SELECTABLE_ARENAS.length))][0];
 }
 
-export const ARENA_COVER_HOLD_MS = 2000;
+export const ARENA_COVER_HOLD_MS = 4000;
 export const ARENA_COVER_EXPAND_MS = 440;
 export const ARENA_REVEAL_MS = ARENA_COVER_HOLD_MS + ARENA_COVER_EXPAND_MS + 120;
 export const ARENA_RANDOM_REVEAL_MS = ARENA_REVEAL_MS + 500;

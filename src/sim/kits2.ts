@@ -12,7 +12,7 @@ import { datan2, dcos, dhypot, dsin } from './dmath';
 
 const gap = (sim: Sim, f: Fighter, foe: Fighter) => sim.dist(f, foe) - foe.def.radius;
 const pct = (f: Fighter, p: number) => f.maxHp * p;
-const angleTo = (f: Fighter, foe: { x: number; y: number }) => datan2(foe.y - f.y, foe.x - f.x);
+const angleTo = (f: { x: number; y: number }, foe: { x: number; y: number }) => datan2(foe.y - f.y, foe.x - f.x);
 const near = (a: { x: number; y: number }, b: { x: number; y: number }, r: number) => dhypot(a.x - b.x, a.y - b.y) <= r;
 const inReach = (sim: Sim, f: Fighter, foe: Fighter | undefined, k = 1) => !!foe && gap(sim, f, foe) <= f.def.range * k;
 const within = (sim: Sim, f: Fighter, foe: Fighter | undefined, d: number) => !!foe && sim.dist(f, foe) <= d;
@@ -815,9 +815,13 @@ const doctor: Kit = {
 
 // ------------------------------------------------------------------ Scientist
 const HYPO: StatusKind[] = ['poison', 'slow', 'weaken'];
+const MONSTER_RADIUS = 28;
+const MONSTER_REACH = 47;
+const MONSTER_WINDUP = .3;
+const hasMonster = (sim: Sim, f: Fighter) =>
+  sim.hazards.some(h => h.kind === 'scientist-monster' && h.owner === f.idx && !h.dead);
+
 const scientist: Kit = {
-  atkMul: (sim, f) => ((f.kit.hydeUntil ?? 0) > sim.t ? 1.8 : 1),
-  lifesteal: (sim, f) => ((f.kit.hydeUntil ?? 0) > sim.t ? 0.3 : 0),
   init(sim, f) { f.kit.nextHypo = Math.floor(sim.rng.next() * 3) + 1; },
   onLanded(sim, a, b) {
     const k = (a.kit.nextHypo ?? 1) - 1;
@@ -842,14 +846,61 @@ const scientist: Kit = {
   },
   hazardTick(sim, h) {
     if (h.kind === 'zone') zoneTick(sim, h);
+    if (h.kind !== 'scientist-monster' || h.age >= h.life) return;
+    const owner = sim.fighters[h.owner];
+    const enemies = sim.enemiesOf(owner).filter(rival => !sim.untargetable(rival));
+    h.vx = h.vy = 0;
+    if (h.data.hitAt) {
+      if (sim.t < h.data.hitAt) return;
+      h.data.hitAt = 0;
+      h.data.strikeUntil = sim.t + .22;
+      const target = enemies.find(rival => rival.idx === h.data.target);
+      if (target && near(h, target, MONSTER_REACH + target.def.radius)) {
+        sim.skillHit(owner, target, 1, { from: h, summonAttack: h.data.attack, canCrit: false, knock: 60 });
+      }
+      return;
+    }
+    if (h.age < .3 || sim.t < h.data.strikeUntil) return;
+    let target: Fighter | undefined;
+    let distance = Infinity;
+    for (const rival of enemies) {
+      const gap = dhypot(rival.x - h.x, rival.y - h.y);
+      if (gap < distance || (gap === distance && target && rival.idx < target.idx)) {
+        target = rival;
+        distance = gap;
+      }
+    }
+    if (!target) return;
+    const heading = angleTo(h, target);
+    h.data.heading = heading;
+    const reach = MONSTER_REACH + target.def.radius;
+    if (distance <= reach + 1) {
+      if (sim.t >= h.data.nextSwing) {
+        h.data.hitAt = sim.t + MONSTER_WINDUP;
+        h.data.nextSwing = sim.t + 1.15;
+        h.data.target = target.idx;
+      }
+      return;
+    }
+    const speed = Math.min(355, (distance - reach) / DT);
+    const next = clampArena(sim, h.x + dcos(heading) * speed * DT, h.y + dsin(heading) * speed * DT, h.r);
+    h.vx = (next.x - h.x) / DT;
+    h.vy = (next.y - h.y) / DT;
   },
   special: {
     castTime: 0.7,
-    cast(sim, f) {
-      f.kit.hydeUntil = sim.t + 7;
-      sim.applyStatus(f, { kind: 'empower', duration: 7, value: 0.001 }, f.idx); // shows the buff chip
-      sim.fx('burst', f.idx, f.idx, f.x, f.y, 0, 0.8, 0x80ff9a);
-      sim.note(f, 'TRANSFORMED!', 0x80ff9a);
+    canCast: (sim, f) => !hasMonster(sim, f),
+    cast(sim, f, foe) {
+      if (hasMonster(sim, f)) return;
+      const heading = foe ? angleTo(f, foe) : 0;
+      const at = clampArena(sim, f.x - dsin(heading) * 64, f.y + dcos(heading) * 64, MONSTER_RADIUS);
+      const hp = f.maxHp * .25;
+      sim.spawnHazard({
+        kind: 'scientist-monster', owner: f.idx, ...at, vx: 0, vy: 0, r: MONSTER_RADIUS, life: 7,
+        data: { heading, hp, maxHp: hp, attack: sim.atkOf(f), hitAt: 0, strikeUntil: 0, nextSwing: sim.t + .3 },
+      });
+      sim.fx('burst', f.idx, f.idx, at.x, at.y, 0, .45, 0x80ff9a);
+      sim.note(f, 'IT LIVES!', 0x80ff9a);
     },
   },
 };
@@ -1143,7 +1194,8 @@ const soldier: Kit = {
       f.kit.sandbagUntil = sim.t + 3.3; // sandbags drop in front while he unloads
       sim.applyStatus(f, { kind: 'superArmor', duration: 4 }, f.idx);
       volley(sim, f, 8, .36, (t, i) => {
-        sim.fx('shot', f.idx, t.idx, t.x, t.y, 0, .13, i === 7 ? 0xff9a3c : 0xfff1a8);
+        f.kit.rifleVolleyUntil = sim.t + .14;
+        sim.fx('shot', f.idx, t.idx, f.x, f.y, angleTo(f, t), .13, i === 7 ? 0xff9a3c : 0xfff1a8, i === 7 ? 'rifle-volley-heavy' : 'rifle-volley');
         if (within(sim, f, t, 310)) sim.skillHit(f, t, i === 7 ? 1.2 : .48, { knock: i === 7 ? 255 : 45, canCrit: false });
       }, 0.1);
     },

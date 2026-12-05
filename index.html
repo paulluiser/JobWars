@@ -21,7 +21,7 @@
     <!-- boot loader: inline so it paints before any script or stylesheet arrives -->
     <div id="boot">
       <style>
-        #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #362a20, #161410 72%); color: #f2efe6; transition: opacity .22s ease, visibility .22s; }
+        #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow: auto; background: radial-gradient(ellipse at 50% 40%, #362a20, #161410 72%); color: #f2efe6; transition: opacity .22s ease, visibility .22s; }
         #boot.done { opacity: 0; visibility: hidden; }
         #boot .bt { display: grid; justify-items: center; gap: 12px; width: min(220px, 76vw); }
         #boot .boot-emblem { display: block; width: 112px; height: 112px; object-fit: contain; }
@@ -32,17 +32,73 @@
         #boot .row { width: 100%; display: flex; justify-content: space-between; gap: 6px; font: 600 13px/1.4 'Nunito', system-ui, sans-serif; }
         #boot .pct { font-variant-numeric: tabular-nums; }
         #boot .ver { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font: 600 11px/1 'Nunito', system-ui, sans-serif; color: rgba(242,239,230,.45); font-variant-numeric: tabular-nums; }
-        @media (prefers-reduced-motion: reduce) { #boot, #boot .fill { transition: none; } }
+        #boot .boot-spotlight[hidden] { display: none; }
+        #boot .boot-backdrop, #boot::before { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        #boot .boot-backdrop { object-fit: cover; object-position: 58% center; opacity: .62; }
+        #boot::before { content: ''; z-index: 1; background: linear-gradient(0deg, #15100dec, transparent 30%), linear-gradient(90deg, #1d140f33, #1b120e70 50%, #15100deb 92%), radial-gradient(ellipse at 40% 43%, transparent 22%, #130d0acf 100%); }
+        #boot .boot-spotlight, #boot .bt, #boot .ver { z-index: 2; }
+        #boot.has-spotlight { padding: 0 max(28px, 5vw); }
+        #boot.has-spotlight .boot-emblem, #boot.has-spotlight h1, #boot.has-spotlight .ver { display: none; }
+        #boot.has-spotlight .bt { position: absolute; inset-inline: 0; bottom: max(22px, env(safe-area-inset-bottom)); margin-inline: auto; width: min(calc(100% - 56px), 860px); gap: 5px; }
+        #boot.has-spotlight .bar { position: relative; height: 5px; overflow: visible; background: #665042; box-shadow: 0 0 0 1px #e0b37a75; }
+        #boot.has-spotlight .fill { position: relative; box-shadow: 0 0 9px #ffcf68; transition: width .125s linear; }
+        #boot.has-spotlight .row { font-size: 11px; text-shadow: 0 1px 5px #000; }
+        #boot .boot-sparring { display: none; }
+        #boot.has-spotlight .boot-sparring { display: block; position: absolute; left: 100%; bottom: 6px; width: 49px; height: 30px; transform: translateX(-50%); background: url('/art/ui/boot-sparring.webp') left center / 800% 100% no-repeat; filter: drop-shadow(0 1px 3px #000); animation: boot-spar 1.12s steps(8, end) infinite; }
+        @keyframes boot-spar { to { background-position-x: 114.285714%; } }
+        #boot .boot-spotlight { display: grid; justify-items: center; gap: 3px; width: min(100%, 420px); text-align: center; }
+        #boot .boot-details { display: grid; justify-items: center; width: 100%; }
+        #boot .boot-portrait { display: flex; justify-content: center; width: 100%; height: min(52svh, 430px); }
+        #boot .boot-portrait img { display: block; max-width: 100%; width: auto; height: 100%; object-fit: contain; mask-image: linear-gradient(#000 78%, transparent); animation: boot-reveal .65s ease-out both; }
+        #boot .boot-name { margin: 0; color: #ffd573; font: 400 clamp(28px, 4vw, 52px)/1 'Lilita One', 'Arial Black', sans-serif; text-shadow: 0 2px 18px #100b08; }
+        #boot .boot-job { margin: 3px 0 14px; color: #f5d5a9; font: 800 12px/1.2 'Nunito', system-ui, sans-serif; text-shadow: 0 2px 6px #100b08; }
+        #boot .boot-skills { display: grid; width: min(100%, 340px); }
+        #boot .boot-skill { grid-area: 1 / 1; display: grid; justify-items: center; align-content: start; gap: 3px; text-shadow: 0 1px 5px #000, 0 1px 12px #000; }
+        #boot .boot-skill[hidden] { visibility: hidden; display: grid; }
+        #boot .boot-skill:not([hidden]) { animation: boot-reveal .26s ease-out both; }
+        #boot .boot-skill img { display: block; width: 40px; height: 40px; object-fit: contain; border-radius: 50%; }
+        #boot .boot-kind { color: #edbd82; font: 800 10px/1.2 'Nunito', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+        #boot .boot-skill h3 { margin: 0 0 2px; font: 800 14px/1.2 'Nunito', system-ui, sans-serif; }
+        #boot .boot-skill p { margin: 0; font: 600 13px/1.35 'Nunito', system-ui, sans-serif; }
+        @keyframes boot-reveal { from { opacity: 0; transform: translateY(4px); } }
+        @media (orientation: portrait) {
+          #boot .boot-backdrop { object-position: 57% 50%; }
+          #boot::before { background: linear-gradient(0deg, #15100df5, #1e130d3d 75%, #15100d9c), radial-gradient(ellipse at 50% 35%, transparent 18%, #130d0ac7 100%); }
+          #boot .boot-portrait { height: min(44svh, 325px, max(90px, calc(100svh - 365px))); }
+          #boot .boot-job { margin-bottom: 7px; }
+        }
+        @media (max-height: 460px) and (orientation: landscape) {
+          #boot.has-spotlight .bt { bottom: 9px; }
+          #boot .boot-portrait { height: 19svh; }
+          #boot .boot-skill img { width: 30px; height: 30px; }
+          #boot .boot-name { font-size: 28px; }
+          #boot .boot-job { margin-bottom: 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          #boot, #boot.has-spotlight .fill { transition: none; }
+          #boot .boot-portrait img, #boot .boot-skill:not([hidden]), #boot.has-spotlight .boot-sparring { animation: none; }
+        }
       </style>
+      <img class="boot-backdrop" src="/art/arena/theatre-cover.webp" alt="" width="1200" height="675" />
+      <section class="boot-spotlight" aria-labelledby="boot-fighter-name" hidden>
+        <div class="boot-portrait"></div>
+        <div class="boot-details">
+          <h2 class="boot-name" id="boot-fighter-name"></h2>
+          <p class="boot-job"></p>
+          <div class="boot-skills" aria-live="polite" aria-atomic="true"></div>
+        </div>
+      </section>
       <div class="bt">
         <img class="boot-emblem" src="/art/ui/boot-emblem.webp" alt="" width="112" height="112" fetchpriority="high" />
         <h1>JOB <span>WARS</span></h1>
-        <div class="bar" aria-hidden="true"><div class="fill"></div></div>
+        <div class="bar" aria-hidden="true"><div class="fill">
+          <span class="boot-sparring"></span>
+        </div></div>
         <div class="row"><span class="what" role="status">Loading…</span><span class="pct" aria-hidden="true">0%</span></div>
       </div>
       <div class="ver">v%VITE_BUILD_VERSION%</div>
     </div>
-    <div id="stage">
+    <div id="stage" inert>
       <div id="fighter-markers" hidden aria-hidden="true"></div>
       <div id="hud">
         <div id="overtime-bleed" aria-hidden="true"></div>

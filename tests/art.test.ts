@@ -37,7 +37,7 @@ describe('art pipeline', () => {
       expect(hero.redo.body.cell).toBe(320);
       expect(hero.redo.fx.names).toContain('special-ground');
       expect(hero.redo.kit).toHaveLength(1);
-      expect(hero.icon).toBe('zookeeper/sr2-icon.png');
+      expect(hero.icon).toBe('zookeeper/icon.webp'); // cropped from the hero's own bust, never the sheet's icon cell
       expect(hero.koPortrait).toBe('zookeeper/sr2-ko.png');
       expect(hero.knockout).not.toBe(hero.koPortrait);
       expect(hero.combat['special-icon']).toBe('zookeeper/sr2-special-icon.png');

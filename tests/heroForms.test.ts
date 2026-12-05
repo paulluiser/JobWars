@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byId } from '../src/data/roster';
 import { redoFxShown } from '../src/render/redoKit';
-import { formPoseFallback, redoVariant, specialKitFrame, srVariant } from '../src/render/srArt';
+import { formPoseFallback, mechPose, redoVariant, specialKitFrame, srVariant } from '../src/render/srArt';
 import { Sim } from '../src/sim/sim';
 import type { Fighter } from '../src/sim/types';
 
@@ -93,4 +93,23 @@ describe('Calder · Zookeeper animals are drawn once', () => {
     expect(redoFxShown('zookeeper', 'special-ground')).toBe(true);
     expect(redoFxShown('chef', 'special-1')).toBe(true);
   });
+});
+
+it('keeps Joe in suited poses from the first tick through the full six-second special', () => {
+  const { sim, hero, foe } = duel('mechanic');
+  hero.special = 'ready';
+  sim.castSpecial(hero);
+  expect(hero.kit.mechUntil - sim.t).toBe(6);
+  expect(redoVariant(hero, sim.t)).toBe('mech');
+
+  const frames = { 'idle-1': 'suit idle', 'charge-hold': 'suit braced', 'mech-in-3': 'suit revealed',
+    'special-ready': 'unsuited', 'active-cast': 'unsuited', 'ko-down': 'unsuited' };
+  expect(mechPose(frames, 'special-ready')).toBe('suit braced');
+  expect(mechPose(frames, 'special-cast')).toBe('suit revealed');
+  expect(mechPose(frames, 'active-cast')).toBe('suit idle');
+  expect(mechPose(frames, 'ko-down')).toBe('suit idle');
+  hold(sim, foe, 359);
+  expect(redoVariant(hero, sim.t)).toBe('mech');
+  hold(sim, foe, 2);
+  expect(redoVariant(hero, sim.t)).toBeUndefined();
 });

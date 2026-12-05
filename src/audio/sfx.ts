@@ -186,6 +186,11 @@ export class Sfx {
     this.burst(0.5, 'lowpass', 1200, 80, 0.6, 0.45);
   }
 
+  captureOutput() {
+    this.init();
+    return this.ctx ? this.mix.captureOutput() : undefined;
+  }
+
   setMuted(m: boolean) {
     this.muted = m;
     if (this.ctx) {

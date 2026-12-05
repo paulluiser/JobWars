@@ -1,7 +1,7 @@
 import { FOLLOW_UP_CHAIN_WINDOW, followUpFor, type FollowUpTrigger, type HeroFollowUp } from './heroMoves';
 import type { ArenaId } from '../data/arenas';
 import { ARENA_ROLE_BONUS, ARENA_TRAITS } from '../data/arenaTraits';
-import { applyArenaImpacts, arenaContains, arenaFeaturesAt, arenaSurface, solidArenaFeature, type ArenaFeature } from './arenaFeatures';
+import { applyArenaImpacts, arenaContains, arenaFeaturesAt, arenaSurface, solidArenaFeature, SPAWN_CLEARANCE, SPAWN_POINTS, type ArenaFeature, type ArenaPlacement } from './arenaFeatures';
 import { ARENA_W, CLASSIC_OVERTIME, COMBAT, DT, OVERTIME_HP_DRAIN, RAGE, TICK_RATE, TAG_REACH, TAG_SCALE, TIME_LIMIT } from './constants';
 import { hasSig } from './signatures';
 import { augOf, CARD_BY_ID, type Aug, type GachaFormat } from '../data/cards';
@@ -40,6 +40,8 @@ export function angleDiff(a: number, b: number): number {
 
 export interface SkillHitOpts {
   source?: 'device';
+  /** Snapshotted Attack for an independent summon. */
+  summonAttack?: number;
   onCrit?: () => void;
   /** ignore this share of the target's DEF */
   pierce?: number;
@@ -116,11 +118,28 @@ export interface SimOpts {
   balance?: Record<string, { atk: number; hp: number }>;
 }
 
+/** hero objects that count as rigid when placing map features */
+const SOLID_HAZARD_KINDS: ReadonlySet<Hazard['kind']> = new Set(['turret', 'wall', 'pipe', 'beam', 'gem', 'crop']);
+
 export class Sim {
   readonly rng: Rng;
   readonly fighters: Fighter[] = [];
   hazards: Hazard[] = [];
   arenaFeatures: readonly ArenaFeature[] = [];
+  /** solid map features pick a spot clear of hero objects and spawns, kept for the whole cycle */
+  private readonly arenaPlacement: ArenaPlacement = {
+    chosen: new Map(),
+    clear: (p, r, from) => {
+      const size = this.arenaSize;
+      const distance = (x: number, y: number) => {
+        const closestX = from ? Math.max(Math.min(from.x, p.x), Math.min(Math.max(from.x, p.x), x)) : p.x;
+        return dhypot(closestX - x, p.y - y);
+      };
+      if (SPAWN_POINTS.some(s => distance(s.x * size, s.y * size) < r + SPAWN_CLEARANCE * size)) return false;
+      return !this.hazards.some(h => !h.dead && (h.solid || SOLID_HAZARD_KINDS.has(h.kind)) && !h.data.battlefield &&
+        distance(h.x, h.y) < r + h.r);
+    },
+  };
   private manual = new Map<BattleSide, { x: number; y: number; until: number; commands: number[] }>();
 
   clearManualInputs() { this.manual.clear(); }
@@ -481,6 +500,7 @@ export class Sim {
     const hz: Hazard = { ...h, data: h.data ?? {}, id: ++this.hazardId, age: 0, dead: false };
     const battlefield = this.battlefield(this.fighters[h.owner]);
     if (battlefield) hz.data.battlefield = battlefield;
+    else if (hz.solid || SOLID_HAZARD_KINDS.has(hz.kind)) this.clearOfArena(hz);
     this.hazards.push(hz);
     this.emit({ type: 'hazard', action: 'spawn', id: hz.id, kind: hz.kind, x: hz.x, y: hz.y });
     return hz;
@@ -507,8 +527,9 @@ export class Sim {
     if (trait) {
       if (f.def.role === trait.favored) m *= 1 + ARENA_ROLE_BONUS;
       if (f.def.role === trait.hindered) m *= 1 - ARENA_ROLE_BONUS;
-      if (this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'spores')) m *= .8;
+      if (this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'spores')) m *= .7;
     }
+    if (arenaPower && this.arenaFeatures.length && this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'spotlight')) m *= 1.15;
     return base * m * (kitOf(f).atkMul?.(this, f) ?? 1);
   }
 
@@ -623,7 +644,7 @@ export class Sim {
       f.py = f.y;
     }
     const previousFeatures = this.arenaFeatures;
-    this.arenaFeatures = arenaFeaturesAt(this.opts.arena, this.seed, this.combatTick, this.arenaSize);
+    this.arenaFeatures = arenaFeaturesAt(this.opts.arena, this.seed, this.combatTick, this.arenaSize, this.arenaPlacement);
     if (this.arenaFeatures.length) {
       applyArenaImpacts(this, previousFeatures);
       if (this.livingSides().length < 2) {
@@ -766,7 +787,7 @@ export class Sim {
   }
 
   private enemySummon(f: Fighter, hazard: Hazard) {
-    return (hazard.kind === 'puppet' || hazard.kind === 'sr-fossil' || hazard.kind === 'sr-bulldog' || (hazard.data.breakable && hazard.data.hp > 0) ||
+    return (hazard.kind === 'puppet' || hazard.kind === 'sr-fossil' || hazard.kind === 'sr-bulldog' || hazard.kind === 'scientist-monster' || (hazard.data.breakable && hazard.data.hp > 0) ||
       (hazard.kind === 'ssr-actor' && hazard.data.hp > 0)) && !hazard.dead &&
       this.fighters[hazard.owner].team !== f.team && this.hazardBattlefield(hazard) === this.battlefield(f);
   }
@@ -1028,7 +1049,7 @@ export class Sim {
   /** Cruise speed for the current state: fighters never stop, they only slow down. */
   private cruise(f: Fighter) {
     let mul = 1;
-    if (this.arenaFeatures.length && this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'sticky')) mul *= .7;
+    if (this.arenaFeatures.length && this.battlefield(f) === 0 && arenaSurface(this.arenaFeatures, f, 'sticky')) mul *= .55;
     const slow = f.statuses.find((x) => x.kind === 'slow');
     if (slow) mul *= 1 - slow.value;
     if (this.has(f, 'wet') && !kitOf(f).ignoresWetSlow) mul *= 0.85;
@@ -1044,7 +1065,7 @@ export class Sim {
 
   private traction(f: Fighter) {
     const wet = (f.kit.srRainUntil ?? 0) > this.t ? .55 : 1;
-    return this.arenaFeatures.length && this.battlefield(f) === 0 && (arenaSurface(this.arenaFeatures, f, 'ice') || arenaSurface(this.arenaFeatures, f, 'spray')) ? wet * .32 : wet;
+    return this.arenaFeatures.length && this.battlefield(f) === 0 && (arenaSurface(this.arenaFeatures, f, 'ice') || arenaSurface(this.arenaFeatures, f, 'spray')) ? wet * .2 : wet;
   }
 
   private relaxVelocity(f: Fighter) {
@@ -1164,6 +1185,21 @@ export class Sim {
           kitOf(this.fighters[h.owner]).onSolidHit?.(this, h, f, -vn);
         }
       }
+    }
+  }
+
+  /** Hero objects that appear on an active solid map object are nudged just outside it. */
+  private clearOfArena(h: Hazard) {
+    for (const feature of this.arenaFeatures) {
+      if (!solidArenaFeature(feature)) continue;
+      const min = feature.radius + h.r;
+      const dx = h.x - feature.x, dy = h.y - feature.y;
+      const distance = dhypot(dx, dy);
+      if (distance >= min) continue;
+      const ux = distance > 0 ? dx / distance : feature.x > this.arenaSize / 2 ? -1 : 1;
+      const uy = distance > 0 ? dy / distance : 0;
+      h.x = Math.max(h.r, Math.min(this.arenaSize - h.r, feature.x + ux * min));
+      h.y = Math.max(h.r, Math.min(this.arenaSize - h.r, feature.y + uy * min));
     }
   }
 
@@ -1525,7 +1561,8 @@ export class Sim {
     if (device && opts.dodgeable && this.skillDodged(a, b, opts.from)) return false;
     if (!device && special) a.kit.specialLanded = 1;
     const def = this.defOf(b) * (1 - (opts.pierce ?? 0));
-    let dmg = this.atkOf(a, device ? a.def.atk : a.def.skillAtk, !device) * pct * (100 / (100 + def)) * this.rng.range(0.95, 1.05);
+    const power = opts.summonAttack ?? this.atkOf(a, device ? a.def.atk : a.def.skillAtk, !device);
+    let dmg = power * pct * (100 / (100 + def)) * this.rng.range(0.95, 1.05);
     // chip damage (turret ticks, zone pulses, echoes, beats) is not a "hero skill hit": it never spends Hard Hat or Objection
     if (!device) {
       this.skillChip = !!opts.tick;
@@ -1535,7 +1572,8 @@ export class Sim {
     const crit = !!opts.crit || (opts.canCrit !== false && this.rng.chance(this.critOf(a)));
     if (crit) dmg *= C.critMult + a.aug.critDmg;
     const scale = device && this.opts.gachaFormat === 'tag' ? TAG_TOOL : 1;
-    dmg *= device ? (a.aug.deviceDmg ?? 1) * scale : 1 + a.aug.skillDmg;
+    if (device) dmg *= (a.aug.deviceDmg ?? 1) * scale;
+    else if (opts.summonAttack === undefined) dmg *= 1 + a.aug.skillDmg;
     if (opts.dodgeable) dmg = braceDeviceHit(this, b, dmg);
     const dir = opts.dir ?? { x: ux, y: uy };
     this.dealHit(a, b, Math.round(dmg), crit, pct >= 2, !device, hx, hy, dir.x, dir.y, (opts.knock ?? (device ? 60 : 220)) * scale, device);

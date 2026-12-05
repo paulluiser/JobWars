@@ -1,0 +1,34 @@
+.quirk-icon {
+  display: inline-grid; place-items: center; flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #3a2a1d no-repeat; background-size: 300% 200%;
+  border: 2px solid #d9b26a; box-shadow: inset 0 0 0 2px #1b1310;
+  color: #ffd451; font: 400 22px/1 var(--display);
+}
+.quirk-banner {
+  display: flex; align-items: center; gap: 12px; max-width: min(92vw, 720px);
+  padding: 10px 16px 10px 10px; border-radius: 12px;
+  background: #1b1310e6; border: 1px solid #b18c56; color: var(--paper);
+  box-shadow: 0 6px 18px #0008;
+}
+.quirk-banner b { display: block; font: 400 clamp(17px, 2.2vw, 26px)/1.1 var(--display); color: #ffd451; }
+.quirk-banner span { display: block; font: 600 clamp(12px, 1.4vw, 16px)/1.3 var(--ui); }
+.arena-cover-transition .quirk-banner {
+  position: absolute; left: 50%; bottom: clamp(14px, 4vh, 40px); transform: translateX(-50%);
+  animation: quirk-rise .5s .35s cubic-bezier(.2,.7,.25,1) both;
+}
+@keyframes quirk-rise { from { opacity: 0; transform: translate(-50%, 16px); } }
+@media (prefers-reduced-motion: reduce) { .arena-cover-transition .quirk-banner { animation: none; } }
+
+.arena-quirk { position: absolute; left: 10px; top: clamp(70px, 14vh, 120px); z-index: 6; pointer-events: auto; }
+.arena-quirk[hidden] { display: none; }
+.arena-quirk > button { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; min-width: 44px; min-height: 44px; }
+.arena-quirk > button .quirk-icon { width: 40px; height: 40px; }
+.arena-quirk > button:focus-visible { outline: 2px solid #ffd451; outline-offset: 2px; }
+.arena-quirk-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); width: min(280px, 70vw);
+  padding: 8px 12px; border-radius: 10px; background: #1b1310ee; border: 1px solid #b18c56; color: var(--paper);
+}
+.arena-quirk-pop b { display: block; color: #ffd451; font: 400 17px/1.1 var(--display); }
+.arena-quirk-pop span { display: block; font: 600 13px/1.3 var(--ui); }
+.arena-cover-transition:has(.quirk-banner) > strong { padding-bottom: clamp(110px, 18vh, 170px); }

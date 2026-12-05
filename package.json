@@ -29,6 +29,7 @@
     "perf:frames": "tsx tools/perf/frames.ts"
   },
   "dependencies": {
+    "mp4-muxer": "^5.2.2",
     "peerjs": "^1.5.4",
     "pixi.js": "^8.23.0"
   },

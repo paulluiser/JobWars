@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { bbox, borderTransparency, load, removeBackground } from './process';
-import { peelPaper, trimPaleRim } from './peel';
+import { peelPaper, trimHalo, trimPaleRim } from './peel';
 import { redoBorderAlpha, removeRedoMatte, stackedRedoPoses, usableRedoCell, redoLayouts } from './redoCells';
 import { REDO_BODY } from '../../src/render/motionPose';
 
@@ -47,6 +47,29 @@ const BODY: [keyof typeof SHEETS, number][] = [
 const FX: [keyof typeof SHEETS, number][] = Array.from({ length: 24 }, (_, i) => ['E', i + 1]);
 // These two generated KO cells depict an isolated tool instead of the fighter.
 const WRONG_POSES = new Set(['inventor/S/8', 'tattoo-artist/S/8']);
+/**
+ * A sheet whose objects all sit in the first grid row, in their columns, but taller than a row (Reina's kit: the
+ * train's smoke runs below the row line and joins it to the carriages, so they don't separate as objects): cut each
+ * column over the whole drawn band.
+ */
+function singleRow(img: { data: Buffer; width: number; height: number }, count: number, cols: number): Box[] | null {
+  if (count > cols) return null;
+  const band = bbox(img as Parameters<typeof bbox>[0], 100);
+  if (!band || band.y > img.height * .05 || band.h > img.height * .45) return null;
+  const cw = img.width / cols;
+  return Array.from({ length: count }, (_, i) => ({ left: Math.round(i * cw), top: band.y, width: Math.round((i + 1) * cw) - Math.round(i * cw), height: band.h }));
+}
+// These kit sheets drew the hero into every object cell; the objects are hazards, so they wait for the redo.
+const FIGURE_KITS = new Set(['cartographer/05-kit.png', 'customs-inspector/05-kit.png']);
+/** True when some pixel row is almost entirely opaque: a backdrop strip, not a drawing. */
+function opaqueStrip({ data, width, height }: { data: Buffer; width: number; height: number }) {
+  for (let y = 0; y < height; y += 4) {
+    let n = 0;
+    for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 100) n++;
+    if (n > width * .97) return true;
+  }
+  return false;
+}
 const STASH = ['sr2-main', 'sr2-motion', 'sr2-identity', 'bust'];
 
 function backup(dir: string, name: string) {
@@ -121,8 +144,11 @@ async function adapt(id: string) {
       removeBackground(img);
       if (key === 'B' || key === 'S' || key.startsWith('m-')) removeRedoMatte(img, matte);
     }
+    // some kit sheets came back with their row of objects on an opaque pale strip (the rest transparent): clear it
+    if (key.startsWith('05-kit') && opaqueStrip(img)) trimHalo(img, { maxAlpha: 256, minLum: 196, maxChroma: 26 });
     const png = sharp(img.data, { raw: { width: img.width, height: img.height, channels: 4 } });
-    const found = objects(img, layouts[key]?.names.length ?? s.cols * s.rows);
+    const count = layouts[key]?.names.length ?? s.cols * s.rows;
+    const found = objects(img, count) ?? singleRow(img, count, s.cols);
     return [key, { ...s, png, found, cw: img.width / s.cols, ch: img.height / s.rows }] as const;
   })));
   const rejected = new Set<string>();
@@ -143,6 +169,7 @@ async function adapt(id: string) {
       if (figure) { peelPaper(cut); trimPaleRim(cut); }
       const locomotion = n <= 6 && (key === 'B' || key.startsWith('m-') && key.endsWith('-1.png'));
       const issue = WRONG_POSES.has(`${id}/${key}/${n}`) ? 'tool in place of KO pose'
+        : FIGURE_KITS.has(`${id}/${key}`) ? 'hero drawn into a prop cell'
         : !usableRedoCell(cut) ? 'empty, clipped or opaque cut'
         : locomotion && (bbox(cut, 100)?.h ?? 0) < s.ch / 3 ? 'fragment in place of full-body pose'
         : figure && stackedRedoPoses(cut) ? 'multiple stacked poses' : undefined;

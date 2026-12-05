@@ -4,6 +4,8 @@ import { Sim } from '../src/sim/sim';
 import { ARENA_TRAITS } from '../src/data/arenaTraits';
 import type { ArenaId } from '../src/data/arenas';
 import type { Fighter } from '../src/sim/types';
+import { arenaFeaturesAt, type ArenaFeature } from '../src/sim/arenaFeatures';
+import { featureDirection } from '../src/render/arenaFeatures';
 
 const chef = byId('chef')!;
 function start(arena?: ArenaId) {
@@ -52,8 +54,8 @@ describe('interactive arenas', () => {
     goUntil(orbit.sim, 'lift', 'active');
     expect(orbit.sim.has(orbit.a, 'airborne')).toBe(true);
   });
-  it('publishes ten distinct deterministic traits with a warning and an active phase', () => {
-    expect(Object.keys(ARENA_TRAITS)).toHaveLength(10);
+  it('publishes eighteen distinct deterministic traits with a warning and an active phase', () => {
+    expect(Object.keys(ARENA_TRAITS)).toHaveLength(18);
     const kinds = new Set();
     for (const arena of Object.keys(ARENA_TRAITS) as ArenaId[]) {
       const { sim } = start(arena);
@@ -72,18 +74,18 @@ describe('interactive arenas', () => {
       }
       expect(sim.checkpoint()).toBe(second.checkpoint());
     }
-    expect(kinds.size).toBe(10);
+    expect(kinds.size).toBe(18);
   });
 
   it('modifies fighter power by role without changing a legacy arena', () => {
     const { sim, a } = start('meteor-basin');
     const trait = ARENA_TRAITS['meteor-basin']!;
-    a.def = { ...a.def, role: trait.favored };
+    a.def = { ...a.def, role: trait.favored! };
     expect(sim.atkOf(a, 100)).toBeCloseTo(108);
-    a.def = { ...a.def, role: trait.hindered };
+    a.def = { ...a.def, role: trait.hindered! };
     expect(sim.atkOf(a, 100)).toBeCloseTo(92);
     const market = start('market');
-    market.a.def = { ...market.a.def, role: trait.hindered };
+    market.a.def = { ...market.a.def, role: trait.hindered! };
     expect(market.sim.atkOf(market.a, 100)).toBe(100);
     expect(market.sim.arenaFeatures).toEqual([]);
   });
@@ -134,7 +136,7 @@ it('moves the train through the lane and damages a fighter only once per pass', 
   goUntil(sim, 'rail', 'active');
   expect(a.hp).toBe(a.maxHp);
   for (let i = 0; i < 45; i++) sim.step();
-  expect(a.hp).toBe(a.maxHp - Math.round(a.maxHp * .066));
+  expect(a.hp).toBe(a.maxHp - Math.round(a.maxHp * .1));
   expect(b.hp).toBe(b.maxHp);
 });
 
@@ -146,4 +148,51 @@ it('keeps all terrain timing paused during a cinematic, then resumes it', () => 
   expect(duel.sim.arenaFeatures[0]).toEqual(warning);
   duel.sim.step();
   expect(duel.sim.arenaFeatures[0].progress).toBeGreaterThan(warning.progress);
+});
+
+it('points the Job Fair crate warning where the crate travels', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    let warning: ArenaFeature | undefined;
+    for (let tick = 0; tick < 2000 && !warning; tick++)
+      warning = arenaFeaturesAt('market', seed, tick, 600).find(f => f.phase === 'warning');
+    const id = warning!.id;
+    let rest: ArenaFeature | undefined;
+    for (let tick = 0; tick < 3000; tick++) {
+      const f = arenaFeaturesAt('market', seed, tick, 600).find(f => f.id === id && f.phase === 'active' && f.progress >= .2);
+      if (f) { rest = f; break; }
+    }
+    expect(Math.sign(rest!.x - warning!.x)).toBe(featureDirection(warning!));
+  }
+});
+
+it('places solid map objects clear of hero turrets and moves new hero objects off active ones', () => {
+  const { sim } = start('quarry');
+  const preview = goUntil(sim, 'rubble', 'warning');
+  // a fresh match with a turret parked on the first rockfall site
+  const second = start('quarry');
+  second.sim.spawnHazard({ kind: 'turret', owner: 0, x: preview.x, y: preview.y, vx: 0, vy: 0, r: 30, life: 99, solid: true });
+  const moved = goUntil(second.sim, 'rubble', 'warning');
+  const turret = second.sim.hazards[0];
+  expect(Math.hypot(moved.x - turret.x, moved.y - turret.y)).toBeGreaterThanOrEqual(moved.radius + turret.r);
+
+  const glass = start('glassworks');
+  const crack = goUntil(glass.sim, 'fracture', 'active');
+  const wall = glass.sim.spawnHazard({ kind: 'wall', owner: 0, x: crack.x, y: crack.y, vx: 0, vy: 0, r: 20, life: 5, solid: true });
+  expect(Math.hypot(wall.x - crack.x, wall.y - crack.y)).toBeGreaterThanOrEqual(crack.radius + wall.r - 1e-6);
+});
+
+it('checks the entire rolling-crate lane and skips a cycle with no clear route', () => {
+  const normal = start('market');
+  const warning = goUntil(normal.sim, 'crate', 'warning');
+  const calls: { x: number; y: number }[] = [];
+  const placement = {
+    chosen: new Map<number, number>(),
+    clear: (_point: { x: number; y: number }, _radius: number, from?: { x: number; y: number }) => {
+      if (from) calls.push(from);
+      return false;
+    },
+  };
+  expect(arenaFeaturesAt('market', normal.sim.seed, normal.sim.combatTick, normal.sim.arenaSize, placement)).toEqual([]);
+  expect(calls).toHaveLength(7);
+  expect(calls[0].x).toBeCloseTo(warning.x);
 });

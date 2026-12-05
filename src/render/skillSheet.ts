@@ -61,9 +61,6 @@ export function skillPose(f: Fighter, now: number, stride: number, speed: number
     case 'miner':
       if (active) return f.kit.popped ? 'active-release' : 'active-ready';
       break;
-    case 'scientist':
-      if (f.state === 'move' && speed < 90 && (f.kit.hydeUntil ?? 0) > now) return 'special-release';
-      break;
   }
   const weapon = attackStyle(f.def.id);
   if (f.state === 'windup' || f.state === 'charge' || (f.state === 'recover' && t < .15 && f.kit.weaponRelease)) {

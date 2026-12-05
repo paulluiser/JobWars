@@ -1,6 +1,7 @@
 import { ARENA_COVER_EXPAND_MS, ARENA_COVER_HOLD_MS, ARENA_NAMES, ARENA_QUIRKS, SELECTABLE_ARENAS, type ArenaChoice, type ArenaId } from '../data/arenas';
 import { ARENA_TRAITS } from '../data/arenaTraits';
-import { arenaCoverUrl, warmArena } from '../render/art';
+import { arenaCoverUrl, loadSharedArt, warmArena } from '../render/art';
+import { quirkBannerHtml } from './arenaQuirk';
 import './arenaSelect.css';
 
 const IDLE_SHUFFLE_MS = 180;
@@ -15,6 +16,7 @@ export function showArenaSelect(panel: HTMLElement, opts: {
   random?: boolean;
   done?: () => void;
 }) {
+  void loadSharedArt();
   panel.classList.add('show', 'wide');
   const priorIndex = arenaIndex(panel.querySelector<HTMLElement>('.arena-hero')?.dataset.preview);
   panel.innerHTML = `<section class="arena-select" aria-label="Arena selection">
@@ -42,7 +44,7 @@ export function showArenaSelect(panel: HTMLElement, opts: {
     hero.parentElement!.dataset.preview = id;
     title.textContent = rolling ? '' : name;
     quirk.textContent = rolling ? `Random · ${SELECTABLE_ARENAS.length} arenas`
-      : ARENA_QUIRKS[id as ArenaId] ?? ARENA_TRAITS[id as ArenaId]?.description ?? '';
+      : ARENA_TRAITS[id as ArenaId]?.description ?? ARENA_QUIRKS[id as ArenaId] ?? '';
     buttons.forEach((tile) => tile.classList.toggle('arena-rolling-tile', rolling && tile.dataset.arena === id));
   };
   const nextPreview = () => {
@@ -106,7 +108,7 @@ export function showArenaSelect(panel: HTMLElement, opts: {
       buttons[0].setAttribute('aria-pressed', 'false');
       status.textContent = 'Arena locked';
       opts.sound('go');
-      transitionCover(panel, scene, hero, ARENA_NAMES[id], motion);
+      transitionCover(panel, scene, hero, id, motion);
       window.setTimeout(async () => {
         if (opts.done) {
           // Let the painted arena load under the cover without blocking indefinitely.
@@ -132,7 +134,7 @@ export function showArenaSelect(panel: HTMLElement, opts: {
   }
 }
 
-function transitionCover(panel: HTMLElement, scene: HTMLElement, hero: HTMLImageElement, name: string, motion: boolean) {
+function transitionCover(panel: HTMLElement, scene: HTMLElement, hero: HTMLImageElement, id: ArenaId, motion: boolean) {
   const frame = hero.getBoundingClientRect();
   const cover = document.createElement('div');
   cover.className = 'arena-cover-transition';
@@ -141,8 +143,10 @@ function transitionCover(panel: HTMLElement, scene: HTMLElement, hero: HTMLImage
   image.src = hero.src;
   image.alt = '';
   const title = document.createElement('strong');
-  title.textContent = name;
+  title.textContent = ARENA_NAMES[id];
   cover.append(image, title);
+  // the quirk banner holds with the cover for the whole 4 s reveal
+  cover.insertAdjacentHTML('beforeend', quirkBannerHtml(id));
   document.body.append(cover);
   if (motion) cover.animate([
     { top: `${frame.top}px`, left: `${frame.left}px`, width: `${frame.width}px`, height: `${frame.height}px`, borderRadius: '10px' },
